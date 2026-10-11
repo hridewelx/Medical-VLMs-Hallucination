@@ -1,0 +1,27 @@
+{
+  "tag": "ft100",
+  "adapter": "runs/pilot_s0/adapter",
+  "seed": 0,
+  "model": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "n": 200,
+  "eval_seconds": 47.6,
+  "peak_allocated_gb": 7.19,
+  "peak_reserved_gb": 7.29,
+  "format_ok_rate": 0.99,
+  "first_token": {
+    "n": 200,
+    "acc": 0.705,
+    "mean_conf": 0.7421927746191037,
+    "ece10": 0.05576900580059151,
+    "brier": 0.17755290776263521,
+    "auroc_conf_vs_correct": 0.7515326361341508
+  },
+  "sequence": {
+    "n": 200,
+    "acc": 0.705,
+    "mean_conf": 0.7420950988848667,
+    "ece10": 0.05567133006635453,
+    "brier": 0.17751574111287285,
+    "auroc_conf_vs_correct": 0.7515326361341508
+  }
+}

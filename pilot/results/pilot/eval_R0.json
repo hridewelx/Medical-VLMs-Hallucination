@@ -1,0 +1,27 @@
+{
+  "tag": "R0",
+  "adapter": "none",
+  "seed": 0,
+  "model": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "n": 200,
+  "eval_seconds": 38.9,
+  "peak_allocated_gb": 7.07,
+  "peak_reserved_gb": 7.1,
+  "format_ok_rate": 1.0,
+  "first_token": {
+    "n": 200,
+    "acc": 0.725,
+    "mean_conf": 0.5684245792152729,
+    "ece10": 0.1650927322358945,
+    "brier": 0.21671793891223778,
+    "auroc_conf_vs_correct": 0.6145454545454546
+  },
+  "sequence": {
+    "n": 200,
+    "acc": 0.725,
+    "mean_conf": 0.5684245792152729,
+    "ece10": 0.1650927322358945,
+    "brier": 0.21671793891223778,
+    "auroc_conf_vs_correct": 0.6145454545454546
+  }
+}
