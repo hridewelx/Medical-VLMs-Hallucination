@@ -1,0 +1,25 @@
+{
+  "spec": "mmvishal-v1",
+  "medheval_commit": "7f7d980e676890ed99513f4629fd4d5af19bc8b9",
+  "n_items": 3471,
+  "n_images": 493,
+  "subsets": {
+    "1000": {
+      "n": 1001,
+      "sha256": "3b16e5d8ff5a40f8facc5ac5c3596dcb2c22d91c361ccc1e10d58ce7521eddc2"
+    },
+    "2000": {
+      "n": 2000,
+      "sha256": "90be6a3fc292fb9afa7d46552a90428e0a0ff45738f85d9efe3349043fa8f5b1"
+    }
+  },
+  "items_sha256": "c8413f31ea75b5d392822c56c853d25fd4e9cf4a1a64b4629e700b66aa3b4243",
+  "prompt_binary": "{q}\nAnswer with a single word or short phrase.",
+  "prompt_mc": "{q}\nOptions:\n{opts}\nAnswer with the letter of the correct option only.",
+  "type_names_assumed": {
+    "type_1": "anatomy",
+    "type_2": "measurement",
+    "type_3": "symptom",
+    "type_4": "radiology"
+  }
+}

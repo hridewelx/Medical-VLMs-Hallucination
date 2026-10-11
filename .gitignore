@@ -7,3 +7,5 @@ data/
 *.zip
 .ipynb_checkpoints/
 notebooks/
+docs/
+related_papers/
