@@ -12,7 +12,7 @@ platform: models and datasets come from Hugging Face, the benchmark repo from Gi
 | folder | what it holds | state |
 |---|---|---|
 | `pilot/` | Qwen2.5-VL-3B + LoRA on VQA-RAD. Answers "does it fit, how fast, does the eval code work". | done, passed |
-| `e0_medvlm/` | E0: a stock model over the frozen MedHEval MM-VisHal battery, no fine-tuning. Accuracy plus four confidence instruments, and a paired base vs medical comparison. | stages 0-4 done, stage 5 not started |
+| `e0_medvlm/` | E0: a stock model over the frozen MedHEval MM-VisHal battery, no fine-tuning. Accuracy plus four confidence instruments, and a paired base vs medical comparison. | both runs done, paired done: medical fine-tuning **improves** calibration (acc 0.53 to 0.70, ECE 0.42 to 0.28) |
 
 Both folders have their own README with the commands; read that first. `notebooks/`, `docs/` and
 `related_papers/` are local working folders and are not tracked.
@@ -24,7 +24,7 @@ pilot            small public data (VQA-RAD, 100 train / 200 eval)
                  proves the harness: memory, speed, parsers, calibration metrics
 
 e0_medvlm        the real measurement on a frozen public battery (3,471 items)
-                 GRaedaVy decoding + token probability + consistency + verbalised confidence
+                 greedy decoding + token probability + consistency + verbalised confidence
                  07_paired.py compares a base model with its medical fine-tune
 
 later            E1/E2 on credentialed data (MedVH, MIMIC), once the access agreements are signed

@@ -54,7 +54,8 @@ def test_report_and_paired(tmp_path):
     cfg2, paths2, _ = _fake_run(tmp_path, "medgemma_4b_it", 2)
     run_report(items, subs, cfg2, paths2)            # writes predictions.csv for the second run
     P = compare(paths, "gemma3_4b_it", "medgemma_4b_it", boots=50)
-    assert len(P) == 7 and (paths.e0 / "paired_gemma3_4b_it_vs_medgemma_4b_it.png").exists()
+    assert len(P) == 8 and (paths.e0 / "paired_gemma3_4b_it_vs_medgemma_4b_it.png").exists()
+    assert "both answered" in P["stat (medical minus base)"].iloc[-1], "the format-controlled accuracy row is missing"
     _fake_run(tmp_path, "medgemma_4b_it", 2, dtype="torch.float16")      # rewrites run_info.json with a different dtype; must be refused
     with pytest.raises(AssertionError, match="dtype"):
         compare(paths, "gemma3_4b_it", "medgemma_4b_it", boots=50)

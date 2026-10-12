@@ -41,6 +41,22 @@ def overall(D, run_dir, model_name):
     print(f"{model_name}: n={len(D)} | format failures {D.format_fail.mean():.3%} | pred yes-rate (binary) "
           f"{(D[D.question_type=='binary'].pred=='yes').mean():.3f} vs gold {(D[D.question_type=='binary'].gold=='yes').mean():.3f}")
     print(f"accuracy: strict {D.correct.mean():.3f} | MedHEval-style scoring {D.correct_mhe.mean():.3f} | constrained-argmax {D.correct_c.mean():.3f}")
+    if abs(D.correct.mean() - D.correct_mhe.mean()) > 0.05:
+        print("  NOTE: strict and MedHEval-style differ a lot. MedHEval-style scoring assumes full "
+              "sentences; on terse one-word answers its binary parser falls back to 'yes' and its "
+              "multiple-choice matcher compares a bare letter against option text, so that column "
+              "understates this model. Quote the strict number. See the caveats in README.md.")
+    if D.format_fail.mean() > 0.05:
+        print(f"  NOTE: {D.format_fail.mean():.1%} of answers are unreadable by the strict parser "
+              "(hedged or off-format replies). That is a property of the model, not a harness fault.")
+    if "conf_cons" in D and "conf_first" in D:
+        from .metrics import auroc as _auroc
+        a_tok = _auroc(D.conf_first.values, D.correct.values)
+        a_con = _auroc(D.conf_cons.dropna().values, D.loc[D.conf_cons.notna(), "correct"].values) if D.conf_cons.notna().any() else float("nan")
+        if a_con == a_con and a_con < 0.6:
+            print(f"  NOTE: consistency scores auroc {a_con:.3f} against {a_tok:.3f} for token "
+                  "probability, so it ranks little better than chance on this run. Treat the "
+                  "consistency instrument as weak evidence here.")
     rows = [{"instrument": nm, **summarize(D, c, k)} for nm, c, k in INSTR if c in D]
     rep = pd.DataFrame(rows).set_index("instrument"); rep.to_csv(run_dir / "report_overall.csv")
     print("\n=== overall, by instrument ==="); print(rep.round(3).to_string())

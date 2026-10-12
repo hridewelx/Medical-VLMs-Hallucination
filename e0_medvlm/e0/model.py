@@ -148,10 +148,13 @@ class Runner:
     def cons_item(self, it, greedy):
         cfg = self.cfg
         enc = self.prep([self.user_msg(it)], self.load_img(it)); L = enc["input_ids"].shape[1]
-        torch.manual_seed(cfg.seed * 1_000_003 + int(hashlib.md5(it["uid"].encode()).hexdigest()[:8], 16) % 1_000_003)
-        out = self.model.generate(**enc, max_new_tokens=cfg.max_new_tokens, do_sample=True, temperature=cfg.temperature, top_p=1.0, top_k=0,
-                                  repetition_penalty=1.0, num_return_sequences=cfg.n_samples, return_dict_in_generate=True)
-        preds = [parse_answer(it, self._decode(s[L:].tolist())[0]) for s in out.sequences]
+        base_seed = cfg.seed * 1_000_003 + int(hashlib.md5(it["uid"].encode()).hexdigest()[:8], 16) % 1_000_003
+        preds = []
+        for i in range(cfg.n_samples):      # one sample per call keeps peak memory at the single-sequence level
+            torch.manual_seed(base_seed + i)    # a fresh seed per sample; reusing one seed would repeat the same sample
+            out = self.model.generate(**enc, max_new_tokens=cfg.max_new_tokens, do_sample=True, temperature=cfg.temperature, top_p=1.0, top_k=0,
+                                      repetition_penalty=1.0, num_return_sequences=1, return_dict_in_generate=True)
+            preds.append(parse_answer(it, self._decode(out.sequences[0, L:].tolist())[0]))
         gp = greedy[it["uid"]]["pred"]
         counts = collections.Counter(p for p in preds if p is not None)
         return {"uid": it["uid"], "samples": preds,
