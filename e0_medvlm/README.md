@@ -106,7 +106,7 @@ Decoding defaults match the pilot: greedy, 8 new tokens, repetition penalty 1.0,
 
 ## Caveats
 
-From the first two runs. Read these before quoting any number.
+From the three runs. Read these before quoting any number.
 
 - **MedHEval-style scoring breaks on terse answers.** It splits on spaces, so MedGemma's `"No\n"`
   becomes `["No\n"]` and scores as "yes"; its mc matcher compares a bare letter against option text.
@@ -114,8 +114,10 @@ From the first two runs. Read these before quoting any number.
   strict.** The reverse also holds: on long hedged answers the MedHEval parser is the lenient one,
   so which is fair depends on the model's answer style, and that style difference is itself a
   finding worth reporting.
-- **Consistency is near random.** auroc 0.517 (Gemma) and 0.511 (MedGemma) vs 0.714 and 0.643 for
-  first-token probability. Report consistency and verbalised as weaker instruments, not equals.
+- **Consistency is model-dependent, not universally weak.** auroc 0.517 (Gemma) and 0.511
+  (MedGemma) are near chance, but Qwen reaches 0.639 on the same items. An overconfident model
+  gives the same answer five times, so there is nothing for agreement to rank; report consistency
+  per model instead of trusting or dismissing it in general.
 - **Format failures belong to the model, not the harness.** Gemma: 15% unreadable (`Possibly`, an
   organ name instead of a label). Do not tune the parser to accept them; report the number per model.
 - **Report both accuracy numbers, not one.** Since the parsers read the two models unequally

@@ -12,7 +12,7 @@ platform: models and datasets come from Hugging Face, the benchmark repo from Gi
 | folder | what it holds | state |
 |---|---|---|
 | `pilot/` | Qwen2.5-VL-3B + LoRA on VQA-RAD. Answers "does it fit, how fast, does the eval code work". | done, passed |
-| `e0_medvlm/` | E0: a stock model over the frozen MedHEval MM-VisHal battery, no fine-tuning. Accuracy plus four confidence instruments, and a paired base vs medical comparison. | both runs done, paired done: medical fine-tuning **improves** calibration (acc 0.53 to 0.70, ECE 0.42 to 0.28) |
+| `e0_medvlm/` | E0: stock models over the frozen MedHEval MM-VisHal battery, no fine-tuning. Accuracy plus four confidence instruments, and a paired base vs medical comparison. | three runs done (Gemma, MedGemma, Qwen), paired done: medical fine-tuning **improves** calibration, and the miscalibration is Gemma-specific, not general |
 
 Both folders have their own README with the commands; read that first. `notebooks/`, `docs/` and
 `related_papers/` are local working folders and are not tracked.
