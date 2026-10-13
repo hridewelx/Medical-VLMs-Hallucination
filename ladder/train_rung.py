@@ -28,7 +28,7 @@ def main():
     pool, rep = load_pool(paths)
     from e0.config import EXPECT_ITEMS_SHA256
     assert rep["battery_items_sha256"] == EXPECT_ITEMS_SHA256, "the pool was deduped against a different battery than the frozen v1"
-    rows = PL.select_rung(pool, cfg.rungs[args.rung], cfg.seed)
+    rows = PL.select_rung(pool, cfg.rungs[args.rung], cfg.seed, cfg.pool_ratio or None)
     comp = PL.composition(rows)
     print(f"{args.rung}: {len(rows)} examples from a pool of {len(pool)} | composition {comp}")
     rung_dir, work, adapter, _ = paths.rung(args.rung)

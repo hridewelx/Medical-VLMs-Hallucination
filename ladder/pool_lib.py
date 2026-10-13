@@ -116,12 +116,42 @@ def assign_ids(rows):
     return sorted(out, key=lambda r: r["pool_id"])
 
 
-def select_rung(rows, n, seed=0):
-    """Nested rungs: one seeded order of the whole pool, each rung is its prefix, so R1 is inside R2."""
+def select_rung(rows, n, seed=0, ratio=None):
+    """Nested rungs with a fixed mix.
+
+    ratio=None: one seeded order of the whole pool, each rung is its prefix (pool-native mix, which
+    drifts at small n). ratio={"SLAKE": 0.10, "PathVQA": 0.10} given: take a per-source prefix of a
+    per-source seeded order, so every rung keeps the mix and stays nested. Sources missing from the
+    ratio share the remainder. Raises if the smallest requested source count cannot be met.
+    """
     assert 0 < n <= len(rows), f"pool has {len(rows)} items, cannot take {n}"
-    order = sorted(rows, key=lambda r: r["pool_id"])
-    random.Random(seed).shuffle(order)
-    return order[:n]
+    by_source = collections.defaultdict(list)
+    for r in rows: by_source[r["source"]].append(r)
+    if not ratio:
+        order = sorted(rows, key=lambda r: r["pool_id"])
+        random.Random(seed).shuffle(order)
+        return order[:n]
+    fixed = {s for s in ratio if s != "PathVQA"}
+    want = {s: int(round(n * f)) for s, f in ratio.items() if s != "PathVQA"}
+    for s, c in want.items():
+        assert s in by_source, f"source {s} not in pool"
+        assert c <= len(by_source[s]), (
+            f"rung {n}: {s} quota {c} exceeds pool {len(by_source[s])}; lower the ratio or add data")
+    rest = [s for s in by_source if s not in fixed]
+    left = n - sum(want.values())
+    sizes = {s: len(by_source[s]) for s in rest}
+    counts = dict(want)
+    for i, s in enumerate(rest):
+        share = (left * sizes[s] // sum(sizes.values())) if i < len(rest) - 1 else left - sum(
+            counts.get(t, 0) for t in rest[:i])
+        assert share <= sizes[s], f"rung {n}: {s} quota {share} exceeds pool {sizes[s]}"
+        counts[s] = share
+    out = []
+    for s in sorted(by_source):
+        order = sorted(by_source[s], key=lambda r: r["pool_id"])
+        random.Random(seed).shuffle(order)
+        out.extend(order[:counts.get(s, 0)])
+    return out
 
 
 def composition(rows):

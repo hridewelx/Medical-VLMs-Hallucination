@@ -35,6 +35,10 @@ class LadderConfig:
     extra_image_roots: list = field(default_factory=list)
     # pool
     pool_sources: list = field(default_factory=lambda: ["vqa_rad", "slake", "pathvqa"])
+    # chosen, not derived: radiology share of every rung. 10% of R4 (10000) is 1000, which is half
+    # the radiology pool, so R4 keeps headroom and R5 can resample. Says nothing about radiology
+    # fine-tuning on its own; that claim needs the fixed-N composition arms.
+    pool_ratio: dict = field(default_factory=lambda: {"SLAKE": 0.10})
     dhash_max_dist: int = 4             # near-duplicate image threshold (Hamming bits of the 64-bit dhash); 0 = exact dhash only
     # where things live (relative paths resolve against ladder/)
     pilot_dir: str = "../pilot"
@@ -84,8 +88,11 @@ def load_config(config_path=None, overrides=None) -> LadderConfig:
     data = json.load(open(config_path)) if config_path else {}
     for kv in overrides or []:
         k, _, v = kv.partition("=")
-        try: data[k] = json.loads(v)
-        except json.JSONDecodeError: data[k] = v
+        try:
+            data[k] = json.loads(v)
+        except json.JSONDecodeError:
+            # windows paths are not valid JSON, so strip the quotes a shell added and keep the text
+            data[k] = v[1:-1] if len(v) > 1 and v[0] == v[-1] and v[0] in "\"'" else v
     bad = set(data) - {f.name for f in fields(LadderConfig)}
     assert not bad, f"unknown config keys: {sorted(bad)}"
     return LadderConfig(**data).validate()
