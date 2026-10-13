@@ -102,7 +102,9 @@ def figures(D, rep, run_dir, model_name):
     fig, ax = plt.subplots(figsize=(5.8, 3.8)); names, vals = [], []
     for nm, c, k in INSTR:
         if c not in D: continue
-        names.append(nm); vals.append(summarize(D, c, k)["ece10"])
+        sm = summarize(D, c, k)
+        if sm["n"] == 0: continue       # an instrument with no valid values (e.g. a model that never answers with a number)
+        names.append(nm); vals.append(sm["ece10"])
     ax.bar(range(len(names)), vals, color="steelblue")
     ax.set_xticks(range(len(names))); ax.set_xticklabels(names, rotation=20, ha="right", fontsize=8); ax.set_ylabel("ECE (10 bins)")
     for i, nm in enumerate(names):
@@ -135,6 +137,7 @@ def diagnostics(D, subs):
     for nm, c, k in INSTR:
         if c not in D1: continue
         s = summarize(D1, c, k)
+        if s["n"] == 0: print(f"(no valid {nm} values on the C1k items, skipped)"); continue
         est, lo, hi = cluster_ci(D1.dropna(subset=[c]), lambda d, c=c, k=k: auroc(d[c].values, d[k].values), B=300)
         rows.append({"instrument": nm, **{x: s[x] for x in ("n", "acc", "mean_conf", "ece10", "mean_conf_wrong", "cw@0.8", "cw@0.9")},
                      "auroc": est, "auroc_lo": lo, "auroc_hi": hi})
