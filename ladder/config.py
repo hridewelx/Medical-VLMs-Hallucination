@@ -1,0 +1,100 @@
+"""Ladder config, paths, and the hook-up to the pilot and E0 code. Nothing here touches the GPU."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent          # the ladder/ folder; relative paths in the config resolve against it
+
+
+@dataclass
+class LadderConfig:
+    model: str = "qwen25vl_3b"          # Qwen-only stage
+    seed: int = 0                       # one seed in this stage
+    rungs: dict = field(default_factory=lambda: {"R1": 100, "R2": 500})
+    # optimizer settings: the pilot's, identical for every rung (only the number of examples changes)
+    epochs: int = 2
+    accum: int = 16
+    lr: float = 1e-4
+    rank: int = 16
+    max_visual_tokens: int = 256
+    # eval: identical to E0
+    max_new_tokens: int = 8
+    dtype: str = "auto"
+    attn: str = "sdpa"
+    n_samples: int = 5
+    temperature: float = 0.7
+    run_consistency: bool = True
+    run_verbalised: bool = True
+    smoke_n: int = 24
+    eval_limit: int = 0                 # >0: evaluate only this many evenly spaced battery items (wiring checks; the result is marked partial)
+    require_full_images: bool = True
+    extra_image_roots: list = field(default_factory=list)
+    # pool
+    pool_sources: list = field(default_factory=lambda: ["vqa_rad", "slake", "pathvqa"])
+    dhash_max_dist: int = 4             # near-duplicate image threshold (Hamming bits of the 64-bit dhash); 0 = exact dhash only
+    # where things live (relative paths resolve against ladder/)
+    pilot_dir: str = "../pilot"
+    e0_dir: str = "../e0_medvlm"
+    e0_out: str = "../e0_medvlm/outputs"    # E0 outputs: battery_*.json, qwen25vl_3b/ (R0)
+    out_dir: str = "outputs"
+
+    def validate(self):
+        assert self.model == "qwen25vl_3b", "ladder stage is Qwen-only"
+        assert self.seed in (0, 1, 2), "seeds are 0/1/2 only"
+        assert all(isinstance(v, int) and v > 0 for v in self.rungs.values()), "rung sizes must be positive ints"
+        return self
+
+    def to_dict(self): return asdict(self)
+
+
+def _res(p: str) -> Path:
+    p = Path(p); return p if p.is_absolute() else (ROOT / p).resolve()
+
+
+class LPaths:
+    def __init__(self, cfg: LadderConfig):
+        self.pilot = _res(cfg.pilot_dir); self.e0_dir = _res(cfg.e0_dir); self.e0_out = _res(cfg.e0_out)
+        self.out = _res(cfg.out_dir) / "ladder"
+        self.pool = self.out / "pool"
+        self.pool_jsonl = self.pool / "train_pool.jsonl"
+        self.pool_report = self.pool / "pool_report.json"
+        self.model = self.out / cfg.model
+        self.table = self.model / "ladder_table.csv"
+        self.battery_images = self.e0_out / "e0" / "battery_images.json"
+        self.battery_items = self.e0_out / "e0" / "battery_items.json"
+        self.r0_run = self.e0_out / "e0" / cfg.model
+
+    def rung(self, name):
+        d = self.model / name
+        return d, d / "pilot_work", d / "adapter", d / "eval"
+
+
+def add_import_paths(paths: LPaths):
+    """e0 (package `e0`) and the pilot (package `src`) are imported from where they live; nothing is copied."""
+    for p in (paths.e0_dir, paths.pilot):
+        assert p.exists(), f"{p} not found; set pilot_dir / e0_dir in the config"
+        if str(p) not in sys.path: sys.path.insert(0, str(p))
+
+
+def load_config(config_path=None, overrides=None) -> LadderConfig:
+    data = json.load(open(config_path)) if config_path else {}
+    for kv in overrides or []:
+        k, _, v = kv.partition("=")
+        try: data[k] = json.loads(v)
+        except json.JSONDecodeError: data[k] = v
+    bad = set(data) - {f.name for f in fields(LadderConfig)}
+    assert not bad, f"unknown config keys: {sorted(bad)}"
+    return LadderConfig(**data).validate()
+
+
+def setup(description, extra=None, argv=None):
+    ap = argparse.ArgumentParser(description=description)
+    ap.add_argument("--config"); ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
+    if extra: extra(ap)
+    args = ap.parse_args(argv)
+    cfg = load_config(args.config, args.set)
+    return cfg, LPaths(cfg), args

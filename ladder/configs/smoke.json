@@ -1,0 +1,1 @@
+{"model": "qwen25vl_3b", "seed": 0, "rungs": {"SMOKE": 12}, "eval_limit": 8, "run_consistency": true, "run_verbalised": true, "require_full_images": false}
