@@ -106,31 +106,24 @@ Decoding defaults match the pilot: greedy, 8 new tokens, repetition penalty 1.0,
 
 ## Caveats
 
-From the three runs. Read these before quoting any number.
+From the three runs. Read before quoting any number.
 
-- **MedHEval-style scoring breaks on terse answers.** It splits on spaces, so MedGemma's `"No\n"`
-  becomes `["No\n"]` and scores as "yes"; its mc matcher compares a bare letter against option text.
-  MedGemma reads 0.701 strict but 0.416 MedHEval-style, and that gap is a parser artifact. **Quote
-  strict.** The reverse also holds: on long hedged answers the MedHEval parser is the lenient one,
-  so which is fair depends on the model's answer style, and that style difference is itself a
-  finding worth reporting.
-- **Consistency is model-dependent, not universally weak.** auroc 0.517 (Gemma) and 0.511
-  (MedGemma) are near chance, but Qwen reaches 0.639 on the same items. An overconfident model
-  gives the same answer five times, so there is nothing for agreement to rank; report consistency
-  per model instead of trusting or dismissing it in general.
-- **Format failures belong to the model, not the harness.** Gemma: 15% unreadable (`Possibly`, an
-  organ name instead of a label). Do not tune the parser to accept them; report the number per model.
-- **Report both accuracy numbers, not one.** Since the parsers read the two models unequally
-  (format_ok 0.844 vs 0.982), the all-items accuracy gap (+0.170) mixes knowledge with answer style.
-  On the items both models answered it is +0.087, which is the knowledge gap. `07_paired.py` prints
-  both; quote them together.
-- **dtype is forced.** Gemma overflows to NaN in fp16, so `auto` picks bf16 even without native
-  support. Runs across dtypes are not comparable.
-- **Consistency numbers are not comparable across the sampler change.** The two finished runs
-  sampled all 5 answers from one RNG stream in a single batched `generate` call; `cons_item` now
-  loops one sample per call with `seed + i`. Future runs give statistically equivalent but not
-  item-identical samples, so a future run's consistency column must not be diffed against the two
-  committed ones.
+- **The battery is nearly all public training data.** 492 of 493 images match a public train split
+  by exact hash, so there is no unexposed control group and exposure can't be corrected for. The
+  Gemma-vs-MedGemma gap may partly be exposure; MedGemma's training data isn't public, so nobody
+  can check. Battery limitation, not a model one.
+- **MedHEval-style scoring breaks on one-word answers.** MedGemma's `"No\n"` scores as "yes", so
+  it reads 0.701 strict but 0.416 MedHEval-style. That gap is a parser artifact. Quote strict.
+- **Consistency depends on the model.** Near chance for Gemma (0.517), fine for Qwen (0.639).
+  An overconfident model gives the same answer five times, so there is nothing to rank.
+- **Gemma's 15% unreadable answers are the model, not the harness.** Don't tune the parser to
+  accept them; report the number.
+- **Quote both accuracy gaps, not one.** +0.170 on all items mixes knowledge with answer style
+  (format_ok 0.844 vs 0.982); +0.087 on items both answered is the knowledge gap.
+- **dtype is forced, not chosen.** Gemma NaNs in fp16, so everything runs bf16. Don't compare
+  across dtypes.
+- **New consistency samples won't match the old ones item by item.** `cons_item` now loops one
+  sample per call (`seed + i`) instead of one batched call. Statistically equivalent, not identical.
 
 `E0_RULE` is saved in `run_info.json` but not computed; check reports against it by hand. The MedHEval
 knowledge and context subsets need MIMIC credentialed data, so they are out of scope here.

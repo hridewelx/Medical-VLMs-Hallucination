@@ -1,0 +1,9 @@
+{
+  "battery_items": 3471,
+  "noise_floor_mean_conf_diff": 0.0,
+  "adapter_path_mean_conf_diff": 0.0,
+  "committed_R0_mean_conf_diff": 0.0,
+  "text_identical_p1_p1b": true,
+  "text_identical_p1_p2": true,
+  "text_identical_p1_r0": true
+}
