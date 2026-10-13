@@ -1,2 +1,3 @@
-outputs/ladder/pool/images/
+﻿outputs/ladder/pool/images/
+outputs/ladder/*/pilot_work/
 .pytest_cache/

@@ -85,9 +85,10 @@ def cmd_train(a):
         scaler.step(opt); scaler.update(); sched.step()
         opt.zero_grad(set_to_none=True)
 
+    from tqdm.auto import tqdm
     for ep in range(a.epochs):
         order = list(range(len(train))); random.Random(a.seed + ep).shuffle(order)
-        for idx in order:
+        for idx in tqdm(order, desc=f"epoch {ep}", unit="ex"):
             ex = train[idx]
             batch = build_inputs(proc, ex["image"], ex["question"], ex["answer"]).to(model.device)
             torch.cuda.synchronize(); t0 = time.time()

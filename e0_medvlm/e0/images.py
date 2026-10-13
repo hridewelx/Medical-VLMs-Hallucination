@@ -5,6 +5,7 @@ import collections
 import hashlib
 import json
 import os
+from pathlib import Path
 
 import numpy as np
 from PIL import Image
@@ -64,4 +65,12 @@ def locate_images(items, man, cfg, paths):
 
 def read_image_paths(paths):
     assert paths.image_paths.exists(), f"{paths.image_paths} not found. Run scripts/03_find_images.py first."
-    return json.load(open(paths.image_paths))
+    raw = json.load(open(paths.image_paths))
+    if not raw:
+        return {}
+    root = paths.image_paths.resolve().parent.parent.parent      # outputs/e0/image_paths.json -> repo dir
+    out = {}
+    for k, p in raw.items():
+        q = Path(p)
+        out[k] = str(q if q.is_absolute() else (root / q).resolve())
+    return out
