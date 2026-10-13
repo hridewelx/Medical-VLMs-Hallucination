@@ -1,0 +1,98 @@
+{
+  "battery": {
+    "images": 493,
+    "questions_unique_normalised": 2552
+  },
+  "dhash_max_dist": 4,
+  "contributed": {
+    "VQA-RAD": {
+      "items": 1793,
+      "images": 313
+    },
+    "SLAKE": {
+      "items": 4919,
+      "images": 450
+    },
+    "PathVQA": {
+      "items": 19654,
+      "images": 2599
+    }
+  },
+  "before": {
+    "items": 26366,
+    "image_sha_exact": 2542,
+    "image_dhash_exact": 2862,
+    "image_dhash_le_4": 4344,
+    "image_match_any": 4344,
+    "question_text_match": 617
+  },
+  "before_by_source": {
+    "VQA-RAD": {
+      "items": 1793,
+      "image_sha_exact": 1788,
+      "image_dhash_exact": 1788,
+      "image_dhash_le_4": 1788,
+      "image_match_any": 1788,
+      "question_text_match": 31
+    },
+    "SLAKE": {
+      "items": 4919,
+      "image_sha_exact": 754,
+      "image_dhash_exact": 1074,
+      "image_dhash_le_4": 2547,
+      "image_match_any": 2547,
+      "question_text_match": 586
+    },
+    "PathVQA": {
+      "items": 19654,
+      "image_sha_exact": 0,
+      "image_dhash_exact": 0,
+      "image_dhash_le_4": 9,
+      "image_match_any": 9,
+      "question_text_match": 0
+    }
+  },
+  "pass0_within_pool_duplicates": {
+    "removed": 1666,
+    "removed_by_source": {
+      "SLAKE": 7,
+      "PathVQA": 1659
+    }
+  },
+  "pass1_image_hash": {
+    "removed": 4343,
+    "by_rule": {
+      "sha256_exact": 2542,
+      "dhash_within_4_bits": 1481,
+      "dhash_exact": 320
+    },
+    "removed_by_source": {
+      "VQA-RAD": 1788,
+      "SLAKE": 2547,
+      "PathVQA": 8
+    }
+  },
+  "pass2_question_text": {
+    "removed": 370,
+    "removed_by_source": {
+      "SLAKE": 370
+    }
+  },
+  "after": {
+    "items": 19987,
+    "image_sha_exact": 0,
+    "image_dhash_exact": 0,
+    "image_dhash_le_4": 0,
+    "image_match_any": 0,
+    "question_text_match": 0
+  },
+  "final_by_source": {
+    "VQA-RAD": 5,
+    "SLAKE": 1995,
+    "PathVQA": 17987
+  },
+  "battery_items_sha256": "c8413f31ea75b5d392822c56c853d25fd4e9cf4a1a64b4629e700b66aa3b4243",
+  "pool_sha256": "d8d53724515c0769afa32622c2939fce97c6a2810a03a02ff01be9b9bb968fa0",
+  "battery_images_file_sha256": "1d4d8fd40eb73c862ba35d4f25d997a909e5739091c7ccb274d246014349d737",
+  "battery_items_file_sha256": "1d4f54bb68af0305da00d574f1ef8b08df7abaf6d047698fa0d24d3827c37d02"
+}

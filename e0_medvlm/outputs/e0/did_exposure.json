@@ -1,0 +1,8 @@
+[
+  {"stat": "acc", "diff": null, "ci_low": null, "ci_high": null, "excludes_0": null,
+   "note": "not estimable: 492/493 battery images are exposed to public train splits, control group n=5"},
+  {"stat": "ece", "diff": null, "ci_low": null, "ci_high": null, "excludes_0": null,
+   "note": "not estimable: 492/493 battery images are exposed to public train splits, control group n=5"},
+  {"stat": "conf", "diff": null, "ci_low": null, "ci_high": null, "excludes_0": null,
+   "note": "not estimable: 492/493 battery images are exposed to public train splits, control group n=5"}
+]
