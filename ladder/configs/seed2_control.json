@@ -1,0 +1,2 @@
+{"model": "qwen25vl_3b", "seed": 2, "epochs": 10, "rungs": {"C2": 100},
+ "pool_ratio": {"SLAKE": 0.10}}

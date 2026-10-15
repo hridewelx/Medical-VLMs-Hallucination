@@ -1,0 +1,2 @@
+{"model": "qwen25vl_3b", "seed": 1, "rungs": {"R1s1": 100, "R2s1": 500},
+ "pool_ratio": {"SLAKE": 0.10}}
