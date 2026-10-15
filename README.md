@@ -1,8 +1,8 @@
 # Medical VLM Hallucination
 
 A local study of whether medical fine-tuning damages a vision-language model's calibration, or
-whether it just narrows what the model has seen. Visual, knowledge and context errors are measured
-separately.
+whether it just narrows what the model has seen. Both halves are under test: the stock-model
+comparison and my own fine-tuning ladder. Visual, knowledge and context errors are measured separately.
 
 Everything here runs on one local GPU (RTX 5070 Ti, 16 GB, native bf16). Nothing needs a cloud
 platform: models and datasets come from Hugging Face, the benchmark repo from GitHub.
@@ -12,9 +12,10 @@ platform: models and datasets come from Hugging Face, the benchmark repo from Gi
 | folder | what it holds | state |
 |---|---|---|
 | `pilot/` | Qwen2.5-VL-3B + LoRA on VQA-RAD. Answers "does it fit, how fast, does the eval code work". | done, passed |
-| `e0_medvlm/` | E0: stock models over the frozen MedHEval MM-VisHal battery, no fine-tuning. Accuracy plus four confidence instruments, and a paired base vs medical comparison. | three runs done (Gemma, MedGemma, Qwen), paired done: medical fine-tuning **improves** calibration, and the miscalibration is Gemma-specific, not general |
+| `e0_medvlm/` | E0: stock models over the frozen MedHEval MM-VisHal battery, no fine-tuning. Accuracy plus four confidence instruments, and a paired base vs medical comparison. | three runs done (Gemma, MedGemma, Qwen), paired done: medical fine-tuning raises accuracy, but ECE alone is not the right read (see `e0_medvlm/README.md` caveats) |
+| `ladder/` | My own fine-tuning at three sizes plus a matched-steps control on Qwen2.5-VL-3B, evaluated on the same frozen battery. | 7 of 10 runs done: confidence level shifts, discrimination (AUROC) unchanged |
 
-Both folders have their own README with the commands; read that first. `notebooks/`, `docs/` and
+All three folders have their own README with the commands; read that first. `notebooks/`, `docs/` and
 `related_papers/` are local working folders and are not tracked.
 
 ## How the projects fit together
@@ -27,6 +28,10 @@ e0_medvlm        the real measurement on a frozen public battery (3,471 items)
                  greedy decoding + token probability + consistency + verbalised confidence
                  07_paired.py compares a base model with its medical fine-tune
 
+ladder           my own fine-tuning arm, same frozen battery, same instruments
+                 R1 (100 items) / R2 (500) plus a control matched on optimizer steps
+                 temperature.py separates a confidence shift from a discrimination loss
+
 later            E1/E2 on credentialed data (MedVH, MIMIC), once the access agreements are signed
                  the study question itself is answered there
 ```
@@ -37,8 +42,9 @@ tokens, repetition penalty 1.0, raw logits, LoRA on the language tower only, ran
 ## Reading order
 
 1. `pilot/README.md` for what a run produces and what the numbers do and do not mean
-2. `e0_medvlm/README.md` for the full E0 pipeline
-3. `docs/` for the research plan
+2. `e0_medvlm/README.md` for the full E0 pipeline and its caveats
+3. `ladder/README.md` for the fine-tuning arm, including how to read its results
+4. `docs/` for the research plan
 
 ## Data
 
