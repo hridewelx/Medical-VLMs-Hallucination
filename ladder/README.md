@@ -1,8 +1,8 @@
 # ladder
 
 Fine-tune Qwen2.5-VL-3B on a deduplicated public pool and evaluate on the frozen battery with E0's
-instruments. Three rung sizes plus a matched-steps control, seeds 0/1/2. Imports `pilot/` and
-`e0_medvlm/` from where they live, copies nothing.
+instruments. Three rung sizes plus a matched-steps control, seeds 0/1/2. All ten runs are done.
+Imports `pilot/` and `e0_medvlm/` from where they live, copies nothing.
 
 | script | GPU | does |
 |---|---|---|
@@ -12,6 +12,7 @@ instruments. Three rung sizes plus a matched-steps control, seeds 0/1/2. Imports
 | `eval_rung.py` | yes | `AdapterRunner` (E0's `Runner` + saved adapter), E0's passes and report |
 | `ladder_table.py` | no | R0 plus one row per rung into `ladder_table.csv` |
 | `temperature.py` | no | fit one scalar per rung on half the images, report raw vs scaled ECE plus AUROC |
+| `paired_stats.py` | no | paired run vs R0 AUROC and accuracy diffs with an image bootstrap, seed t-intervals |
 
 ```
 python train_pool.py     --config configs/ladder.json
@@ -69,18 +70,57 @@ loss alongside (the control reaches 0.003, the rungs about 0.9).
 
 ## Reading the results
 
-Raw ECE moves a lot across rungs, but ECE here is close to mean confidence minus accuracy, so a
-confidence shift alone will move it. The three columns that separate level from discrimination:
+Ten runs, three seeds, all on the same frozen battery. Raw ECE moves a lot across rungs, but ECE
+here is close to mean confidence minus accuracy, so a confidence shift alone will move it. The
+columns that separate a level shift from a discrimination loss:
 
-- **AUROC** barely moves (0.70 to 0.72 across every rung), so confidence still separates right from
-  wrong.
-- **Temperature scaling** fits one scalar per rung on half the images and removes about 83% of the
-  raw ECE spread across rungs.
-- **Training loss** separates the memorized control (0.003) from the rungs (about 0.9).
+- **AUROC** stays in the 0.68 to 0.72 band on every rung and seed, and the best value in the table
+  (0.723) belongs to a fine-tuned run, not to R0.
+- **Temperature scaling** fits one scalar per rung on half the images and removes about three
+  quarters of the raw ECE spread across rungs. The needed T is the most reproducible number here:
+  0.90 for 13 steps, 1.15 for 63 steps on 500 items, 1.25 to 1.30 for 63 steps on 100 items,
+  identical across seeds.
+- **Final training loss** separates the memorized control (0.003 to 0.008) from the rungs (0.89 to
+  1.53).
 
-So the reportable claim is that fine-tuning shifts the confidence level without harming
-discrimination, and that the shift is fixable post hoc. ECE alone would have read as a threefold
-degradation.
+What holds at 63 steps, on all three seeds: the control sits at ECE 0.197 to 0.236 and R2 at 0.127
+to 0.151, so 5x distinct data at a fixed number of steps, with the control's items memorized (final
+loss 0.003), pushes back against the confidence shift. Same items, five times the steps: within
+each seed, R1 and C train on the same 100 items, and going from 13 to 63 steps moves AUROC by at
+most 0.005 while ECE moves 0.11 to 0.15. That pair is the cleanest evidence that steps move the
+confidence level and not the discrimination. The 13-step rung does not hold
+up the same way; its ECE is 0.053 to 0.076 and one seed overlaps R0, so the small-step effect is
+seed dependent and should be reported as such rather than as a trend.
+
+## Paired statistics against R0
+
+`paired_stats.py` computes each run's AUROC and accuracy on the same 3471 battery items as R0,
+with a bootstrap over the 493 images for uncertainty, then a seed-level t-interval (df=2) over the
+three paired differences per config. Written to `paired_table.csv`.
+
+- No config's paired AUROC interval excludes zero. The means are R1 -0.022 [-0.048, +0.005],
+  C -0.022 [-0.059, +0.014], R2 -0.006 [-0.033, +0.020]. Three seeds can only exclude AUROC losses
+  larger than about 0.05; anything below that is unresolved, so neither "unharmed" nor "harmed" is
+  supportable yet.
+- The only two runs whose own bootstrap interval excludes zero are R1s2 (-0.034) and C2 (-0.039),
+  both seed 2, which share the same unlucky item draw. R2, the 500-item rung, shows essentially no
+  loss.
+- Paired accuracy did not fall: R1 +0.016 [+0.000, +0.031], C +0.011 [-0.015, +0.038],
+  R2 -0.004 [-0.036, +0.027].
+
+The reportable claim is that fine-tuning shifts the confidence level, that the shift grows with
+training intensity, that 5x distinct data at matched steps pushes back against it, and that about
+three quarters of the level shift is removable post hoc with one scalar (the remainder stands at
+scaled ECE up to 0.07 against R0's raw 0.043). Whether discrimination changes is unresolvable at
+three seeds; reading ECE alone would have looked like a threefold degradation.
+
+Run it yourself:
+
+```
+python ladder_table.py --config configs/ladder_all.json
+python temperature.py  --config configs/ladder_all.json
+python paired_stats.py --config configs/ladder_all.json
+```
 
 ## Guards
 
