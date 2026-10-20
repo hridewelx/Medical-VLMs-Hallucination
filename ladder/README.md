@@ -13,6 +13,7 @@ Imports `pilot/` and `e0_medvlm/` from where they live, copies nothing.
 | `ladder_table.py` | no | R0 plus one row per rung into `ladder_table.csv` |
 | `temperature.py` | no | fit one scalar per rung on half the images, report raw vs scaled ECE plus AUROC |
 | `paired_stats.py` | no | paired run vs R0 AUROC and accuracy diffs with an image bootstrap, seed t-intervals |
+| `temperature_xfit.py` | no | cross-fitted standard temperature scaling (NLL or ECE objective, 100 image splits), paired scaled-ECE diffs vs R0; supersedes `temperature.py`'s single-split conf/T grid |
 
 ```
 python train_pool.py     --config configs/ladder.json
@@ -76,10 +77,18 @@ columns that separate a level shift from a discrimination loss:
 
 - **AUROC** stays in the 0.68 to 0.72 band on every rung and seed, and the best value in the table
   (0.723) belongs to a fine-tuned run, not to R0.
-- **Temperature scaling** fits one scalar per rung on half the images and removes about three
-  quarters of the raw ECE spread across rungs. The needed T is the most reproducible number here:
-  0.90 for 13 steps, 1.15 for 63 steps on 500 items, 1.25 to 1.30 for 63 steps on 100 items,
-  identical across seeds.
+- **Temperature scaling**, `temperature_xfit.py`: T picked on half the images (NLL-chosen, or
+  ECE-chosen over a 0.02 grid), evaluated on the other half, averaged over 100 random image-half
+  splits. After standard scaling (p = sigmoid(logit / T)), every 63-step rung — including the
+  memorized control — matches R0's calibration (paired scaled-ECE diffs -0.003 to +0.015, every
+  interval touching zero). The 13-step rungs keep +0.02 to +0.05 above R0 under the standard
+  family (two of three seeds decisive). One caveat: the earlier `temperature.py` used the
+  nonstandard conf/T family, and in that family even the 13-step residual closes, so the residual
+  is family-specific, not "any one scalar cannot fix it". The needed T is reproducible and grows
+  with intensity: about 1.0 for 13 steps, 2.2 for 63 steps on 500 items, 4.5 for the memorized
+  control, stable across seeds and objectives; the memorized control's T is the largest number in
+  this study. `temperature_table.csv` (Ts 0.90, 1.15, 1.25-1.30) belongs to the conf/T family and
+  is kept for provenance.
 - **Final training loss** separates the memorized control (0.003 to 0.008) from the rungs (0.89 to
   1.53).
 
@@ -109,16 +118,21 @@ three paired differences per config. Written to `paired_table.csv`.
   R2 -0.004 [-0.036, +0.027].
 
 The reportable claim is that fine-tuning shifts the confidence level, that the shift grows with
-training intensity, that 5x distinct data at matched steps pushes back against it, and that about
-three quarters of the level shift is removable post hoc with one scalar (the remainder stands at
-scaled ECE up to 0.07 against R0's raw 0.043). Whether discrimination changes is unresolvable at
-three seeds; reading ECE alone would have looked like a threefold degradation.
+training intensity, and that 5x distinct data at matched steps pushes back against it. After
+standard temperature scaling every 63-step rung, including the memorized control, returns to
+R0's calibration; the 13-step rungs keep a +0.02 to +0.05 scaled-ECE residual that is decisive
+for two of three seeds, though it closes under the alternative conf/T family, so which
+single-parameter family explains the low-intensity case is unresolved. The old
+"about three quarters removable, remainder up to 0.07" wording was an artifact of the single-split
+conf/T fit and a mixed-basis comparison and is withdrawn. Whether discrimination changes is
+unresolvable at three seeds; reading raw ECE alone would have looked like a threefold degradation.
 
 Run it yourself:
 
 ```
 python ladder_table.py --config configs/ladder_all.json
 python temperature.py  --config configs/ladder_all.json
+python temperature_xfit.py --config configs/ladder_all.json
 python paired_stats.py --config configs/ladder_all.json
 ```
 
