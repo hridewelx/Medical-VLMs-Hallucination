@@ -14,6 +14,7 @@ Imports `pilot/` and `e0_medvlm/` from where they live, copies nothing.
 | `temperature.py` | no | fit one scalar per rung on half the images, report raw vs scaled ECE plus AUROC |
 | `paired_stats.py` | no | paired run vs R0 AUROC and accuracy diffs with an image bootstrap, seed t-intervals |
 | `temperature_xfit.py` | no | cross-fitted standard temperature scaling (NLL or ECE objective, 100 image splits), paired scaled-ECE diffs vs R0; supersedes `temperature.py`'s single-split conf/T grid |
+| `composition_check.py` | no | reproduce each rung's draw from the pool with fingerprint asserts, report per-seed draw composition (sources, yes-rate, answer length) |
 
 ```
 python train_pool.py     --config configs/ladder.json
@@ -117,6 +118,13 @@ three paired differences per config. Written to `paired_table.csv`.
 - Paired accuracy did not fall: R1 +0.016 [+0.000, +0.031], C +0.011 [-0.015, +0.038],
   R2 -0.004 [-0.036, +0.027].
 
+Seed 2's runs are the only ones whose own bootstrap interval excludes zero, so `composition_check.py`
+re-derives all nine draws from the pool and asserts them fingerprint-exact against `train.json`.
+The three 100-item draws share the same 89/10/1 source mix; seed 2's yes-rate (0.556 of 45 yes/no
+answers) and answer length sit inside the other seeds' spread (0.409-0.608, 7.5-7.8 chars).
+No measured covariate separates seed 2's draw, so those two outlier intervals read as seed noise
+rather than draw composition.
+
 The reportable claim is that fine-tuning shifts the confidence level, that the shift grows with
 training intensity, and that 5x distinct data at matched steps pushes back against it. After
 standard temperature scaling every 63-step rung, including the memorized control, returns to
@@ -133,6 +141,7 @@ Run it yourself:
 python ladder_table.py --config configs/ladder_all.json
 python temperature.py  --config configs/ladder_all.json
 python temperature_xfit.py --config configs/ladder_all.json
+python composition_check.py
 python paired_stats.py --config configs/ladder_all.json
 ```
 
