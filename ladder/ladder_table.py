@@ -1,6 +1,11 @@
 """Assemble the per-rung rows (plus R0 from E0) into one CSV.
 
-  python ladder_table.py --config configs/ladder.json
+  python ladder_table.py --config configs/ladder_all.json
+  python ladder_table.py --config configs/ladder_all.json --check   # refuse a stale table
+
+`--check` compares the table already on disk with the configured rung list and exits nonzero if a
+rung that has `train.json` and `eval/predictions.csv` is missing from it. Without `--check` the
+table is regenerated and then checked the same way, so a stale row set cannot be written silently.
 """
 import json
 import sys
@@ -13,6 +18,37 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import add_import_paths, setup
 
 INSTR_COLS = {"token_prob_raw": "tok", "token_prob_constrained": "tokc", "consistency": "cons", "verbalised": "verb"}
+
+
+def extra(ap):
+    ap.add_argument("--check", action="store_true",
+                    help="do not regenerate; only verify the table on disk covers every configured rung")
+
+
+def expected_rungs(cfg, paths):
+    """Configured rungs that have both a train.json and eval predictions, minus marked-partial runs."""
+    out, partial = [], []
+    for name in cfg.rungs:
+        rd, _, _, ed = paths.rung(name)
+        if not (rd / "train.json").exists() or not (ed / "predictions.csv").exists():
+            continue
+        info = json.loads((ed / "run_info.json").read_text(encoding="utf-8"))
+        if info.get("partial"):
+            partial.append(name)
+            continue
+        out.append(name)
+    return out, partial
+
+
+def check_table(table_path: Path, expected):
+    """Exit nonzero naming every configured rung that is absent from `table_path`."""
+    if not table_path.exists():
+        sys.exit(f"ladder_table.csv is missing at {table_path}")
+    have = set(pd.read_csv(table_path).rung)
+    missing = [r for r in expected if r not in have]
+    if missing:
+        sys.exit(f"{table_path} is stale: configured rung(s) with train.json and eval predictions "
+                 f"but no row: {', '.join(missing)}")
 
 
 def row_from_run(name, n_examples, pred_csv, overall_csv, run_info, train=None, B=500):
@@ -36,8 +72,13 @@ def row_from_run(name, n_examples, pred_csv, overall_csv, run_info, train=None, 
 
 
 def main():
-    cfg, paths, _ = setup("Assemble the ladder table")
+    cfg, paths, args = setup("Assemble the ladder table", extra)
     add_import_paths(paths)
+    expected, partial = expected_rungs(cfg, paths)
+    if args.check:
+        check_table(paths.table, expected)
+        print(f"{paths.table} covers every configured rung ({len(expected)} rungs)")
+        return
     rows, notes = [], []
     if (paths.r0_run / "predictions.csv").exists():
         rows.append(row_from_run("R0", 0, paths.r0_run / "predictions.csv", paths.r0_run / "report_overall.csv", paths.r0_run / "run_info.json"))
@@ -56,8 +97,10 @@ def main():
     if T.dtype.nunique() > 1: notes.append(f"WARNING: rows differ in dtype {T.set_index('rung').dtype.to_dict()}; R0 vs rung differences then include a precision effect")
     if T.gpu.nunique() > 1: notes.append(f"WARNING: rows ran on different GPUs {T.set_index('rung').gpu.to_dict()}")
     paths.model.mkdir(parents=True, exist_ok=True); T.to_csv(paths.table, index=False)
+    check_table(paths.table, expected)
     with pd.option_context("display.width", 250, "display.max_columns", 50): print(T.round(4).T.to_string())
     for n in notes: print("note:", n)
+    if partial: print("note: partial runs excluded by design:", ", ".join(partial))
     print("wrote", paths.table)
 
 

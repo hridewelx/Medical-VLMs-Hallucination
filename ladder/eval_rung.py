@@ -13,6 +13,7 @@ from config import add_import_paths, setup
 
 def extra(ap):
     ap.add_argument("--rung", required=True); ap.add_argument("--skip-smoke", action="store_true")
+    ap.add_argument("--seed", type=int, help="override cfg.seed; must be in cfg.seeds when that is set")
 
 
 def e0_config(cfg, paths):
@@ -41,6 +42,11 @@ def load_battery(cfg, paths):
 
 def main():
     cfg, paths, args = setup("Evaluate one rung on the frozen battery", extra)
+    if args.seed is not None:
+        if cfg.seeds is not None:
+            assert args.seed in cfg.seeds, f"--seed {args.seed} not in config seeds {cfg.seeds}"
+        assert args.seed in (0, 1, 2), "seeds are 0/1/2 only"
+        cfg.seed = args.seed
     add_import_paths(paths)
     import torch
     ecfg, items, subs, man, img_paths, partial = load_battery(cfg, paths)

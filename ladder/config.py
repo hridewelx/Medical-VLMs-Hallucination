@@ -10,6 +10,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent          # the ladder/ folder; relative paths in the config resolve against it
 
 
+def optimizer_steps(epochs: int, n_examples: int, accum: int) -> int:
+    return -(-epochs * n_examples // accum)
+
+
+def r2_reference_steps() -> int:
+    """R2's committed optimizer-step count, read from configs/ladder_all.json.
+
+    The composition arms are matched to the same number of steps as R2; deriving it here keeps the
+    assertion honest if R2's size or epochs ever change.
+    """
+    ref = json.load(open(ROOT / "configs" / "ladder_all.json"))
+    return optimizer_steps(ref.get("epochs", 2), ref["rungs"]["R2"], ref.get("accum", 16))
+
+
 @dataclass
 class LadderConfig:
     model: str = "qwen25vl_3b"          # Qwen-only stage
@@ -39,6 +53,13 @@ class LadderConfig:
     # the radiology pool, so R4 keeps headroom and R5 can resample. Says nothing about radiology
     # fine-tuning on its own; that claim needs the fixed-N composition arms.
     pool_ratio: dict = field(default_factory=lambda: {"SLAKE": 0.10})
+    # the composition arm: source -> fraction of every rung. None means "use pool_ratio", which is
+    # the ladder's historical mix. Fractions must sum to <= 1; the remainder comes from the other
+    # sources in pool proportion.
+    composition: dict | None = None
+    # explicit seed list for a config that will be run at several seeds; `seed` stays the seed of
+    # this invocation. None means the single-seed behaviour of the original ladder configs.
+    seeds: list | None = None
     dhash_max_dist: int = 4             # near-duplicate image threshold (Hamming bits of the 64-bit dhash); 0 = exact dhash only
     # where things live (relative paths resolve against ladder/)
     pilot_dir: str = "../pilot"
@@ -50,7 +71,26 @@ class LadderConfig:
         assert self.model == "qwen25vl_3b", "ladder stage is Qwen-only"
         assert self.seed in (0, 1, 2), "seeds are 0/1/2 only"
         assert all(isinstance(v, int) and v > 0 for v in self.rungs.values()), "rung sizes must be positive ints"
+        if self.seeds is not None:
+            assert self.seeds, "seeds must be a non-empty list when set"
+            assert all(s in (0, 1, 2) for s in self.seeds), "seeds are 0/1/2 only"
+            assert self.seed in self.seeds, f"seed {self.seed} is not in seeds {self.seeds}"
+        comp = self.effective_composition()
+        if comp:
+            assert all(0 < float(f) <= 1 for f in comp.values()), f"composition fractions must be in (0, 1]: {comp}"
+            assert sum(float(f) for f in comp.values()) <= 1 + 1e-9, f"composition fractions sum above 1: {comp}"
+            assert all(s in {"SLAKE", "VQA-RAD", "PathVQA"} for s in comp), f"unknown source in composition: {comp}"
+        # The composition/scale arms are matched to R2's 63 optimizer steps. Derive that number
+        # from the committed R2 config rather than hardcoding it.
+        if set(self.rungs) & {"S500", "S1000"}:
+            exp = optimizer_steps(self.epochs, max(self.rungs.values()), self.accum)
+            ref = r2_reference_steps()
+            assert exp == ref, (f"optimizer_steps would be {exp}, but R2's committed config gives {ref}; "
+                                f"adjust epochs/accum so the composition arm is step-matched")
         return self
+
+    def effective_composition(self):
+        return self.composition if self.composition is not None else self.pool_ratio
 
     def to_dict(self): return asdict(self)
 

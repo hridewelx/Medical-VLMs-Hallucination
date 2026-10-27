@@ -1,17 +1,25 @@
 """Stage: train one rung with the pilot's cmd_train on the first N items of the seeded pool order. GPU.
 
-  python train_rung.py --config configs/ladder.json --rung R1
+  python train_rung.py --config configs/ladder.json --rung R1 [--seed 0]
+
+Adapter weights are kept by default (~230 MB per run): pass `--no-keep-adapter` only when you have
+decided you will never need to re-evaluate that run.
 """
+import argparse
 import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import add_import_paths, setup
+from config import add_import_paths, optimizer_steps, setup
 import pool_lib as PL
 
 
-def extra(ap): ap.add_argument("--rung", required=True)
+def extra(ap):
+    ap.add_argument("--rung", required=True)
+    ap.add_argument("--seed", type=int, help="override cfg.seed; must be in cfg.seeds when that is set")
+    ap.add_argument("--keep-adapter", action=argparse.BooleanOptionalAction, default=True,
+                    help="keep adapter weights on disk (default: keep)")
 
 
 def load_pool(paths):
@@ -23,20 +31,40 @@ def load_pool(paths):
 
 def main():
     cfg, paths, args = setup("Train one rung", extra)
+    if args.seed is not None:
+        if cfg.seeds is not None:
+            assert args.seed in cfg.seeds, f"--seed {args.seed} not in config seeds {cfg.seeds}"
+        assert args.seed in (0, 1, 2), "seeds are 0/1/2 only"
+        cfg.seed = args.seed
     assert args.rung in cfg.rungs, f"unknown rung {args.rung}; config has {cfg.rungs}"
     add_import_paths(paths)
     pool, rep = load_pool(paths)
     from e0.config import EXPECT_ITEMS_SHA256
     assert rep["battery_items_sha256"] == EXPECT_ITEMS_SHA256, "the pool was deduped against a different battery than the frozen v1"
-    rows = PL.select_rung(pool, cfg.rungs[args.rung], cfg.seed, cfg.pool_ratio or None)
+    comp_requested = cfg.effective_composition()
+    n = cfg.rungs[args.rung]
+    rows = PL.select_rung(pool, n, cfg.seed, comp_requested or None)
     comp = PL.composition(rows)
+    # exact-count check: every source named in the composition arm gets exactly round(n * fraction)
+    for source, frac in (comp_requested or {}).items():
+        want = int(round(n * float(frac)))
+        got = comp.get(source, 0)
+        assert got == want, f"{args.rung}: composition wants {source}={want}, draw has {got}"
+    assert sum(comp.values()) == n, f"{args.rung}: draw has {sum(comp.values())} items, wanted {n}"
     print(f"{args.rung}: {len(rows)} examples from a pool of {len(pool)} | composition {comp}")
     rung_dir, work, adapter, _ = paths.rung(args.rung)
     from train_wrap import pilot_fingerprint, train_rung
     res = train_rung(cfg, rows, paths.pool, work, adapter, paths.pilot)
-    res.update(rung=args.rung, composition=comp, pool_sha256=rep["pool_sha256"], pilot_src=pilot_fingerprint(paths.pilot),
-               first_ids=[r["pool_id"] for r in rows[:3]], optimizer_steps=-(-cfg.epochs * len(rows) // cfg.accum))
+    res.update(rung=args.rung, composition=comp, composition_requested=comp_requested,
+               pool_sha256=rep["pool_sha256"], pilot_src=pilot_fingerprint(paths.pilot),
+               first_ids=[r["pool_id"] for r in rows[:3]],
+               optimizer_steps=optimizer_steps(cfg.epochs, len(rows), cfg.accum))
     json.dump(res, open(rung_dir / "train.json", "w"), indent=2)
+    if not args.keep_adapter:
+        weights = Path(adapter) / "adapter_model.safetensors"
+        if weights.exists():
+            weights.unlink()
+            print("dropped adapter weights (--no-keep-adapter):", weights)
     print("train done ->", rung_dir / "train.json")
 
 

@@ -1,0 +1,2 @@
+arms,runs,instrument,n_runs,n_bootstrap,auroc_diff_point,auroc_diff,lo,hi,noise
+"C,R2","C,C1,C2,R2,R2s1,R2s2",conf_norm,6,1000,-0.0275,-0.0275,-0.056,-0.0068,hierarchical bootstrap: arms -> seeds -> images

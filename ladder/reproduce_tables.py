@@ -1,0 +1,167 @@
+"""Regenerate every CPU table and check it against the copy on disk.
+
+The tables in this study are committed artefacts. This driver re-runs each generator from the
+existing predictions (no GPU, no model), compares the result byte-for-byte with the file that is
+already on disk, and restores that file if it differs. So a clean run proves the committed tables
+are reproducible from the committed predictions.
+
+  python reproduce_tables.py            # regenerate in a scratch pass, diff, restore; exit 1 on any mismatch
+  python reproduce_tables.py --write    # regenerate and keep the new files
+
+When the working tree is clean, the on-disk copy is the committed copy, so the default mode is the
+"does this match the commit?" check. Run with `--write` first when you have deliberately changed a
+generator, then review the diff.
+
+Only the tables that exist are snapshotted; a generator that writes a new file is removed again in
+the default mode. A generator that fails is reported and the whole run exits nonzero.
+"""
+import argparse
+import filecmp
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent          # ladder/
+REPO = HERE.parent
+CONFIG = "ladder/configs/ladder_all.json"
+
+# (label, path relative to the repo root, command without the interpreter)
+TABLES = [
+    ("primary", "ladder/outputs/ladder/qwen25vl_3b/primary_table.csv",
+     ["ladder/primary_table.py", "--config", CONFIG]),
+    ("ladder", "ladder/outputs/ladder/qwen25vl_3b/ladder_table.csv",
+     ["ladder/ladder_table.py", "--config", CONFIG]),
+    ("temperature", "ladder/outputs/ladder/qwen25vl_3b/temperature_table.csv",
+     ["ladder/temperature.py", "--config", CONFIG]),
+    ("temperature_xfit", "ladder/outputs/ladder/qwen25vl_3b/temperature_xfit_table.csv",
+     ["ladder/temperature_xfit.py", "--config", CONFIG]),
+    ("paired", "ladder/outputs/ladder/qwen25vl_3b/paired_table.csv",
+     ["ladder/paired_stats.py", "--config", CONFIG]),
+    ("pooled", "ladder/outputs/ladder/qwen25vl_3b/pooled_table.csv",
+     ["ladder/paired_stats.py", "--config", CONFIG]),
+    ("compositions", "ladder/outputs/ladder/qwen25vl_3b/compositions.csv",
+     ["ladder/composition_check.py"]),
+    ("format_decomposition", "e0_medvlm/outputs/e0/format_decomposition.csv",
+     ["e0_medvlm/e0_paired_auroc.py"]),
+    ("paired_auroc", "e0_medvlm/outputs/e0/paired_auroc_table.csv",
+     ["e0_medvlm/e0_paired_auroc.py"]),
+]
+
+# Generators that write more than one table are run once; skip the duplicate command.
+SEEN = set()
+
+
+def snapshot(paths, scratch: Path) -> dict:
+    """Copy every existing table into `scratch`; return {relative path: existed}."""
+    existed = {}
+    for _, rel, _ in paths:
+        src = REPO / rel
+        existed[rel] = src.exists()
+        if existed[rel]:
+            dst = scratch / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+    return existed
+
+
+def restore(paths, existed, scratch: Path):
+    for _, rel, _ in paths:
+        src = scratch / rel
+        dst = REPO / rel
+        if existed[rel]:
+            shutil.copy2(src, dst)
+        elif dst.exists():
+            dst.unlink()
+
+
+def first_diff(a: Path, b: Path) -> str:
+    """A short human-readable difference between two CSVs."""
+    try:
+        la = a.read_text(encoding="utf-8").splitlines()
+        lb = b.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        return f"could not read for comparison: {exc}"
+    for i, (x, y) in enumerate(zip(la, lb), start=1):
+        if x != y:
+            return f"line {i}:\n    on disk: {x[:200]}\n    rebuilt: {y[:200]}"
+    if len(la) != len(lb):
+        return f"row count differs: on disk {len(la) - 1} data rows, rebuilt {len(lb) - 1}"
+    return "files differ but no line-level difference was found (line endings?)"
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Regenerate and verify every CPU table")
+    ap.add_argument("--write", action="store_true", help="keep the regenerated tables instead of restoring")
+    ap.add_argument("--only", action="append", default=[],
+                    help="run only the named table(s); repeatable (default: all)")
+    args = ap.parse_args()
+
+    wanted = set(args.only)
+    paths = [t for t in TABLES if not wanted or t[0] in wanted]
+    unknown = wanted - {t[0] for t in TABLES}
+    if unknown:
+        sys.exit(f"unknown --only value(s): {sorted(unknown)}; known: {[t[0] for t in TABLES]}")
+
+    scratch = Path(tempfile.mkdtemp(prefix="reproduce_tables_"))
+    existed = snapshot(paths, scratch)
+    failures, mismatches = [], []
+
+    try:
+        for label, rel, cmd in paths:
+            if tuple(cmd) in SEEN:
+                continue
+            SEEN.add(tuple(cmd))
+            print(f"\n### {label}: {' '.join(cmd)}", flush=True)
+            proc = subprocess.run([sys.executable, *cmd], cwd=REPO)
+            owned = [r for _, r, c in paths if tuple(c) == tuple(cmd)]
+            if proc.returncode != 0:
+                for r in owned:
+                    failures.append((r, f"generator exited {proc.returncode}"))
+                continue
+            # Compare every table this command owns.
+            for other_rel in owned:
+                dst, snap = REPO / other_rel, scratch / other_rel
+                if not dst.exists():
+                    mismatches.append((other_rel, "generator did not write the file"))
+                elif not existed[other_rel]:
+                    mismatches.append((other_rel, "new file (was not on disk before)"))
+                elif not filecmp.cmp(snap, dst, shallow=False):
+                    mismatches.append((other_rel, first_diff(snap, dst)))
+    finally:
+        if args.write:
+            shutil.rmtree(scratch, ignore_errors=True)
+            print("\nkept the regenerated tables")
+        else:
+            restore(paths, existed, scratch)
+            shutil.rmtree(scratch, ignore_errors=True)
+            print("\nrestored the on-disk tables")
+
+    print("\n=== summary ===")
+    bad = {rel for rel, _ in mismatches} | {rel for rel, _ in failures}
+    for label, rel, _ in paths:
+        status = "ok" if rel not in bad else ("written" if args.write and rel not in {r for r, _ in failures} else "FAIL")
+        print(f"  {status:7s} {rel}")
+
+    if failures:
+        print("\ngenerator failures:")
+        for rel, msg in failures:
+            print(f"  [{rel}] {msg}")
+    if mismatches:
+        print("\ndifferences from the on-disk copy:")
+        for rel, msg in mismatches:
+            print(f"  [{rel}] {msg}")
+
+    if failures:
+        sys.exit(1)
+    if mismatches and not args.write:
+        sys.exit(1)
+    if mismatches:
+        print(f"\n{len(paths)} tables regenerated; {len(mismatches)} changed")
+    else:
+        print(f"\nall {len(paths)} tables reproduce exactly")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,67 +1,48 @@
-"""Cross-fitted temperature scaling: fixes the mixed-basis comparison in the README.
+"""Cross-fitted temperature scaling on the primary instrument.
 
-Two temperature fits per run, both cross-fitted over 100 random image halves (fit on one half,
-evaluate on the other, average across splits):
-  - T chosen by NLL (standard Guo-style temperature scaling) on the logit of the first-token
-    probability.
-  - T chosen by direct ECE minimisation over a fine grid (0.02 steps), reported as a diagnostic
-    to separate "residual damage any monotone scalar cannot fix" from "NLL-optimal but
-    ECE-suboptimal scaling".
-Reports each run's mean scaled held-out ECE for both objectives and the paired difference against
-R0's scaled held-out ECE on the same split, with 2.5/97.5 percentiles across splits. CPU only.
+For each run, two temperatures are fitted on one random half of the *images* and evaluated on the
+other half, over 100 image-half splits (fit and evaluate are always image-disjoint):
 
-  python temperature_xfit.py --config configs/ladder_all.json
+  - T_nll: standard Guo-style temperature scaling, minimising NLL.
+  - T_ece: the same one-parameter family with T chosen by direct ECE minimisation, kept as a
+    diagnostic.
+
+The instrument is `conf_norm` scored against `correct_c` by default (`--instrument` switches to the
+format-sensitive `conf_first` / `correct` for comparison only). Reported per run: mean fitted T,
+held-out scaled ECE and confident-wrong rate (both using T_nll), and held-out risk at 50% coverage.
+
+Temperature scaling is strictly monotone, so `risk_at_coverage` cannot change. That is asserted on
+every split to 1e-9; a failure means the scaling was applied to the wrong items.
+
+  python temperature_xfit.py --config configs/ladder_all.json [--instrument conf_norm|conf_first]
+
+Writes outputs/ladder/qwen25vl_3b/temperature_xfit_table.csv. CPU only.
 """
 import sys
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.optimize import minimize_scalar
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import add_import_paths, setup
+from metrics_primary import (apply_temperature, confident_wrong, ece,
+                             fit_temperature, risk_at_coverage)
 
 SPLITS = 100
 SEED0 = 10_000
-ECE_GRID = np.arange(0.20, 5.001, 0.02)
+COLS = {"conf_norm": "correct_c", "conf_first": "correct"}
 
 
-def logit(conf):
-    conf = np.clip(conf, 1e-6, 1 - 1e-6)
-    return np.log(conf / (1 - conf))
-
-
-def apply_T(z, T):
-    return 1.0 / (1.0 + np.exp(-z / T))
-
-
-def nll_of(p, ok):
-    return -(ok * np.log(p) + (1 - ok) * np.log(1 - p)).mean()
-
-
-def fit_T_nll(z, ok):
-    return minimize_scalar(lambda t: nll_of(apply_T(z, t), ok),
-                           bounds=(0.2, 5.0), method="bounded").x
-
-
-def ece_of(p, ok):
-    from e0.metrics import ece
-    return ece(p, ok)
-
-
-def fit_T_ece(z, ok):
-    vals = np.array([ece_of(apply_T(z, t), ok) for t in ECE_GRID])
-    return float(ECE_GRID[int(np.argmin(vals))])
-
-
-def pct(xs):
-    return round(float(np.percentile(xs, 2.5)), 4), round(float(np.percentile(xs, 97.5)), 4)
+def extra(ap):
+    ap.add_argument("--instrument", choices=sorted(COLS), default="conf_norm",
+                    help="confidence column; correctness is its constrained/raw partner")
 
 
 def main():
-    cfg, paths, _ = setup("Cross-fitted temperature scaling")
+    cfg, paths, args = setup("Cross-fitted temperature scaling", extra)
     add_import_paths(paths)
+    conf_col, ok_col = args.instrument, COLS[args.instrument]
 
     runs = [("R0", Path(paths.r0_run))] + [(n, Path(paths.rung(n)[3])) for n in sorted(cfg.rungs, key=lambda k: cfg.rungs[k])]
     data, keys = {}, None
@@ -70,7 +51,7 @@ def main():
         if not p.exists():
             print(f"note: {name} has no eval predictions, skipped")
             continue
-        d = pd.read_csv(p).dropna(subset=["conf_first", "correct"])
+        d = pd.read_csv(p).dropna(subset=[conf_col, ok_col])
         if keys is None:
             keys = d.image_key.values
         else:
@@ -78,56 +59,47 @@ def main():
         data[name] = d
 
     uniq = pd.unique(keys)
-    z = {n: logit(d.conf_first.values.astype(float)) for n, d in data.items()}
-    ok = {n: d.correct.values.astype(int) for n, d in data.items()}
+    conf = {n: d[conf_col].values.astype(float) for n, d in data.items()}
+    ok = {n: d[ok_col].values.astype(int) for n, d in data.items()}
     names = list(data)
 
-    st = {n: {"T_nll": [], "T_ece": [], "s_nll": [], "s_ece": []} for n in names}
-    dd = {n: {"nll": [], "ece": []} for n in names if n != "R0"}
-
+    st = {n: {"T_nll": [], "T_ece": [], "ece_scaled": [], "cw08_scaled": [], "risk50": []} for n in names}
     for k in range(SPLITS):
         s = np.random.default_rng(SEED0 + k).permutation(len(uniq))
         half = uniq[s[:len(uniq) // 2]]
         fit_m = np.isin(keys, half)
         held_m = ~fit_m
-
-        Tn0 = fit_T_nll(z["R0"][fit_m], ok["R0"][fit_m])
-        Te0 = fit_T_ece(z["R0"][fit_m], ok["R0"][fit_m])
-        s_nll0 = ece_of(apply_T(z["R0"][held_m], Tn0), ok["R0"][held_m])
-        s_ece0 = ece_of(apply_T(z["R0"][held_m], Te0), ok["R0"][held_m])
-        st["R0"]["T_nll"].append(Tn0)
-        st["R0"]["T_ece"].append(Te0)
-        st["R0"]["s_nll"].append(s_nll0)
-        st["R0"]["s_ece"].append(s_ece0)
-
         for n in names:
-            if n == "R0":
-                continue
-            Tn = fit_T_nll(z[n][fit_m], ok[n][fit_m])
-            Te = fit_T_ece(z[n][fit_m], ok[n][fit_m])
-            sn = ece_of(apply_T(z[n][held_m], Tn), ok[n][held_m])
-            se = ece_of(apply_T(z[n][held_m], Te), ok[n][held_m])
+            Tn = fit_temperature(conf[n][fit_m], ok[n][fit_m], objective="nll")
+            Te = fit_temperature(conf[n][fit_m], ok[n][fit_m], objective="ece")
+            held_conf, held_ok = conf[n][held_m], ok[n][held_m]
+            scaled = apply_temperature(held_conf, Tn)
+            raw_risk = risk_at_coverage(held_conf, held_ok, 0.50)
+            scaled_risk = risk_at_coverage(scaled, held_ok, 0.50)
+            assert abs(raw_risk - scaled_risk) < 1e-9, (
+                f"{n} split {k}: risk50 moved under monotone scaling ({raw_risk} -> {scaled_risk})")
             st[n]["T_nll"].append(Tn)
             st[n]["T_ece"].append(Te)
-            st[n]["s_nll"].append(sn)
-            st[n]["s_ece"].append(se)
-            dd[n]["nll"].append(sn - s_nll0)
-            dd[n]["ece"].append(se - s_ece0)
+            st[n]["ece_scaled"].append(ece(scaled, held_ok))
+            st[n]["cw08_scaled"].append(confident_wrong(scaled, held_ok, 0.8))
+            st[n]["risk50"].append(scaled_risk)
 
-    rows = []
-    for n in names:
-        row = {"rung": n,
-               "T_nll": round(float(np.mean(st[n]["T_nll"])), 3),
-               "T_ece": round(float(np.mean(st[n]["T_ece"])), 3),
-               "s_nll": round(float(np.mean(st[n]["s_nll"])), 4),
-               "s_ece": round(float(np.mean(st[n]["s_ece"])), 4)}
-        if n != "R0":
-            lo, hi = pct(dd[n]["nll"])
-            lo2, hi2 = pct(dd[n]["ece"])
-            row |= {"d_nll": round(float(np.mean(dd[n]["nll"])), 4), "d_lo": lo, "d_hi": hi,
-                    "d_ece": round(float(np.mean(dd[n]["ece"])), 4), "de_lo": lo2, "de_hi": hi2}
-        rows.append(row)
+    rows = [{"rung": n,
+             "T_nll": round(float(np.mean(st[n]["T_nll"])), 3),
+             "T_ece": round(float(np.mean(st[n]["T_ece"])), 3),
+             "ece_scaled": round(float(np.mean(st[n]["ece_scaled"])), 4),
+             "cw08_scaled": round(float(np.mean(st[n]["cw08_scaled"])), 4),
+             "risk50": round(float(np.mean(st[n]["risk50"])), 4)} for n in names]
     tbl = pd.DataFrame(rows)
+
+    # full-sample invariance, independent of the split loop
+    for n in names:
+        before = risk_at_coverage(conf[n], ok[n], 0.50)
+        T = fit_temperature(conf[n], ok[n], objective="nll")
+        after = risk_at_coverage(apply_temperature(conf[n], T), ok[n], 0.50)
+        assert abs(before - after) < 1e-9, f"{n}: full-sample risk50 moved under scaling"
+
+    print(f"instrument {conf_col} / {ok_col}; {SPLITS} image-half splits")
     print(tbl.to_string(index=False))
     out = paths.model / "temperature_xfit_table.csv"
     tbl.to_csv(out, index=False)

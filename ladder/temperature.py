@@ -1,13 +1,12 @@
-"""Temperature scaling per rung: does one scalar close the calibration gap?
+"""Legacy one-scalar temperature scaling per rung, on the primary instrument by default.
 
 Reads each run's predictions.csv, fits one scalar T on a random half of the *images* (so the
 held-out half is untouched), applies it to the held-out half, and reports raw vs scaled ECE plus
-AUROC on all items. If the spread across rungs collapses after scaling, the rungs differ in
-confidence level rather than in discrimination. No GPU, no model, no network.
+AUROC on all items. This is the linear-probability scaling (`p / T`) kept for provenance;
+`temperature_xfit.py` is the logit-space, cross-fitted version the README reports. No GPU.
 
-  python temperature.py --config configs/ladder_all.json
+  python temperature.py --config configs/ladder_all.json [--instrument conf_norm|conf_first]
 """
-import json
 import sys
 from pathlib import Path
 
@@ -16,6 +15,13 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import add_import_paths, setup
+
+COLS = {"conf_norm": "correct_c", "conf_first": "correct"}
+
+
+def extra(ap):
+    ap.add_argument("--instrument", choices=sorted(COLS), default="conf_norm",
+                    help="confidence column; correctness is its constrained/raw partner")
 
 
 def fit_temperature(conf, correct, grid=np.arange(0.20, 5.001, 0.05)):
@@ -31,10 +37,11 @@ def fit_temperature(conf, correct, grid=np.arange(0.20, 5.001, 0.05)):
 
 
 def main():
-    cfg, paths, _ = setup("Temperature scaling per rung")
+    cfg, paths, args = setup("Temperature scaling per rung", extra)
     add_import_paths(paths)
     from e0.metrics import ece
     from sklearn.metrics import roc_auc_score
+    conf_col, ok_col = args.instrument, COLS[args.instrument]
 
     runs = [("R0", paths.r0_run)] + [(n, paths.rung(n)[3]) for n in sorted(cfg.rungs, key=lambda k: cfg.rungs[k])]
     rows = []
@@ -43,9 +50,9 @@ def main():
         if not pred.exists():
             print(f"note: {name} has no eval predictions, skipped")
             continue
-        d = pd.read_csv(pred).dropna(subset=["conf_first", "correct"])
-        conf = d.conf_first.values.astype(float)
-        ok = d.correct.values.astype(int)
+        d = pd.read_csv(pred).dropna(subset=[conf_col, ok_col])
+        conf = d[conf_col].values.astype(float)
+        ok = d[ok_col].values.astype(int)
         # split by image, not by item: items on one image are not independent
         keys = d.image_key.values
         uniq = list(pd.unique(keys))

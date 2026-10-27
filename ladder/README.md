@@ -4,33 +4,48 @@ Fine-tune Qwen2.5-VL-3B on a deduplicated public pool and evaluate on the frozen
 instruments. Three rung sizes plus a matched-steps control, seeds 0/1/2. All ten runs are done.
 Imports `pilot/` and `e0_medvlm/` from where they live, copies nothing.
 
+**Primary instrument: constrained confidence.** Every headline number uses `conf_norm` (the
+probability of the constrained answer among the valid answer tokens) scored against `correct_c`
+(constrained-answer correctness). `conf_first` — the first-token probability of the strict parser's
+answer — is a secondary, format-sensitive instrument: it is undefined when the strict parse fails
+and it moves when the model changes answer shape rather than belief. `--instrument conf_first` on
+the scripts below reproduces the secondary view for comparison; it is not the basis for any claim.
+
 | script | GPU | does |
 |---|---|---|
 | `train_pool.py` | no | merge the three train splits, dedup against the battery, print per-source counts |
 | `run_rung.py --rung R1` | yes | `train_rung.py` then `eval_rung.py`, each its own process |
 | `train_rung.py` | yes | first N pool items, trained with the pilot's own `cmd_train` (wrapped, not rewritten) |
 | `eval_rung.py` | yes | `AdapterRunner` (E0's `Runner` + saved adapter), E0's passes and report |
-| `ladder_table.py` | no | R0 plus one row per rung into `ladder_table.csv` |
-| `temperature.py` | no | fit one scalar per rung on half the images, report raw vs scaled ECE plus AUROC |
-| `paired_stats.py` | no | paired run vs R0 AUROC and accuracy diffs with an image bootstrap, seed t-intervals |
-| `temperature_xfit.py` | no | cross-fitted standard temperature scaling (NLL or ECE objective, 100 image splits), paired scaled-ECE diffs vs R0; supersedes `temperature.py`'s single-split conf/T grid |
-| `composition_check.py` | no | reproduce each rung's draw from the pool with fingerprint asserts, report per-seed draw composition (sources, yes-rate, answer length) |
+| `metrics_primary.py` | no | pure ECE / AUROC / confident-wrong / risk@coverage / temperature / transfer functions |
+| `primary_table.py` | no | one row per run on the constrained instrument into `primary_table.csv` |
+| `ladder_table.py` | no | R0 plus one row per rung into `ladder_table.csv`; `--check` refuses a stale table |
+| `temperature_xfit.py` | no | cross-fitted logit temperature scaling (NLL and ECE objectives, 100 image splits) |
+| `temperature.py` | no | legacy `p/T` single-split fit, kept for provenance; superseded by `temperature_xfit.py` |
+| `paired_stats.py` | no | paired run-vs-R0 AUROC and accuracy, image bootstrap, seed t-intervals, pooled arms |
+| `composition_check.py` | no | reproduce each rung's draw, report draw and eval-side covariates |
+| `reproduce_tables.py` | no | regenerate every CPU table, diff against the copy on disk, restore on mismatch |
 
 ```
 python train_pool.py     --config configs/ladder.json
 python run_rung.py       --config configs/ladder.json --rung R1
 python run_rung.py       --config configs/control.json --rung C     # matched-steps control
+python primary_table.py  --config configs/ladder_all.json
 python ladder_table.py   --config configs/ladder_all.json
-python temperature.py    --config configs/ladder_all.json
-python run_rung.py       --config configs/smoke.json  --rung SMOKE      # 12 examples, marked partial
+python temperature_xfit.py --config configs/ladder_all.json
+python paired_stats.py   --config configs/ladder_all.json
+python composition_check.py
+python reproduce_tables.py          # exit 0 means every table is reproducible
+python run_rung.py       --config configs/smoke.json --rung SMOKE   # 12 examples, marked partial
 ```
 
 Optimizer settings are the pilot's, same for every rung: 2 epochs, accum 16, lr 1e-4, rank 16.
 Only the example count (and for the control, the epochs) changes.
 
 Outputs: `outputs/ladder/pool/` and `outputs/ladder/qwen25vl_3b/<rung>/` (`train.json`, `adapter/`,
-`eval/`, `pilot_work/`). Delete `pilot_work/` and `adapter/adapter_model.safetensors` after each
-run; they are duplicates worth about 230 MB.
+`eval/`, `pilot_work/`). Adapter weights are kept by default (~230 MB per run); `--no-keep-adapter`
+drops `adapter/adapter_model.safetensors` after evaluation. `adapter_config.json` is always kept, so
+a run can be identified and re-evaluated if the weights are restored.
 
 ## The pool
 
@@ -44,8 +59,8 @@ Audit trail in `pool_report.json`; the decisions behind it:
   `outputs/adjudicate_slake.json`.
 - **The mix is a chosen 10% SLAKE.** Every rung takes 10% of its items from SLAKE with the rest
   from PathVQA, so the mix does not drift as the rung grows. This is a statement about scale at a
-  fixed mix, not about radiology fine-tuning; that needs fixed-N composition arms that don't
-  exist yet.
+  fixed mix, not about radiology fine-tuning; that needs fixed-N composition arms, which are not
+  part of this stage.
 
 Rungs are nested in size and per-source order, so the smaller rung is a prefix of the larger.
 
@@ -58,7 +73,7 @@ records a fingerprint of the two pilot files.
 
 ## The control
 
-The control trains the same 100 items as R1 but for 10 epochs, which lands at the same ~63 optimizer
+The control trains the same 100 items as R1 but for 10 epochs, which lands at the same 63 optimizer
 steps as R2. Without it, R1 vs R2 confounds data amount with training duration. Written down before
 it ran:
 
@@ -72,78 +87,155 @@ loss alongside (the control reaches 0.003, the rungs about 0.9).
 
 ## Reading the results
 
-Ten runs, three seeds, all on the same frozen battery. Raw ECE moves a lot across rungs, but ECE
-here is close to mean confidence minus accuracy, so a confidence shift alone will move it. The
-columns that separate a level shift from a discrimination loss:
+Ten runs, three seeds, all on the same frozen battery. `primary_table.csv` is the source of every
+number below. Rows are seed 0 for each config, then its replicates.
 
-- **AUROC** stays in the 0.68 to 0.72 band on every rung and seed, and the best value in the table
-  (0.723) belongs to a fine-tuned run, not to R0.
-- **Temperature scaling**, `temperature_xfit.py`: T picked on half the images (NLL-chosen, or
-  ECE-chosen over a 0.02 grid), evaluated on the other half, averaged over 100 random image-half
-  splits. After standard scaling (p = sigmoid(logit / T)), every 63-step rung — including the
-  memorized control — matches R0's calibration (paired scaled-ECE diffs -0.003 to +0.015, every
-  interval touching zero). The 13-step rungs keep +0.02 to +0.05 above R0 under the standard
-  family (two of three seeds decisive). One caveat: the earlier `temperature.py` used the
-  nonstandard conf/T family, and in that family even the 13-step residual closes, so the residual
-  is family-specific, not "any one scalar cannot fix it". The needed T is reproducible and grows
-  with intensity: about 1.0 for 13 steps, 2.2 for 63 steps on 500 items, 4.5 for the memorized
-  control, stable across seeds and objectives; the memorized control's T is the largest number in
-  this study. `temperature_table.csv` (Ts 0.90, 1.15, 1.25-1.30) belongs to the conf/T family and
-  is kept for provenance.
-- **Final training loss** separates the memorized control (0.003 to 0.008) from the rungs (0.89 to
-  1.53).
+| rung | acc | conf | ECE | AUROC | cw@0.8 | risk@50% | T (NLL) | ECE scaled | cw@0.8 scaled |
+|---|---|---|---|---|---|---|---|---|---|
+| R0 | 0.662 | 0.728 | 0.067 | 0.732 | 0.040 | 0.187 | 1.50 | 0.032 | 0.016 |
+| R1 | 0.684 | 0.742 | 0.058 | 0.735 | 0.044 | 0.160 | 1.45 | 0.022 | 0.022 |
+| C | 0.687 | 0.910 | 0.223 | 0.713 | 0.214 | 0.175 | 5.11 | 0.037 | 0.034 |
+| R1s1 | 0.683 | 0.754 | 0.071 | 0.729 | 0.055 | 0.165 | 1.52 | 0.032 | 0.021 |
+| C1 | 0.669 | 0.900 | 0.231 | 0.701 | 0.218 | 0.198 | 5.15 | 0.034 | 0.029 |
+| R1s2 | 0.682 | 0.745 | 0.063 | 0.726 | 0.051 | 0.173 | 1.45 | 0.028 | 0.023 |
+| R2 | 0.656 | 0.791 | 0.136 | 0.712 | 0.109 | 0.204 | 2.35 | 0.037 | 0.022 |
+| R2s1 | 0.656 | 0.786 | 0.131 | 0.707 | 0.104 | 0.210 | 2.35 | 0.029 | 0.024 |
+| R2s2 | 0.678 | 0.797 | 0.119 | 0.725 | 0.101 | 0.172 | 2.22 | 0.027 | 0.029 |
+| C2 | 0.681 | 0.930 | 0.250 | 0.670 | 0.247 | 0.199 | 7.59 | 0.020 | 0.037 |
 
-What holds at 63 steps, on all three seeds: the control sits at ECE 0.197 to 0.236 and R2 at 0.127
-to 0.151, so 5x distinct data at a fixed number of steps, with the control's items memorized (final
-loss 0.003), pushes back against the confidence shift. Same items, five times the steps: within
-each seed, R1 and C train on the same 100 items, and going from 13 to 63 steps moves AUROC by at
-most 0.005 while ECE moves 0.11 to 0.15. That pair is the cleanest evidence that steps move the
-confidence level and not the discrimination. The 13-step rung does not hold
-up the same way; its ECE is 0.053 to 0.076 and one seed overlaps R0, so the small-step effect is
-seed dependent and should be reported as such rather than as a trend.
+`cw@0.8` is the **joint** rate `mean(wrong & conf >= 0.8)` over all items, not the error rate among
+confident items. `risk@50%` is the error rate among the top `ceil(n/2)` items by confidence. `T` and
+`ECE scaled` are in-sample fits; the cross-fitted versions are below.
+
+Three things separate a confidence-level shift from a discrimination loss:
+
+- **Confidence and raw ECE move a lot; risk@50% barely moves.** Mean confidence goes from 0.728
+  (R0) to 0.791–0.930 on the fine-tuned runs, and raw ECE from 0.058–0.250. But the error rate
+  among each run's own most-confident half is 0.160–0.210, against R0's 0.187. A run whose ranking
+  had genuinely degraded would be worse at the top of its own list; none of the ten clearly is.
+  `risk@50%` is invariant to any monotone rescaling, so this is a discrimination-side statement,
+  not a calibration one.
+- **`cw@0.8` grows with training intensity because confidence crosses the threshold, not because
+  the top half gets worse.** R0 4.0%, 13-step rungs 4.4–5.5%, 500-item rungs 10.1–10.9%, control
+  21.4–24.7%. The joint rate counts confident mistakes over all items, so a level shift alone
+  moves it; it is a useful harm summary, not a discrimination metric.
+- **AUROC is flat to slightly lower.** R0 0.732; 13-step 0.726–0.735; 63-step 0.670–0.725. The
+  only value above R0 is R1 (0.735), by 0.003. The paired test below is the sharper read.
+
+Two covariates explain part of the confidence shift:
+
+- **Valid mass.** The share of items with `valid_mass < 0.99` falls from 12.2% (R0) and 11.1–12.0%
+  (13-step) to 1.6% (R2) and 0.3–0.6% (control). At 63 steps the model puts essentially all
+  probability on the valid answer set. That is a format-sharpening effect, and it is why the
+  constrained and strict instruments diverge less on those runs.
+- **Transfer from R0.** Regressing `logit(conf_norm)` on `logit(R0 conf_norm)` gives slope 0.97 and
+  R² 0.94 for R1, 1.03 and 0.82 for R2, and 1.50 and 0.48 for the control. R1/R2 confidence is
+  close to a monotone rescaling of R0's; the control's is less so, consistent with memorization
+  producing a different confidence structure rather than just a higher level.
+
+### Temperature scaling
+
+`temperature_xfit.py` fits one logit-space temperature on a random half of the **images** and
+evaluates on the other half, over 100 image-half splits. `T_nll` minimises NLL (standard
+Guo-style scaling); `T_ece` minimises binned ECE directly and is a diagnostic.
+
+| rung | T (NLL) | T (ECE) | ECE scaled | cw@0.8 scaled | risk@50% |
+|---|---|---|---|---|---|
+| R0 | 1.50 | 1.60 | 0.036 | 0.016 | 0.185 |
+| R1 | 1.46 | 1.52 | 0.028 | 0.021 | 0.160 |
+| C | 5.11 | 5.42 | 0.039 | 0.034 | 0.175 |
+| R1s1 | 1.52 | 1.61 | 0.035 | 0.021 | 0.165 |
+| C1 | 5.16 | 5.31 | 0.038 | 0.030 | 0.197 |
+| R1s2 | 1.45 | 1.47 | 0.034 | 0.024 | 0.172 |
+| R2 | 2.36 | 2.60 | 0.039 | 0.022 | 0.205 |
+| R2s1 | 2.36 | 2.51 | 0.035 | 0.024 | 0.209 |
+| R2s2 | 2.22 | 2.28 | 0.032 | 0.028 | 0.171 |
+| C2 | 7.59 | 7.43 | 0.026 | 0.038 | 0.200 |
+
+One scalar closes most of the ECE gap on **every** rung, including the 13-step ones: scaled ECE is
+0.026–0.039 against R0's 0.036, versus raw ECE 0.058–0.250. The spread across runs falls from
+0.191 to 0.013 (93%). The needed `T` grows with training intensity — about 1.5 for 13 steps, 2.2–2.4
+for 500 items at 63 steps, 5.1–7.6 for the memorized control — and is stable across seeds and
+objectives. This withdraws the earlier claim that the 13-step rungs keep a +0.02 to +0.05 scaled-ECE
+residual: that residual was an artifact of the legacy `p/T` family and a mixed-basis comparison, and
+it does not survive on the constrained instrument with cross-fitted logit scaling.
+
+Two caveats. First, ECE after scaling is not zero (about 0.03); temperature scaling fixes the level,
+not the shape, and the residual is the part no monotone scalar can remove. Second, equal ECE does
+not equal `cw@0.8`: scaled `cw@0.8` is still 1.3–2.3× R0's on the fine-tuned runs. They are
+different functionals of the same joint distribution, and the harm summary should quote both.
+
+`temperature_table.csv` is the legacy single-split `p/T` fit, now also on `conf_norm`; it is kept for
+provenance and is not the basis for any claim. `risk@50%` is asserted unchanged under scaling on
+every split (monotone invariance); a failure would mean the scaling was applied to the wrong items.
 
 ## Paired statistics against R0
 
-`paired_stats.py` computes each run's AUROC and accuracy on the same 3471 battery items as R0,
-with a bootstrap over the 493 images for uncertainty, then a seed-level t-interval (df=2) over the
-three paired differences per config. Written to `paired_table.csv`.
+`paired_stats.py` computes each run's AUROC and accuracy on the same 3471 battery items as R0, with
+a bootstrap over the 493 images. Two uncertainties are reported separately and never folded
+together:
 
-- No config's paired AUROC interval excludes zero. The means are R1 -0.022 [-0.048, +0.005],
-  C -0.022 [-0.059, +0.014], R2 -0.006 [-0.033, +0.020]. Three seeds can only exclude AUROC losses
-  larger than about 0.05; anything below that is unresolved, so neither "unharmed" nor "harmed" is
-  supportable yet.
-- The only two runs whose own bootstrap interval excludes zero are R1s2 (-0.034) and C2 (-0.039),
-  both seed 2, which share the same unlucky item draw. R2, the 500-item rung, shows essentially no
-  loss.
-- Paired accuracy did not fall: R1 +0.016 [+0.000, +0.031], C +0.011 [-0.015, +0.038],
-  R2 -0.004 [-0.036, +0.027].
+- `eval_bootstrap`: item/image sampling noise for **one fixed model**. It answers "if the battery
+  were a different draw of images, how much would this run's difference move?"
+- `training_seed_t`: run-to-run noise from the three training seeds, computed from the three
+  per-seed point differences only (df=2, t=4.303). The bootstrap is not folded in.
 
-Seed 2's runs are the only ones whose own bootstrap interval excludes zero, so `composition_check.py`
+Per-run paired AUROC difference against R0 on the constrained instrument:
+
+| run | ΔAUROC | eval bootstrap |
+|---|---|---|
+| R1 | +0.0025 | [-0.012, +0.017] |
+| C | -0.0190 | [-0.038, -0.000] |
+| R1s1 | -0.0034 | [-0.020, +0.013] |
+| C1 | -0.0314 | [-0.050, -0.013] |
+| R1s2 | -0.0057 | [-0.024, +0.012] |
+| R2 | -0.0201 | [-0.036, -0.004] |
+| R2s1 | -0.0255 | [-0.042, -0.009] |
+| R2s2 | -0.0069 | [-0.023, +0.010] |
+| C2 | -0.0621 | [-0.084, -0.039] |
+
+Per-config training-seed t-interval of the three point differences:
+
+| config | ΔAUROC | seed t | Δaccuracy | seed t |
+|---|---|---|---|---|
+| R1 (13 steps) | -0.0022 | [-0.013, +0.008] | +0.0212 | [+0.018, +0.024] |
+| C (63 steps, 100 items) | -0.0375 | [-0.093, +0.018] | +0.0176 | [-0.005, +0.040] |
+| R2 (63 steps, 500 items) | -0.0175 | [-0.041, +0.006] | +0.0014 | [-0.030, +0.033] |
+
+Pooled over the two 63-step arms (C and R2, six runs, hierarchical bootstrap resampling arms, then
+seeds, then images): **ΔAUROC = -0.0275 [-0.0560, -0.0068]**, which excludes zero.
+
+How to read this:
+
+- **The 13-step rung reliably raises accuracy** (+2.1 points, seed interval excludes zero) with no
+  detectable AUROC change. That is the one clear benefit in the study.
+- **The 63-step arms do not raise accuracy** (C +1.8, R2 +0.1, both seed intervals include zero)
+  and show a small AUROC loss. Per config the loss is not resolvable at three seeds; pooled over
+  both arms it is.
+- **The pooled interval is the stronger claim, and the more fragile one.** It has six runs but only
+  two arms, so the arm-level variance is estimated from a single between-arm difference (C -0.038
+  vs R2 -0.018). Treat the interval as indicative, not decisive. The honest summary is: "a small
+  ranking loss at 63 steps, around -0.03 AUROC, consistent across the two arms but only resolvable
+  when they are pooled."
+- **This differs from the `conf_first` view, which was unresolved.** The constrained instrument
+  removes the format component that inflated some runs' apparent confidence; under it the 63-step
+  loss becomes visible. That is the main reason the instrument change matters.
+
+Seed 2's runs have the largest per-run losses (C2 -0.062, C1 -0.031), so `composition_check.py`
 re-derives all nine draws from the pool and asserts them fingerprint-exact against `train.json`.
-The three 100-item draws share the same 89/10/1 source mix; seed 2's yes-rate (0.556 of 45 yes/no
-answers) and answer length sit inside the other seeds' spread (0.409-0.608, 7.5-7.8 chars).
-No measured covariate separates seed 2's draw, so those two outlier intervals read as seed noise
-rather than draw composition.
+The three 100-item draws share the same 89/10/1 source mix and the 500-item draws 449/50/1; seed 2's
+draw covariates sit inside the other seeds' spread (yes-rate 0.556 of 45 yes/no answers vs
+0.409–0.608; answer length 10.7 vs 7.5–7.8 chars). The eval-side covariates do differ: the seed-2
+500-item run predicts "yes" on 43.2% of binary items against 61.6–62.0% for seeds 0/1, and its
+AUROC loss is the smallest of the three. With three seeds that co-variation is a hypothesis, not a
+finding; no draw covariate separates seed 2.
 
-The reportable claim is that fine-tuning shifts the confidence level, that the shift grows with
-training intensity, and that 5x distinct data at matched steps pushes back against it. After
-standard temperature scaling every 63-step rung, including the memorized control, returns to
-R0's calibration; the 13-step rungs keep a +0.02 to +0.05 scaled-ECE residual that is decisive
-for two of three seeds, though it closes under the alternative conf/T family, so which
-single-parameter family explains the low-intensity case is unresolved. The old
-"about three quarters removable, remainder up to 0.07" wording was an artifact of the single-split
-conf/T fit and a mixed-basis comparison and is withdrawn. Whether discrimination changes is
-unresolvable at three seeds; reading raw ECE alone would have looked like a threefold degradation.
-
-Run it yourself:
-
-```
-python ladder_table.py --config configs/ladder_all.json
-python temperature.py  --config configs/ladder_all.json
-python temperature_xfit.py --config configs/ladder_all.json
-python composition_check.py
-python paired_stats.py --config configs/ladder_all.json
-```
+The reportable claim: fine-tuning shifts the confidence level, the shift grows with training
+intensity, and one scalar restores ECE on every rung. The 13-step rung buys about two accuracy
+points with no detectable ranking change. At 63 steps there is no further accuracy gain and a small
+ranking loss (pooled -0.03 AUROC, fragile interval); whether that loss is a property of 63 steps or
+of these two arms is not settled. Reading raw ECE alone would have looked like a threefold
+degradation; it is mostly a level shift.
 
 ## Guards
 
@@ -151,10 +243,18 @@ python paired_stats.py --config configs/ladder_all.json
 - Eval re-verifies the battery hash through E0's `load_inputs`.
 - `eval_limit > 0` runs are marked `partial`, left out of the table.
 - `AdapterRunner` refuses all-zero adapters (they would silently reproduce R0).
-- `ladder_table.py` refuses rows from different batteries, warns on dtype/GPU mismatch vs R0.
+- `ladder_table.py` refuses rows from different batteries, warns on dtype/GPU mismatch vs R0, and
+  `--check` exits nonzero naming any configured rung that has a `train.json` and eval predictions
+  but no row. Regeneration runs the check after writing.
+- `primary_table.py` refuses runs whose item set or `manifest_sha` differs from R0.
+- `temperature_xfit.py` asserts `risk@50%` is unchanged under scaling on every split and on the full
+  sample; `metrics_primary.py` has a unit test for the same invariance.
+- `reproduce_tables.py` regenerates every CPU table and diffs it against the copy on disk; it exits
+  nonzero on any mismatch and restores the on-disk copy unless `--write` is passed.
 
 ## Tests
 
-`E0_OUT=<e0_medvlm/outputs> python -m pytest -q tests` (needs sibling `pilot/` and an E0 battery).
-Runs the pilot loop, PEFT save/reload, E0's Runner and report on a tiny random Qwen2.5-VL on CPU.
-`python tests/demo_cpu_smoke.py` prints a 12-example run.
+`py -m pytest -q ladder/tests e0_medvlm/tests` (needs sibling `pilot/` and an E0 battery for the
+end-to-end CPU smoke test). `tests/test_primary_metrics.py` covers ECE, AUROC ties, the joint
+confident-wrong rate, risk@coverage invariance, temperature fitting, and the transfer regression.
+`tests/demo_cpu_smoke.py` prints a 12-example run.
