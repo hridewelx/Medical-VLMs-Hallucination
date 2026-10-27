@@ -59,8 +59,7 @@ Audit trail in `pool_report.json`; the decisions behind it:
   `outputs/adjudicate_slake.json`.
 - **The mix is a chosen 10% SLAKE.** Every rung takes 10% of its items from SLAKE with the rest
   from PathVQA, so the mix does not drift as the rung grows. This is a statement about scale at a
-  fixed mix, not about radiology fine-tuning; that needs fixed-N composition arms, which are not
-  part of this stage.
+  fixed mix, not about radiology fine-tuning; that needs fixed-N composition arms, which are below.
 
 Rungs are nested in size and per-source order, so the smaller rung is a prefix of the larger.
 
@@ -84,6 +83,39 @@ it ran:
 R2 and the control differ in more than steps though: the control also sees the same 100 items ten
 times, so a match could be memorization as much as duration. Report each rung's final training
 loss alongside (the control reaches 0.003, the rungs about 0.9).
+
+## Composition and scale arms
+
+Two config-only arms test the two things the main ladder confounds. Neither has been run; the
+configs and their guards are committed so the GPU work is one command.
+
+| config | rung | items | epochs | steps | composition | question |
+|---|---|---|---|---|---|---|
+| `slake_only.json` | S500 | 500 | 2 | 63 | 100% SLAKE | is the 10% radiology slice doing the work? |
+| `scale_1000x1.json` | S1000 | 1000 | 1 | 63 | same 10% SLAKE mix as R2 | does more data help at the same steps? |
+
+Both are matched to R2's 63 optimizer steps; `config.py` asserts this against
+`configs/ladder_all.json`. S500 holds N and steps fixed against R2 and changes only the source mix;
+S1000 holds steps fixed against R2 and doubles the data. `train_rung.py` also asserts the realised
+composition exactly (`round(n * fraction)` per named source), so a draw that misses the quota stops
+before training. Both configs declare seeds 0/1/2, so the follow-up needs no config edit.
+
+Run seed 0 first:
+
+```
+python run_rung.py --config configs/slake_only.json --rung S500 --seed 0
+python run_rung.py --config configs/scale_1000x1.json --rung S1000 --seed 0
+```
+
+**Stop rule, written before the runs.** Compare the seed-0 constrained `cw@0.8` with R2's seed
+spread (10.1–10.9%, a 0.8-point band):
+
+- inside the band: stop at seed 0 and report a null;
+- more than 2.4 points (3× the band) outside it: run seeds 1–2;
+- outside the band but within 2.4 points: report as inconclusive at seed 0.
+
+The band is the seed-0/1/2 spread of R2's `cw@0.8` in `primary_table.csv`; it is a noise scale, not
+a significance test. The arms are config-only here: no S500 or S1000 run has been done.
 
 ## Reading the results
 
@@ -247,6 +279,8 @@ degradation; it is mostly a level shift.
   `--check` exits nonzero naming any configured rung that has a `train.json` and eval predictions
   but no row. Regeneration runs the check after writing.
 - `primary_table.py` refuses runs whose item set or `manifest_sha` differs from R0.
+- `config.py` validates composition fractions (0, 1], sum <= 1, known sources, declared seeds, and
+  the 63-step match for S500/S1000; `train_rung.py` asserts the realised draw hits the exact quota.
 - `temperature_xfit.py` asserts `risk@50%` is unchanged under scaling on every split and on the full
   sample; `metrics_primary.py` has a unit test for the same invariance.
 - `reproduce_tables.py` regenerates every CPU table and diffs it against the copy on disk; it exits
