@@ -86,25 +86,39 @@ loss alongside (the control reaches 0.003, the rungs about 0.9).
 
 ## Composition and scale arms
 
-Two config-only arms test the two things the main ladder confounds. Neither has been run; the
-configs and their guards are committed so the GPU work is one command.
+Two arms test the two things the main ladder confounds. Seed 0 has been run for both; the configs
+and their guards are committed so each seed-1/2 run is one command.
 
-| config | rung | items | epochs | steps | composition | question |
+| config | rungs | items | epochs | steps | composition | question |
 |---|---|---|---|---|---|---|
-| `slake_only.json` | S500 | 500 | 2 | 63 | 100% SLAKE | is the 10% radiology slice doing the work? |
-| `scale_1000x1.json` | S1000 | 1000 | 1 | 63 | same 10% SLAKE mix as R2 | does more data help at the same steps? |
+| `slake_only.json` | S500, S500s1, S500s2 | 500 | 2 | 63 | 100% SLAKE | is the 10% radiology slice doing the work? |
+| `scale_1000x1.json` | S1000, S1000s1, S1000s2 | 1000 | 1 | 63 | same 10% SLAKE mix as R2 | does more data help at the same steps? |
 
 Both are matched to R2's 63 optimizer steps; `config.py` asserts this against
 `configs/ladder_all.json`. S500 holds N and steps fixed against R2 and changes only the source mix;
 S1000 holds steps fixed against R2 and doubles the data. `train_rung.py` also asserts the realised
 composition exactly (`round(n * fraction)` per named source), so a draw that misses the quota stops
-before training. Both configs declare seeds 0/1/2, so the follow-up needs no config edit.
+before training.
+
+Both configs declare seeds 0/1/2, and each seed writes to its own rung folder (`S500`, `S500s1`,
+`S500s2`, …). `paths.rung()` keys outputs by rung name, so running a replicate into the bare rung
+would overwrite seed 0's adapter and eval; the suffix follows the existing `R1`/`R1s1`/`R1s2`
+convention. `test_configs.py` guards that all three rungs are declared and step-matched.
 
 Run seed 0 first:
 
 ```
 python run_rung.py --config configs/slake_only.json --rung S500 --seed 0
 python run_rung.py --config configs/scale_1000x1.json --rung S1000 --seed 0
+```
+
+If the stop rule sends you to seeds 1–2, use the seed-suffixed rungs:
+
+```
+python run_rung.py --config configs/slake_only.json --rung S500s1 --seed 1
+python run_rung.py --config configs/slake_only.json --rung S500s2 --seed 2
+python run_rung.py --config configs/scale_1000x1.json --rung S1000s1 --seed 1
+python run_rung.py --config configs/scale_1000x1.json --rung S1000s2 --seed 2
 ```
 
 **Stop rule, written before the runs.** Compare the seed-0 constrained `cw@0.8` with R2's seed
@@ -115,7 +129,12 @@ spread (10.1–10.9%, a 0.8-point band):
 - outside the band but within 2.4 points: report as inconclusive at seed 0.
 
 The band is the seed-0/1/2 spread of R2's `cw@0.8` in `primary_table.csv`; it is a noise scale, not
-a significance test. The arms are config-only here: no S500 or S1000 run has been done.
+a significance test.
+
+Seed 0 landed at `cw@0.8` = 5.56% (S500) and 4.96% (S1000), both more than 2.4 points below the
+band, so the rule requires seeds 1–2 for both arms. The seed-0 artifacts are committed under
+`outputs/ladder/qwen25vl_3b/{S500,S1000}/`; the seed-1/2 runs are pending, and the arms are not yet
+in `primary_table.csv`.
 
 ## Reading the results
 

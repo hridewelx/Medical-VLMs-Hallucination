@@ -11,7 +11,7 @@ def _row(i, source):
 
 def test_slake_only_config():
     cfg = load_config(ROOT / "configs" / "slake_only.json")
-    assert cfg.rungs == {"S500": 500}
+    assert cfg.rungs == {"S500": 500, "S500s1": 500, "S500s2": 500}
     assert cfg.epochs == 2
     assert cfg.effective_composition() == {"SLAKE": 1.0}
     assert cfg.seeds == [0, 1, 2]
@@ -20,11 +20,25 @@ def test_slake_only_config():
 
 def test_scale_1000x1_config():
     cfg = load_config(ROOT / "configs" / "scale_1000x1.json")
-    assert cfg.rungs == {"S1000": 1000}
+    assert cfg.rungs == {"S1000": 1000, "S1000s1": 1000, "S1000s2": 1000}
     assert cfg.epochs == 1
     assert cfg.effective_composition() == {"SLAKE": 0.10}
     assert cfg.seeds == [0, 1, 2]
     assert optimizer_steps(cfg.epochs, 1000, cfg.accum) == r2_reference_steps() == 63
+
+
+def test_seed_rungs_have_their_own_output_folder():
+    """Each seed needs a distinct rung: paths.rung() keys by rung name, so a shared name
+    would overwrite the earlier seed's adapter and eval."""
+    for name, base, n in (("slake_only.json", "S500", 500),
+                          ("scale_1000x1.json", "S1000", 1000)):
+        cfg = load_config(ROOT / "configs" / name)
+        assert cfg.rungs[base] == n
+        assert cfg.rungs[f"{base}s1"] == n
+        assert cfg.rungs[f"{base}s2"] == n
+        assert len({base, f"{base}s1", f"{base}s2"}) == len(cfg.rungs) == 3
+        assert all(optimizer_steps(cfg.epochs, v, cfg.accum) == r2_reference_steps()
+                   for v in cfg.rungs.values())
 
 
 def test_slake_only_draw_is_all_slake():
