@@ -1,0 +1,37 @@
+{
+  "seed": 1,
+  "n_train": 500,
+  "epochs": 2,
+  "accum": 16,
+  "lr": 0.0001,
+  "rank": 16,
+  "max_visual_tokens": 256,
+  "dtype": "torch.bfloat16",
+  "micro_steps": 1000,
+  "sec_per_example": 0.54,
+  "examples_per_sec": 1.849,
+  "tokens_per_sec": 512.7,
+  "mean_seq_len": 277.3,
+  "first_epoch_loss": 0.4857,
+  "last_epoch_loss": 0.2699,
+  "peak_allocated_gb": 8.16,
+  "peak_reserved_gb": 10.5,
+  "rung": "S500s1",
+  "composition": {
+    "SLAKE": 500
+  },
+  "composition_requested": {
+    "SLAKE": 1.0
+  },
+  "pool_sha256": "d8d53724515c0769afa32622c2939fce97c6a2810a03a02ff01be9b9bb968fa0",
+  "pilot_src": {
+    "cli.py": "f4d6234de063de58",
+    "common.py": "651b619a3df6b27c"
+  },
+  "first_ids": [
+    "SLAKE|train-1596",
+    "SLAKE|train-2003",
+    "SLAKE|train-1413"
+  ],
+  "optimizer_steps": 63
+}
