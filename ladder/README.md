@@ -132,9 +132,24 @@ The band is the seed-0/1/2 spread of R2's `cw@0.8` in `primary_table.csv`; it is
 a significance test.
 
 Seed 0 landed at `cw@0.8` = 5.56% (S500) and 4.96% (S1000), both more than 2.4 points below the
-band, so the rule requires seeds 1–2 for both arms. The seed-0 artifacts are committed under
-`outputs/ladder/qwen25vl_3b/{S500,S1000}/`; the seed-1/2 runs are pending, and the arms are not yet
-in `primary_table.csv`.
+band, so the rule required seeds 1–2 for both arms. All six runs are committed under
+`outputs/ladder/qwen25vl_3b/{S500,S500s1,S500s2,S1000,S1000s1,S1000s2}/`.
+
+### Arm results
+
+The arms are reported separately from the ten-run ladder: `arms_table.csv` has one row per run and
+`arms_seed_summary.csv` has each arm's mean with a training-seed t-interval (df=2, t=4.303). They are
+not rows in `primary_table.csv`.
+
+| arm | cw@0.8, mean [t-CI] | acc | AUROC | AUROC − R0 | cw@0.8 scaled |
+|---|---|---|---|---|---|
+| S500 | 6.75% [4.17, 9.33] | 0.675 | 0.723 | −0.009 [−0.021, +0.003] | 2.11% |
+| S1000 | 5.42% [4.42, 6.41] | 0.665 | 0.724 | −0.008 [−0.022, +0.006] | 2.32% |
+
+Both intervals lie below R2's seed band (10.1–10.9%), so neither 100% SLAKE nor doubling the data
+reproduces R2's confidence inflation. Mean confidence is lower (0.764 and 0.742 vs R2's 0.791), the
+AUROC difference vs R0 includes zero, and after temperature scaling the arms are in R2's range
+(2.1–2.3% vs 2.2–2.9%). The raw gap is a confidence-level effect, not a discrimination loss.
 
 ## Reading the results
 

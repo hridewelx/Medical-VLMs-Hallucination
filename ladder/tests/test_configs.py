@@ -41,6 +41,14 @@ def test_seed_rungs_have_their_own_output_folder():
                    for v in cfg.rungs.values())
 
 
+def test_arms_table_covers_declared_seed_rungs():
+    from arms_table import ARMS
+    for name, base in (("slake_only.json", "S500"), ("scale_1000x1.json", "S1000")):
+        cfg = load_config(ROOT / "configs" / name)
+        assert ARMS[base] == [base, f"{base}s1", f"{base}s2"]
+        assert set(ARMS[base]) == set(cfg.rungs)
+
+
 def test_slake_only_draw_is_all_slake():
     pool = [_row(i, "SLAKE") for i in range(600)]
     rows = select_rung(pool, 500, 0, {"SLAKE": 1.0})

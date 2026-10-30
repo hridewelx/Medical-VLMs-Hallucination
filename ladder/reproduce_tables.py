@@ -31,6 +31,10 @@ CONFIG = "ladder/configs/ladder_all.json"
 TABLES = [
     ("primary", "ladder/outputs/ladder/qwen25vl_3b/primary_table.csv",
      ["ladder/primary_table.py", "--config", CONFIG]),
+    ("arms", "ladder/outputs/ladder/qwen25vl_3b/arms_table.csv",
+     ["ladder/arms_table.py", "--config", CONFIG]),
+    ("arms_seed_summary", "ladder/outputs/ladder/qwen25vl_3b/arms_seed_summary.csv",
+     ["ladder/arms_table.py", "--config", CONFIG]),
     ("ladder", "ladder/outputs/ladder/qwen25vl_3b/ladder_table.csv",
      ["ladder/ladder_table.py", "--config", CONFIG]),
     ("temperature", "ladder/outputs/ladder/qwen25vl_3b/temperature_table.csv",
