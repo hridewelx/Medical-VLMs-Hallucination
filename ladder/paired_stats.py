@@ -13,10 +13,15 @@ Two different uncertainties, never mixed:
 
 `--arms` adds a pooled estimate: the mean 63-step AUROC difference over the named arms (default
 C,R2), with a hierarchical bootstrap that resamples arms, then seeds within arm, then images
-within run. Written to `pooled_table.csv`.
+within run. Written to `pooled_table.csv`. The pooled estimate is exploratory only: four arms
+cannot estimate arm-level variance.
+
+`--extra-rungs` loads runs that the config does not declare (the S500/S1000 arms) for pooling
+only. They are deliberately not written to the per-run `paired_table.csv`.
 
   python paired_stats.py --config configs/ladder_all.json [--instrument conf_norm|conf_first]
-                         [--arms C R2]
+                         [--arms C R2 S500 S1000]
+                         [--extra-rungs S500 S500s1 S500s2 S1000 S1000s1 S1000s2]
 
 CPU only; nothing is re-run.
 """
@@ -34,6 +39,9 @@ REPS = 5000
 POOLED_REPS = 1000
 COLS = {"conf_norm": "correct_c", "conf_first": "correct"}
 SEEDS = {"R1": ("R1", "R1s1", "R1s2"), "C": ("C", "C1", "C2"), "R2": ("R2", "R2s1", "R2s2")}
+# Arms that may be pooled; the two composition/scale arms are loaded via --extra-rungs.
+POOL_ARMS = dict(SEEDS, S500=("S500", "S500s1", "S500s2"),
+                 S1000=("S1000", "S1000s1", "S1000s2"))
 
 
 def extra(ap):
@@ -41,6 +49,8 @@ def extra(ap):
                     help="confidence column; correctness is its constrained/raw partner")
     ap.add_argument("--arms", nargs="+", default=["C", "R2"],
                     help="config arms to pool (each must have a seed group); default C R2")
+    ap.add_argument("--extra-rungs", nargs="+", default=[],
+                    help="rung names not declared in --config, used for pooling only")
 
 
 def boot(run_cl, base_cl, rng):
@@ -92,7 +102,9 @@ def main():
     add_import_paths(paths)
     conf_col, ok_col = args.instrument, COLS[args.instrument]
 
-    runs = [("R0", Path(paths.r0_run))] + [(n, Path(paths.rung(n)[3])) for n in sorted(cfg.rungs, key=lambda k: cfg.rungs[k])]
+    ladder = sorted(cfg.rungs, key=lambda k: cfg.rungs[k])
+    run_names = ladder + [n for n in args.extra_rungs if n not in cfg.rungs]
+    runs = [("R0", Path(paths.r0_run))] + [(n, Path(paths.rung(n)[3])) for n in run_names]
     base = None
     frames = {}
     for name, folder in runs:
@@ -112,26 +124,29 @@ def main():
     clusters = {n: cluster_list(d, conf_col, ok_col) for n, d in frames.items()}
     a0 = auroc(base[conf_col].values.astype(float), base[ok_col].values.astype(int))
     rng = np.random.default_rng(0)
-    rows = []
-    for name in [n for n, _ in runs if n in frames]:
-        if name == "R0":
-            continue
+
+    # Point differences for every loaded run, including the extra pooling arms.
+    per = {}
+    for name in [n for n, _ in runs if n in frames and n != "R0"]:
         d = frames[name]
         a1 = auroc(d[conf_col].values.astype(float), d[ok_col].values.astype(int))
-        row = {"rung": name, "instrument": conf_col,
-               "auroc": round(a1, 4), "auroc_diff": round(a1 - a0, 4),
-               "acc": round(d[ok_col].mean(), 4),
-               "acc_diff": round(d[ok_col].mean() - base[ok_col].mean(), 4)}
+        per[name] = {"rung": name, "instrument": conf_col,
+                     "auroc": round(a1, 4), "auroc_diff": round(a1 - a0, 4),
+                     "acc": round(d[ok_col].mean(), 4),
+                     "acc_diff": round(d[ok_col].mean() - base[ok_col].mean(), 4)}
+
+    # The per-run table stays the nine declared ladder runs.
+    rows = []
+    for name in [n for n in ladder if n in frames]:
+        row = dict(per[name])
         ad, sd, sk = boot(clusters[name], base_cl, rng)
         row["auroc_ci"] = "[%1.3f, %1.3f]" % tuple(np.percentile(ad, [2.5, 97.5]))
         row["acc_ci"] = "[%1.3f, %1.3f]" % tuple(np.percentile(sd, [2.5, 97.5]))
         row["skipped_reps"] = sk
         row["noise"] = "eval_bootstrap (one fixed model; 493 images)"
         rows.append(row)
-        print(f"  {name}: auroc_diff {a1 - a0:+.4f} {row['auroc_ci']}  "
+        print(f"  {name}: auroc_diff {row['auroc_diff']:+.4f} {row['auroc_ci']}  "
               f"acc_diff {row['acc_diff']:+.4f} {row['acc_ci']}")
-
-    per = {r["rung"]: r for r in rows}
     print("\nper config, training-seed t-interval of the per-seed point differences (df=2, t=4.303);"
           "\nthe image bootstrap above is NOT folded in:")
     conf_rows = []
@@ -159,9 +174,9 @@ def main():
     # pooled 63-step estimate over the requested arms
     arm_runs = []
     for arm in args.arms:
-        if arm not in SEEDS:
-            sys.exit(f"unknown arm {arm!r}; known arms: {sorted(SEEDS)}")
-        members = [r for r in SEEDS[arm] if r in frames]
+        if arm not in POOL_ARMS:
+            sys.exit(f"unknown arm {arm!r}; known arms: {sorted(POOL_ARMS)}")
+        members = [r for r in POOL_ARMS[arm] if r in frames]
         if members:
             arm_runs.append(members)
     if not arm_runs:

@@ -57,6 +57,21 @@ def auroc(conf, correct) -> float:
     return float((ranks[y == 1].sum() - n_pos * (n_pos + 1) / 2.0) / (n_pos * n_neg))
 
 
+def tie_fraction(conf) -> float:
+    """Share of item pairs whose confidence values are exactly equal, over all pairs.
+
+    This is generated rather than asserted: a value near zero licenses "no tied pairs" in the
+    AUROC / bootstrap discussion.
+    """
+    conf = np.asarray(conf, dtype=float)
+    n = len(conf)
+    if n < 2:
+        return float("nan")
+    _, counts = np.unique(conf, return_counts=True)
+    tied = float(np.sum(counts * (counts - 1) / 2.0))
+    return tied / (n * (n - 1) / 2.0)
+
+
 def confident_wrong(conf, correct, tau: float = 0.8) -> float:
     """Fraction of ALL items that are wrong and answered at or above `tau`.
 
@@ -114,6 +129,48 @@ def fit_temperature(conf, correct, grid=(0.5, 8.0, 0.01), objective: str = "nll"
     else:
         vals = [ece(apply_temperature(conf, t), y) for t in temps]
     return float(temps[int(np.argmin(vals))])
+
+
+def fit_temperature_fast(conf, correct, grid=(0.5, 8.0, 0.01)) -> float:
+    """`fit_temperature(..., objective='nll')` vectorised over the temperature grid.
+
+    Same grid, same clipping, same first-minimum rule; used by the image bootstrap, where the
+    reference implementation would be too slow (1,000 refits per run). A unit test asserts that
+    the two return the same grid point.
+    """
+    lo, hi, step = grid
+    temps = np.arange(lo, hi + step / 2.0, step)
+    # -log sigmoid(z) = softplus(-z) and -log(1 - sigmoid(z)) = softplus(z); clipping the
+    # probability to EPS is the same as clipping z to [logit(EPS), logit(1 - EPS)].
+    bound = float(-np.log(EPS / (1.0 - EPS)))
+    z = np.clip(_logit(conf)[:, None] / temps[None, :], -bound, bound)
+    y = np.asarray(correct, dtype=float)[:, None]
+    vals = np.mean(y * np.logaddexp(0.0, -z) + (1.0 - y) * np.logaddexp(0.0, z), axis=0)
+    return float(temps[int(np.argmin(vals))])
+
+
+def nll_curves_by_group(conf, correct, groups, grid=(0.5, 8.0, 0.01)):
+    """NLL on the temperature grid for each group (e.g. image): an n_groups x n_temps matrix.
+
+    `groups` is a zero-based integer label per item. Row sums are the total NLL of the items in
+    that group; reweighting the rows by bootstrap multiplicities therefore gives the NLL of a
+    resampled set without recomputing the loss for every item. Same grid and clipping as
+    `fit_temperature(..., objective='nll')`.
+    """
+    lo, hi, step = grid
+    temps = np.arange(lo, hi + step / 2.0, step)
+    bound = float(-np.log(EPS / (1.0 - EPS)))
+    z = _logit(conf)
+    y = np.asarray(correct, dtype=float)
+    groups = np.asarray(groups)
+    n_groups = int(groups.max()) + 1 if len(groups) else 0
+    out = np.zeros((n_groups, len(temps)))
+    for g in range(n_groups):
+        m = groups == g
+        zg = np.clip(z[m][:, None] / temps[None, :], -bound, bound)
+        yg = y[m][:, None]
+        out[g] = np.sum(yg * np.logaddexp(0.0, -zg) + (1.0 - yg) * np.logaddexp(0.0, zg), axis=0)
+    return temps, out
 
 
 def transfer(conf_run, conf_r0):

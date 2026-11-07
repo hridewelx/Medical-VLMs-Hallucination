@@ -13,7 +13,7 @@ platform: models and datasets come from Hugging Face, the benchmark repo from Gi
 |---|---|---|
 | `pilot/` | Qwen2.5-VL-3B + LoRA on VQA-RAD. Answers "does it fit, how fast, does the eval code work". | done, passed |
 | `e0_medvlm/` | E0: stock models over the frozen MedHEval MM-VisHal battery, no fine-tuning. Accuracy plus four confidence instruments, and a paired base vs medical comparison. | three runs done (Gemma, MedGemma, Qwen), paired done: medical fine-tuning raises accuracy, but ECE alone is not the right read (see `e0_medvlm/README.md` caveats) |
-| `ladder/` | My own fine-tuning at three sizes plus a matched-steps control on Qwen2.5-VL-3B, evaluated on the same frozen battery. | 7 of 10 runs done: confidence level shifts, discrimination (AUROC) unchanged |
+| `ladder/` | My own fine-tuning at three sizes plus a matched-steps control and two composition/scale arms on Qwen2.5-VL-3B, evaluated on the same frozen battery. | 16 of 16 runs done: confidence level shifts with revisits × steps; discrimination (AUROC) flat to slightly lower |
 
 All three folders have their own README with the commands; read that first. `notebooks/`, `docs/` and
 `related_papers/` are local working folders and are not tracked.
@@ -30,6 +30,7 @@ e0_medvlm        the real measurement on a frozen public battery (3,471 items)
 
 ladder           my own fine-tuning arm, same frozen battery, same instruments
                  R1 (100 items) / R2 (500) plus a control matched on optimizer steps
+                 S500 (SLAKE-only) / S1000 (double data, one epoch)
                  temperature.py separates a confidence shift from a discrimination loss
 
 later            E1/E2 on credentialed data (MedVH, MIMIC), once the access agreements are signed

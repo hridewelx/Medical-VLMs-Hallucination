@@ -49,6 +49,14 @@ def test_arms_table_covers_declared_seed_rungs():
         assert set(ARMS[base]) == set(cfg.rungs)
 
 
+def test_arm_order_covers_the_ladder_and_the_arms():
+    from arms_table import ARM_ORDER, ARMS
+    assert ARM_ORDER == ["R1", "S1000", "S500", "R2", "C"]
+    ladder = load_config(ROOT / "configs" / "ladder_all.json")
+    assert set(ARMS["R1"]) | set(ARMS["R2"]) | set(ARMS["C"]) == set(ladder.rungs)
+    assert len({n for arm in ARM_ORDER for n in ARMS[arm]}) == 15
+
+
 def test_slake_only_draw_is_all_slake():
     pool = [_row(i, "SLAKE") for i in range(600)]
     rows = select_rung(pool, 500, 0, {"SLAKE": 1.0})

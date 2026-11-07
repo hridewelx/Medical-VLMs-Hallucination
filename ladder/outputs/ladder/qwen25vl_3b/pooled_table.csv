@@ -1,2 +1,2 @@
 arms,runs,instrument,n_runs,n_bootstrap,auroc_diff_point,auroc_diff,lo,hi,noise
-"C,R2","C,C1,C2,R2,R2s1,R2s2",conf_norm,6,1000,-0.0275,-0.0275,-0.056,-0.0068,hierarchical bootstrap: arms -> seeds -> images
+"C,R2,S500,S1000","C,C1,C2,R2,R2s1,R2s2,S500,S500s1,S500s2,S1000,S1000s1,S1000s2",conf_norm,12,1000,-0.018,-0.0181,-0.0383,-0.0039,hierarchical bootstrap: arms -> seeds -> images

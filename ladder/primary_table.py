@@ -17,7 +17,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import add_import_paths, setup
 from metrics_primary import (apply_temperature, auroc, confident_wrong, ece,
-                             fit_temperature, risk_at_coverage, transfer)
+                             fit_temperature, risk_at_coverage, tie_fraction, transfer)
 
 # The order the study reports runs in: seed 0 of each config, then its replicates.
 ORDER = ["R0", "R1", "C", "R1s1", "C1", "R1s2", "R2", "R2s1", "R2s2", "C2"]
@@ -79,6 +79,7 @@ def row_from_run(name: str, d: pd.DataFrame, conf_r0, n_r0: int) -> dict:
         "cw08_scaled": confident_wrong(scaled, ok, 0.8),
         "slope": slope,
         "r2": r2,
+        "tie_frac": tie_fraction(conf),
     }
 
 

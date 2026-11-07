@@ -26,6 +26,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent          # ladder/
 REPO = HERE.parent
 CONFIG = "ladder/configs/ladder_all.json"
+# Runs that the ladder config does not declare; needed by the temperature and pooled tables.
+EXTRA_RUNGS = ["S500", "S500s1", "S500s2", "S1000", "S1000s1", "S1000s2"]
 
 # (label, path relative to the repo root, command without the interpreter)
 TABLES = [
@@ -35,16 +37,23 @@ TABLES = [
      ["ladder/arms_table.py", "--config", CONFIG]),
     ("arms_seed_summary", "ladder/outputs/ladder/qwen25vl_3b/arms_seed_summary.csv",
      ["ladder/arms_table.py", "--config", CONFIG]),
+    ("dose_response", "ladder/outputs/ladder/qwen25vl_3b/dose_response.csv",
+     ["ladder/arms_table.py", "--config", CONFIG]),
+    ("arm_composition", "ladder/outputs/ladder/qwen25vl_3b/arm_composition.csv",
+     ["ladder/arms_table.py", "--config", CONFIG]),
     ("ladder", "ladder/outputs/ladder/qwen25vl_3b/ladder_table.csv",
      ["ladder/ladder_table.py", "--config", CONFIG]),
     ("temperature", "ladder/outputs/ladder/qwen25vl_3b/temperature_table.csv",
      ["ladder/temperature.py", "--config", CONFIG]),
     ("temperature_xfit", "ladder/outputs/ladder/qwen25vl_3b/temperature_xfit_table.csv",
-     ["ladder/temperature_xfit.py", "--config", CONFIG]),
+     ["ladder/temperature_xfit.py", "--config", CONFIG, "--extra-rungs", *EXTRA_RUNGS]),
+    # One invocation writes both tables; the per-run table still covers only the ladder runs.
     ("paired", "ladder/outputs/ladder/qwen25vl_3b/paired_table.csv",
-     ["ladder/paired_stats.py", "--config", CONFIG]),
+     ["ladder/paired_stats.py", "--config", CONFIG, "--extra-rungs", *EXTRA_RUNGS,
+      "--arms", "C", "R2", "S500", "S1000"]),
     ("pooled", "ladder/outputs/ladder/qwen25vl_3b/pooled_table.csv",
-     ["ladder/paired_stats.py", "--config", CONFIG]),
+     ["ladder/paired_stats.py", "--config", CONFIG, "--extra-rungs", *EXTRA_RUNGS,
+      "--arms", "C", "R2", "S500", "S1000"]),
     ("compositions", "ladder/outputs/ladder/qwen25vl_3b/compositions.csv",
      ["ladder/composition_check.py"]),
     ("format_decomposition", "e0_medvlm/outputs/e0/format_decomposition.csv",

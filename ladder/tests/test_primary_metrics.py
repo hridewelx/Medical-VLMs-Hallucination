@@ -2,7 +2,8 @@
 import numpy as np
 
 from metrics_primary import (apply_temperature, auroc, confident_wrong, ece,
-                             fit_temperature, risk_at_coverage, transfer)
+                             fit_temperature, fit_temperature_fast, nll_curves_by_group,
+                             risk_at_coverage, tie_fraction, transfer)
 
 
 def test_auroc_perfect_ranking():
@@ -63,6 +64,37 @@ def test_fit_temperature_reduces_ece_on_an_overconfident_set():
     T = fit_temperature(conf, correct, objective="nll")
     assert T > 1.0
     assert ece(apply_temperature(conf, T), correct) < ece(conf, correct)
+
+
+def test_tie_fraction_counts_equal_pairs():
+    assert tie_fraction(np.array([0.1, 0.2, 0.3])) == 0.0
+    assert abs(tie_fraction(np.array([0.5, 0.5, 0.7])) - 1 / 3) < 1e-12
+    assert tie_fraction(np.full(4, 0.5)) == 1.0
+    assert np.isnan(tie_fraction(np.array([0.5])))
+
+
+def test_fast_temperature_matches_reference_grid():
+    rng = np.random.default_rng(0)
+    for _ in range(10):
+        n = int(rng.integers(40, 300))
+        conf = rng.beta(5, 2, size=n)
+        correct = (rng.random(n) < conf).astype(int)
+        assert fit_temperature_fast(conf, correct) == fit_temperature(conf, correct)
+
+
+def test_nll_curves_reweight_exactly():
+    """Reweighting per-image NLL rows must reproduce a full refit on the resampled items."""
+    rng = np.random.default_rng(3)
+    n = 240
+    conf = rng.beta(4, 2, size=n)
+    correct = (rng.random(n) < conf).astype(int)
+    groups = rng.integers(0, 12, size=n)
+    temps, curves = nll_curves_by_group(conf, correct, groups)
+    for _ in range(10):
+        pick = rng.integers(0, 12, size=12)
+        counts = np.bincount(pick, minlength=12)
+        idx = np.concatenate([np.flatnonzero(groups == g) for g in pick])
+        assert temps[int(np.argmin(counts @ curves))] == fit_temperature_fast(conf[idx], correct[idx])
 
 
 def test_transfer_recovers_a_known_slope():
