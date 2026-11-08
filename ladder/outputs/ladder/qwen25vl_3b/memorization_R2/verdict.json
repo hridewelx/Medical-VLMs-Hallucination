@@ -1,0 +1,14 @@
+{
+  "headline": "NO CONFIDENCE INFLATION ON TRAINED ITEMS, BUT AN ITEM-SPECIFIC EFFECT ON auroc/cw08. Report it; the title cannot say 'not a memory effect'.",
+  "reads": {
+    "conf": "null (interval includes 0)",
+    "acc": "null (interval includes 0)",
+    "auroc": "excludes 0: higher on trained items, relative to R0",
+    "cw08": "excludes 0: lower on trained items, relative to R0"
+  },
+  "work_order_raw_rule_memorization": false,
+  "work_order_raw_gaps": {
+    "conf": 0.0566,
+    "acc": 0.1767
+  }
+}

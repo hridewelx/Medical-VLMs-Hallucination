@@ -1,0 +1,19 @@
+metric,contrast,gap,lo,hi,note
+acc,R0,0.1078,0.0216,0.1949,train minus held-out; image-cluster bootstrap
+conf,R0,0.0203,-0.0051,0.0476,train minus held-out; image-cluster bootstrap
+ece10,R0,0.0101,-0.0736,0.0937,train minus held-out; image-cluster bootstrap
+auroc,R0,-0.1297,-0.2374,-0.0255,train minus held-out; image-cluster bootstrap
+cw08,R0,0.0216,-0.0323,0.079,train minus held-out; image-cluster bootstrap
+risk50,R0,-0.0345,-0.1485,0.0863,train minus held-out; image-cluster bootstrap
+acc,R2RT,0.1767,0.1248,0.2337,train minus held-out; image-cluster bootstrap
+conf,R2RT,0.0566,0.0327,0.0802,train minus held-out; image-cluster bootstrap
+ece10,R2RT,-0.0464,-0.0953,-0.0104,train minus held-out; image-cluster bootstrap
+auroc,R2RT,0.1506,0.0887,0.2174,train minus held-out; image-cluster bootstrap
+cw08,R2RT,-0.0733,-0.1097,-0.0424,train minus held-out; image-cluster bootstrap
+risk50,R2RT,-0.0517,-0.1053,-0.0087,train minus held-out; image-cluster bootstrap
+acc,DiD (R2RT - R0),0.069,-0.0152,0.1545,difference-in-differences; positive = larger gap than R0
+conf,DiD (R2RT - R0),0.0363,-0.0006,0.0688,difference-in-differences; positive = larger gap than R0
+ece10,DiD (R2RT - R0),-0.0564,-0.1461,0.0205,difference-in-differences; positive = larger gap than R0
+auroc,DiD (R2RT - R0),0.2802,0.1618,0.4011,difference-in-differences; positive = larger gap than R0
+cw08,DiD (R2RT - R0),-0.0948,-0.1557,-0.0367,difference-in-differences; positive = larger gap than R0
+risk50,DiD (R2RT - R0),-0.0172,-0.1386,0.0934,difference-in-differences; positive = larger gap than R0

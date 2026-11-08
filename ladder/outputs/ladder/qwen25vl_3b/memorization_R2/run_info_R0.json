@@ -1,0 +1,9 @@
+{
+  "run": "R0",
+  "n": 464,
+  "adapter": null,
+  "dtype": "torch.bfloat16",
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "acc": 0.6444,
+  "conf": 0.7393
+}

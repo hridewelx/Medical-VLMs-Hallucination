@@ -1,0 +1,9 @@
+{
+  "run": "R2RT",
+  "n": 464,
+  "adapter": "E:\\medical-vlm-hallucination\\ladder\\outputs\\ladder\\qwen25vl_3b\\R2RT\\adapter",
+  "dtype": "torch.bfloat16",
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "acc": 0.8901,
+  "conf": 0.9092
+}

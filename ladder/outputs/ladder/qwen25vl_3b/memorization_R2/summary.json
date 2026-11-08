@@ -1,0 +1,35 @@
+{
+  "arm": "R2",
+  "retrain_rung": "R2RT",
+  "sample_seed": 0,
+  "match": {
+    "yes": 134,
+    "no": 98
+  },
+  "draw_size": 500,
+  "used_images": 1803,
+  "heldout_pool": {
+    "n": 3084,
+    "images": 947,
+    "yes": 1728,
+    "no": 1356,
+    "q_words_mean": 7.736,
+    "ans_chars_mean": 2.56
+  },
+  "train": {
+    "n": 232,
+    "images": 224,
+    "yes": 134,
+    "no": 98,
+    "q_words_mean": 7.659,
+    "ans_chars_mean": 2.578
+  },
+  "heldout": {
+    "n": 232,
+    "images": 212,
+    "yes": 134,
+    "no": 98,
+    "q_words_mean": 7.241,
+    "ans_chars_mean": 2.578
+  }
+}
