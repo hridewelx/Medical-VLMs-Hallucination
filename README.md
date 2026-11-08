@@ -2,7 +2,9 @@
 
 A local study of whether medical fine-tuning damages a vision-language model's calibration, or
 whether it just narrows what the model has seen. Both halves are under test: the stock-model
-comparison and my own fine-tuning ladder. Visual, knowledge and context errors are measured separately.
+comparison and my own fine-tuning ladder. Error slices are by eval source (SLAKE / VQA-RAD) and
+answer direction (false-yes / false-no); the frozen battery tags every item as
+`visual_misinterpretation`, so visual, knowledge and context causes are not separated.
 
 Everything here runs on one local GPU (RTX 5070 Ti, 16 GB, native bf16). Nothing needs a cloud
 platform: models and datasets come from Hugging Face, the benchmark repo from GitHub.
@@ -13,7 +15,7 @@ platform: models and datasets come from Hugging Face, the benchmark repo from Gi
 |---|---|---|
 | `pilot/` | Qwen2.5-VL-3B + LoRA on VQA-RAD. Answers "does it fit, how fast, does the eval code work". | done, passed |
 | `e0_medvlm/` | E0: stock models over the frozen MedHEval MM-VisHal battery, no fine-tuning. Accuracy plus four confidence instruments, and a paired base vs medical comparison. | three runs done (Gemma, MedGemma, Qwen), paired done: medical fine-tuning raises accuracy, but ECE alone is not the right read (see `e0_medvlm/README.md` caveats) |
-| `ladder/` | My own fine-tuning at three sizes plus a matched-steps control and two composition/scale arms on Qwen2.5-VL-3B, evaluated on the same frozen battery. | 16 of 16 runs done: confidence level shifts with revisits × steps; discrimination (AUROC) flat to slightly lower; a train-vs-held-out check finds no memorization-driven confidence gap |
+| `ladder/` | My own fine-tuning at three sizes plus a matched-steps control and two composition/scale arms on Qwen2.5-VL-3B, evaluated on the same frozen battery. | 16 of 16 runs done: fine-tuning shifts the confidence level, and the shift grows with revisits and optimizer steps together; no AUROC change is resolvable at three seeds; a train-vs-held-out check finds no memorization-driven confidence gap |
 
 All three folders have their own README with the commands; read that first. `notebooks/`, `docs/` and
 `related_papers/` are local working folders and are not tracked.
