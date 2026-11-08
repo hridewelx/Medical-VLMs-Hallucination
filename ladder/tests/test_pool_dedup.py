@@ -76,3 +76,10 @@ def test_rungs_are_nested_deterministic_prefixes():
     assert [r["pool_id"] for r in a] == [r["pool_id"] for r in b[:100]]
     assert [r["pool_id"] for r in a] == [r["pool_id"] for r in PL.select_rung(list(reversed(rows)), 100, 0)]
     assert [r["pool_id"] for r in a] != [r["pool_id"] for r in PL.select_rung(rows, 100, 1)]
+
+
+def test_pathvqa_cannot_take_a_quota():
+    rows = [{"pool_id": f"{s}|{i}", "source": s} for s, k in (("PathVQA", 900), ("SLAKE", 200), ("VQA-RAD", 5)) for i in range(k)]
+    PL.select_rung(rows, 100, 0, {"SLAKE": 0.10})          # the committed config still works
+    with pytest.raises(AssertionError, match="PathVQA"):
+        PL.select_rung(rows, 100, 0, {"SLAKE": 0.10, "PathVQA": 0.10})

@@ -120,9 +120,11 @@ def select_rung(rows, n, seed=0, ratio=None):
     """Nested rungs with a fixed mix.
 
     ratio=None: one seeded order of the whole pool, each rung is its prefix (pool-native mix, which
-    drifts at small n). ratio={"SLAKE": 0.10, "PathVQA": 0.10} given: take a per-source prefix of a
-    per-source seeded order, so every rung keeps the mix and stays nested. Sources missing from the
-    ratio share the remainder. Raises if the smallest requested source count cannot be met.
+    drifts at small n). ratio={"SLAKE": 0.10} given: SLAKE gets exactly round(n * 0.10) items and every
+    source NOT named in ratio (PathVQA and VQA-RAD here) shares the remainder in proportion to its pool
+    size; the last of them absorbs the rounding. Each source takes a prefix of its own seeded order, so
+    every rung keeps the mix and stays nested. PathVQA is never a quota key (it is always one of the
+    remainder sources), so "PathVQA" in ratio raises. Raises if a requested source count cannot be met.
     """
     assert 0 < n <= len(rows), f"pool has {len(rows)} items, cannot take {n}"
     by_source = collections.defaultdict(list)
@@ -131,6 +133,9 @@ def select_rung(rows, n, seed=0, ratio=None):
         order = sorted(rows, key=lambda r: r["pool_id"])
         random.Random(seed).shuffle(order)
         return order[:n]
+    assert "PathVQA" not in ratio, (
+        "PathVQA is always one of the remainder sources and cannot take a quota; "
+        "name only the quota sources in ratio")
     fixed = {s for s in ratio if s != "PathVQA"}
     want = {s: int(round(n * f)) for s, f in ratio.items() if s != "PathVQA"}
     for s, c in want.items():
