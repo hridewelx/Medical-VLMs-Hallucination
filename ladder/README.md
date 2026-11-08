@@ -26,6 +26,9 @@ the scripts below reproduces the secondary view for comparison; it is not the ba
 | `paired_stats.py` | no | paired run-vs-R0 AUROC and accuracy, image bootstrap, seed t-intervals; the pooled estimate is exploratory only |
 | `arms_table.py` | no | per-arm seed-0/mean summary, dose-response fit, realised composition, cw@0.8 splits |
 | `composition_check.py` | no | reproduce each rung's draw, report draw and eval-side covariates |
+| `build_memorization_sets.py` | no | reconstruct every draw, build the S1000 train and image-disjoint held-out sets, document S500's infeasibility |
+| `run_memorization_eval.py --run R0\|S1000` | yes | greedy-only evaluation of the base model and the S1000 adapter on the two memorization sets |
+| `memorization_table.py` | no | per-split metrics, train-minus-held-out gaps, and the difference-in-differences against R0 |
 | `reproduce_tables.py` | no | regenerate every CPU table, diff against the copy on disk, restore on mismatch |
 
 ```
@@ -38,6 +41,10 @@ python ladder_table.py   --config configs/ladder_all.json
 python temperature_xfit.py --config configs/ladder_all.json --extra-rungs S500 S500s1 S500s2 S1000 S1000s1 S1000s2
 python paired_stats.py   --config configs/ladder_all.json --extra-rungs S500 S500s1 S500s2 S1000 S1000s1 S1000s2 --arms C R2 S500 S1000
 python composition_check.py
+python build_memorization_sets.py --config configs/scale_1000x1.json
+python run_memorization_eval.py --config configs/scale_1000x1.json --run R0
+python run_memorization_eval.py --config configs/scale_1000x1.json --run S1000
+python memorization_table.py --config configs/ladder_all.json
 python reproduce_tables.py          # exit 0 means every table is reproducible
 python run_rung.py       --config configs/smoke.json --rung SMOKE   # 12 examples, marked partial
 ```
@@ -406,7 +413,9 @@ Neither ingredient alone reproduces the control's inflation: 63 steps with a sin
 stays near R1, and two revisits without enough steps (R1) does too. Both together, on the same 100
 items (C), produce the largest shift. This is a confidence-scale effect, not evidence about what the
 model "believes"; it is the classical overconfidence-under-overfitting pattern (Guo et al. 2017,
-*On Calibration of Modern Neural Networks*).
+*On Calibration of Modern Neural Networks*). The S1000 train-vs-held-out check below tests the
+memorization alternative directly and finds no differential confidence-level gap, so the shift is not
+the adapter being more confident on items it saw.
 
 Two single-factor contrasts isolate the ingredients. They are seed-level contrasts, not significance
 tests:
@@ -431,6 +440,78 @@ the AUROC loss is arm-dependent and not resolvable at three seeds in any single 
 worst case. Reading raw ECE alone would have looked like a threefold degradation; it is mostly a
 level shift.
 
+## Memorization check (S1000)
+
+The arms' confidence inflation could be read as the adapter memorising its training items: a model
+that has seen an item may answer it more confidently than a new one. This check tests that directly
+on S1000, the arm with the largest closed PathVQA training set. `build_memorization_sets.py`
+reconstructs all fifteen committed draws and verifies each against its `train.json` fingerprint, then
+defines:
+
+- **train**: the 476 PathVQA closed (yes/no) items in S1000's draw (271 yes / 205 no, 440 images).
+  The remaining 524 items are 423 non-closed PathVQA, 100 SLAKE and 1 VQA-RAD; they are outside the
+  PathVQA-closed comparison.
+- **held-out**: 476 PathVQA closed items (271/205, 389 images) drawn from the 3,084-item PathVQA
+  closed pool whose **images** are absent from the union of all fifteen training draws. The sample
+  is class-matched to the train set with seed 0.
+
+The held-out pool is 1,728 yes / 1,356 no; the match is 271/205 because that is the S1000 train
+set's mix, not the pool's. No image or item is shared between the two sets, and no held-out image
+appears in any draw.
+
+**S500 is infeasible and is not run.** The S500 draw is 100% SLAKE; its 204 closed SLAKE items all
+share an image with some training draw, so the image-disjoint held-out count is zero. Relaxing image
+disjointness would let a held-out question share an image with a training question, which is the
+leak the check exists to rule out. S1000 is the arm used here because it has the largest closed
+PathVQA training set (476 items) and so supports the full 476-item class-matched comparison. R2 has
+232 closed PathVQA items (134 yes / 98 no), enough only for a smaller, differently powered match;
+C's draw (R1 seed 0) has 44 (29 yes / 15 no).
+
+`run_memorization_eval.py` evaluates R0 and the S1000 adapter with `Runner.greedy_item` only (no
+consistency or verbalised passes). `memorization_table.py` reports per-split metrics with an
+image-cluster bootstrap and the train-minus-held-out gap, plus the difference-in-differences against
+R0. R0 is the difficulty control: if the two sets differ in difficulty, R0 shows the same gap.
+
+| model | split | acc | conf | ECE | AUROC | cw@0.8 | risk@50% |
+|---|---|---|---|---|---|---|---|
+| R0 | train | 0.6639 | 0.7494 | 0.1279 | 0.5420 | 11.13% | 0.3067 |
+| R0 | held-out | 0.5861 | 0.7371 | 0.1510 | 0.6523 | 9.66% | 0.2815 |
+| S1000 | train | 0.8403 | 0.8305 | 0.0386 | 0.8371 | 2.10% | 0.0168 |
+| S1000 | held-out | 0.7710 | 0.8263 | 0.0553 | 0.7905 | 6.09% | 0.0546 |
+
+Train-minus-held-out gaps and the DiD (S1000 − R0), image-cluster bootstrap, 1,000 reps. Gaps are in
+the metric's own units; `cw@0.8` and `risk@50%` are fractions, so 0.015 is 1.5 percentage points.
+
+| metric | R0 gap | S1000 gap | DiD |
+|---|---|---|---|
+| acc | +0.078 [+0.019, +0.133] | +0.069 [+0.020, +0.117] | −0.008 [−0.063, +0.047] |
+| conf | +0.012 [−0.004, +0.031] | +0.004 [−0.014, +0.021] | −0.008 [−0.031, +0.013] |
+| ECE | −0.023 [−0.081, +0.037] | −0.017 [−0.053, +0.025] | +0.006 [−0.056, +0.070] |
+| AUROC | −0.110 [−0.178, −0.033] | +0.046 [−0.012, +0.106] | +0.157 [+0.072, +0.245] |
+| cw@0.8 | +0.015 [−0.021, +0.056] | −0.040 [−0.064, −0.016] | −0.055 [−0.095, −0.018] |
+| risk@50% | +0.025 [−0.058, +0.098] | −0.038 [−0.080, −0.003] | −0.063 [−0.134, +0.022] |
+
+**What it says.** On the level of confidence there is no memorization effect: S1000's
+train-minus-held-out confidence gap is +0.004, R0's is +0.012, and the DiD is −0.008 [−0.031, +0.013].
+Accuracy behaves the same way: the training items are easier for R0 too (+0.078), so S1000's +0.069
+gap is what the difficulty control predicts (DiD −0.008 [−0.063, +0.047]). S1000's confidence shift
+is therefore not explained by the adapter being more confident on items it saw.
+
+The one differential effect is discrimination, not level. S1000 ranks its training items better
+(AUROC 0.837 vs 0.790) while R0 ranks them worse (0.542 vs 0.652); DiD +0.157 [+0.072, +0.245]. Its
+confident-wrong rate is also lower on training items (2.10% vs 6.09%; DiD −0.055 [−0.095, −0.018]).
+That is consistent with item-specific fitting, but it is the opposite of the memorization-inflation
+story: the adapter is less confidently wrong on the items it saw, not more.
+
+Caveats. The check covers the 476 closed PathVQA items of S1000's 1,000-item draw, not the items the
+frozen instrument cannot score, and it is a within-PathVQA check rather than a battery-level one. The
+full 476-item match is feasible only for S1000; R2 supports only a smaller match, and the 10-epoch
+control C, where revisits are largest, has too few closed items for a matched held-out sample. So the
+check rules out a memorization explanation for S1000's small shift, not for C's large one. The AUROC
+DiD is sensitive to R0's unusually low train-split AUROC (0.542), which is why the raw per-split
+values are reported alongside it. The bootstrap resamples images within each split and uses the same
+item resample for both models, so the DiD is paired across models but not across splits.
+
 ## Guards
 
 - Pool refused unless deduped against the frozen battery hash, and `train_pool.jsonl` unchanged.
@@ -451,11 +532,15 @@ level shift.
   per-image NLL reweighting used by the bootstrap reproduces a full refit exactly.
 - `reproduce_tables.py` regenerates every CPU table and diffs it against the copy on disk; it exits
   nonzero on any mismatch and restores the on-disk copy unless `--write` is passed.
+- `build_memorization_sets.py` reconstructs all fifteen draws and asserts each against its
+  `train.json` fingerprint before building the sets; it refuses a sample that shares an image or item
+  with training or with any draw.
 
 ## Tests
 
-`py -m pytest -q ladder/tests e0_medvlm/tests` → 37 passed, 8 skipped (needs sibling `pilot/` and
+`py -m pytest -q ladder/tests e0_medvlm/tests` → 41 passed, 8 skipped (needs sibling `pilot/` and
 an E0 battery for the end-to-end CPU smoke test). `tests/test_primary_metrics.py` covers ECE, AUROC
 ties, the joint confident-wrong rate, risk@coverage invariance, temperature fitting, tie fractions,
 the vectorised NLL fit, and the transfer regression. `tests/test_configs.py` guards the seed rungs
-and the five-arm reporting order. `tests/demo_cpu_smoke.py` prints a 12-example run.
+and the five-arm reporting order. `tests/test_memorization.py` covers the held-out filter, the
+stratified sample, and the set covariates. `tests/demo_cpu_smoke.py` prints a 12-example run.

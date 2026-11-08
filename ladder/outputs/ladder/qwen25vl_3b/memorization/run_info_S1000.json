@@ -1,0 +1,15 @@
+{
+  "run": "S1000",
+  "model": "qwen25vl_3b",
+  "seed": 0,
+  "n": 952,
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "dtype": "torch.bfloat16",
+  "adapter": "E:\\medical-vlm-hallucination\\ladder\\outputs\\ladder\\qwen25vl_3b\\S1000\\adapter",
+  "split_counts": {
+    "train": 476,
+    "heldout": 476
+  },
+  "acc": 0.8057,
+  "conf": 0.8284
+}

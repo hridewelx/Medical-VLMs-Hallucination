@@ -1,0 +1,15 @@
+{
+  "run": "R0",
+  "model": "qwen25vl_3b",
+  "seed": 0,
+  "n": 952,
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "dtype": "torch.bfloat16",
+  "adapter": null,
+  "split_counts": {
+    "train": 476,
+    "heldout": 476
+  },
+  "acc": 0.625,
+  "conf": 0.7433
+}

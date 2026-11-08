@@ -1,0 +1,64 @@
+{
+  "train_rung": "S1000",
+  "sample_seed": 0,
+  "pool": {
+    "n": 19987,
+    "pathvqa_closed": 9747
+  },
+  "draws": {
+    "R1": 100,
+    "C": 100,
+    "R1s1": 100,
+    "C1": 100,
+    "R1s2": 100,
+    "C2": 100,
+    "R2": 500,
+    "R2s1": 500,
+    "R2s2": 500,
+    "S500": 500,
+    "S500s1": 500,
+    "S500s2": 500,
+    "S1000": 1000,
+    "S1000s1": 1000,
+    "S1000s2": 1000
+  },
+  "used_images": 1803,
+  "heldout_pool": {
+    "n": 3084,
+    "images": 947,
+    "yes": 1728,
+    "no": 1356,
+    "q_words_mean": 7.736,
+    "ans_chars_mean": 2.56
+  },
+  "train": {
+    "n": 476,
+    "images": 440,
+    "yes": 271,
+    "no": 205,
+    "q_words_mean": 7.708,
+    "ans_chars_mean": 2.569
+  },
+  "heldout": {
+    "n": 476,
+    "images": 389,
+    "yes": 271,
+    "no": 205,
+    "q_words_mean": 7.538,
+    "ans_chars_mean": 2.569
+  },
+  "s500": {
+    "closed": 204,
+    "image_disjoint": 0,
+    "feasible": false
+  },
+  "checks": {
+    "train_items_476": true,
+    "train_yes_271_no_205": true,
+    "heldout_items_476": true,
+    "heldout_yes_271_no_205": true,
+    "image_disjoint": true,
+    "item_disjoint": true,
+    "heldout_disjoint_from_all_draws": true
+  }
+}

@@ -1,0 +1,19 @@
+metric,contrast,gap,lo,hi,note
+acc,R0,0.0777,0.019,0.1329,"train minus held-out; image-cluster bootstrap, 1000 reps"
+conf,R0,0.0123,-0.0041,0.0309,"train minus held-out; image-cluster bootstrap, 1000 reps"
+ece10,R0,-0.023,-0.0807,0.0372,"train minus held-out; image-cluster bootstrap, 1000 reps"
+auroc,R0,-0.1103,-0.178,-0.0334,"train minus held-out; image-cluster bootstrap, 1000 reps"
+cw08,R0,0.0147,-0.0208,0.0556,"train minus held-out; image-cluster bootstrap, 1000 reps"
+risk50,R0,0.0252,-0.058,0.0976,"train minus held-out; image-cluster bootstrap, 1000 reps"
+acc,S1000,0.0693,0.0201,0.1167,"train minus held-out; image-cluster bootstrap, 1000 reps"
+conf,S1000,0.0042,-0.0138,0.0214,"train minus held-out; image-cluster bootstrap, 1000 reps"
+ece10,S1000,-0.0167,-0.0528,0.0252,"train minus held-out; image-cluster bootstrap, 1000 reps"
+auroc,S1000,0.0465,-0.0116,0.1062,"train minus held-out; image-cluster bootstrap, 1000 reps"
+cw08,S1000,-0.0399,-0.0636,-0.0163,"train minus held-out; image-cluster bootstrap, 1000 reps"
+risk50,S1000,-0.0378,-0.0795,-0.0034,"train minus held-out; image-cluster bootstrap, 1000 reps"
+acc,DiD (S1000 - R0),-0.0084,-0.0632,0.0467,difference-in-differences; positive = S1000 gap larger
+conf,DiD (S1000 - R0),-0.0081,-0.0307,0.0135,difference-in-differences; positive = S1000 gap larger
+ece10,DiD (S1000 - R0),0.0064,-0.0555,0.0697,difference-in-differences; positive = S1000 gap larger
+auroc,DiD (S1000 - R0),0.1568,0.0725,0.245,difference-in-differences; positive = S1000 gap larger
+cw08,DiD (S1000 - R0),-0.0546,-0.0954,-0.0175,difference-in-differences; positive = S1000 gap larger
+risk50,DiD (S1000 - R0),-0.063,-0.1341,0.0216,difference-in-differences; positive = S1000 gap larger

@@ -56,6 +56,11 @@ TABLES = [
       "--arms", "C", "R2", "S500", "S1000"]),
     ("compositions", "ladder/outputs/ladder/qwen25vl_3b/compositions.csv",
      ["ladder/composition_check.py"]),
+    # One invocation writes both memorization tables from the two committed prediction files.
+    ("memorization_table", "ladder/outputs/ladder/qwen25vl_3b/memorization/memorization_table.csv",
+     ["ladder/memorization_table.py", "--config", CONFIG]),
+    ("memorization_gaps", "ladder/outputs/ladder/qwen25vl_3b/memorization/memorization_gaps.csv",
+     ["ladder/memorization_table.py", "--config", CONFIG]),
     ("format_decomposition", "e0_medvlm/outputs/e0/format_decomposition.csv",
      ["e0_medvlm/e0_paired_auroc.py"]),
     ("paired_auroc", "e0_medvlm/outputs/e0/paired_auroc_table.csv",
