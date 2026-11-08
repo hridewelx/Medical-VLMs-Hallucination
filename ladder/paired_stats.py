@@ -1,8 +1,8 @@
 """Paired run-vs-R0 statistics on the primary (constrained) instrument.
 
-For each rung run: AUROC and accuracy on the same 3,471 battery items as R0, and a paired
-difference against R0 with a bootstrap over the 493 images (items on one image are not
-independent). Per config, the three per-seed paired differences get a t-interval (df=2).
+For each rung run: AUROC, accuracy, risk@50% and cw@0.8 on the same 3,471 battery items as R0,
+and a paired difference against R0 with a bootstrap over the 493 images (items on one image are
+not independent). Per config, the three per-seed paired differences get a t-interval (df=2).
 
 Two different uncertainties, never mixed:
 
@@ -33,7 +33,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from config import add_import_paths, setup
-from metrics_primary import auroc
+from metrics_primary import auroc, confident_wrong, risk_at_coverage
 
 REPS = 5000
 POOLED_REPS = 1000
@@ -54,9 +54,14 @@ def extra(ap):
 
 
 def boot(run_cl, base_cl, rng):
-    """run_cl / base_cl: same-length lists of (conf, ok) arrays over the same images."""
+    """run_cl / base_cl: same-length lists of (conf, ok) arrays over the same images.
+
+    Returns the bootstrap distributions of the run-minus-R0 differences for AUROC, accuracy,
+    risk@50% and cw@0.8. All four are computed from the same image resample, so they are paired
+    across metrics as well as across models.
+    """
     n_img = len(run_cl)
-    a_d, acc_d, skipped = [], [], 0
+    a_d, acc_d, risk_d, cw_d, skipped = [], [], [], [], 0
     for _ in range(REPS):
         pick = rng.integers(0, n_img, n_img)
         rc = np.concatenate([run_cl[i][0] for i in pick])
@@ -69,7 +74,9 @@ def boot(run_cl, base_cl, rng):
             continue
         a_d.append(a1 - a2)
         acc_d.append(ro.mean() - zo.mean())
-    return np.array(a_d), np.array(acc_d), skipped
+        risk_d.append(risk_at_coverage(rc, ro, 0.50) - risk_at_coverage(zc, zo, 0.50))
+        cw_d.append(confident_wrong(rc, ro, 0.8) - confident_wrong(zc, zo, 0.8))
+    return (np.array(a_d), np.array(acc_d), np.array(risk_d), np.array(cw_d), skipped)
 
 
 def cluster_list(d, conf_col, ok_col):
@@ -123,48 +130,72 @@ def main():
     base_cl = cluster_list(base, conf_col, ok_col)
     clusters = {n: cluster_list(d, conf_col, ok_col) for n, d in frames.items()}
     a0 = auroc(base[conf_col].values.astype(float), base[ok_col].values.astype(int))
+    base_conf = base[conf_col].values.astype(float)
+    base_ok = base[ok_col].values.astype(int)
+    r0_risk50 = risk_at_coverage(base_conf, base_ok, 0.50)
+    r0_cw08 = confident_wrong(base_conf, base_ok, 0.8)
     rng = np.random.default_rng(0)
 
     # Point differences for every loaded run, including the extra pooling arms.
     per = {}
     for name in [n for n, _ in runs if n in frames and n != "R0"]:
         d = frames[name]
-        a1 = auroc(d[conf_col].values.astype(float), d[ok_col].values.astype(int))
+        run_conf = d[conf_col].values.astype(float)
+        run_ok = d[ok_col].values.astype(int)
+        a1 = auroc(run_conf, run_ok)
+        risk50 = risk_at_coverage(run_conf, run_ok, 0.50)
+        cw08 = confident_wrong(run_conf, run_ok, 0.8)
         per[name] = {"rung": name, "instrument": conf_col,
                      "auroc": round(a1, 4), "auroc_diff": round(a1 - a0, 4),
-                     "acc": round(d[ok_col].mean(), 4),
-                     "acc_diff": round(d[ok_col].mean() - base[ok_col].mean(), 4)}
+                     "acc": round(run_ok.mean(), 4),
+                     "acc_diff": round(run_ok.mean() - base_ok.mean(), 4),
+                     "risk50": round(risk50, 4), "risk50_diff": round(risk50 - r0_risk50, 4),
+                     "cw08": round(cw08, 4), "cw08_diff": round(cw08 - r0_cw08, 4)}
 
     # The per-run table stays the nine declared ladder runs.
     rows = []
     for name in [n for n in ladder if n in frames]:
         row = dict(per[name])
-        ad, sd, sk = boot(clusters[name], base_cl, rng)
+        ad, sd, rd, cd, sk = boot(clusters[name], base_cl, rng)
         row["auroc_ci"] = "[%1.3f, %1.3f]" % tuple(np.percentile(ad, [2.5, 97.5]))
         row["acc_ci"] = "[%1.3f, %1.3f]" % tuple(np.percentile(sd, [2.5, 97.5]))
+        row["risk50_ci"] = "[%1.3f, %1.3f]" % tuple(np.percentile(rd, [2.5, 97.5]))
+        row["cw08_ci"] = "[%1.3f, %1.3f]" % tuple(np.percentile(cd, [2.5, 97.5]))
         row["skipped_reps"] = sk
         row["noise"] = "eval_bootstrap (one fixed model; 493 images)"
         rows.append(row)
         print(f"  {name}: auroc_diff {row['auroc_diff']:+.4f} {row['auroc_ci']}  "
-              f"acc_diff {row['acc_diff']:+.4f} {row['acc_ci']}")
+              f"acc_diff {row['acc_diff']:+.4f} {row['acc_ci']}  "
+              f"risk50_diff {row['risk50_diff']:+.4f} {row['risk50_ci']}  "
+              f"cw08_diff {row['cw08_diff']:+.4f} {row['cw08_ci']}")
     print("\nper config, training-seed t-interval of the per-seed point differences (df=2, t=4.303);"
           "\nthe image bootstrap above is NOT folded in:")
     conf_rows = []
     for name, group in SEEDS.items():
         a = np.array([per[r]["auroc_diff"] for r in group if r in per])
         s = np.array([per[r]["acc_diff"] for r in group if r in per])
+        rk = np.array([per[r]["risk50_diff"] for r in group if r in per])
+        cw = np.array([per[r]["cw08_diff"] for r in group if r in per])
         if len(a) < 3:
             print(f"  {name}: only {len(a)} seeds, skipped")
             continue
         h = 4.303 * a.std(ddof=1) / np.sqrt(len(a))
         g = 4.303 * s.std(ddof=1) / np.sqrt(len(s))
+        hr = 4.303 * rk.std(ddof=1) / np.sqrt(len(rk))
+        hc = 4.303 * cw.std(ddof=1) / np.sqrt(len(cw))
         print(f"  {name}: auroc {a.mean():+.4f} [{a.mean() - h:+.4f}, {a.mean() + h:+.4f}]"
-              f"  acc {s.mean():+.4f} [{s.mean() - g:+.4f}, {s.mean() + g:+.4f}]")
+              f"  acc {s.mean():+.4f} [{s.mean() - g:+.4f}, {s.mean() + g:+.4f}]"
+              f"  risk50 {rk.mean():+.4f} [{rk.mean() - hr:+.4f}, {rk.mean() + hr:+.4f}]"
+              f"  cw08 {cw.mean():+.4f} [{cw.mean() - hc:+.4f}, {cw.mean() + hc:+.4f}]")
         conf_rows.append({"config": name, "instrument": conf_col,
                           "auroc_diff_mean": round(a.mean(), 4),
                           "auroc_diff_t_ci": "[%1.3f, %1.3f]" % (a.mean() - h, a.mean() + h),
                           "acc_diff_mean": round(s.mean(), 4),
                           "acc_diff_t_ci": "[%1.3f, %1.3f]" % (s.mean() - g, s.mean() + g),
+                          "risk50_diff_mean": round(rk.mean(), 4),
+                          "risk50_diff_t_ci": "[%1.3f, %1.3f]" % (rk.mean() - hr, rk.mean() + hr),
+                          "cw08_diff_mean": round(cw.mean(), 4),
+                          "cw08_diff_t_ci": "[%1.3f, %1.3f]" % (cw.mean() - hc, cw.mean() + hc),
                           "noise": "training_seed_t (per-seed point diffs only)"})
 
     out = paths.model / "paired_table.csv"

@@ -142,6 +142,9 @@ def build(paths):
     am = summ[summ.stat == "arm_mean"].set_index("arm").loc[ARM_ORDER]
     slope_a, int_a, r2_a = _ols(np.log(am["T_nll_mean"].values.astype(float)),
                                 am["auroc_diff_mean"].values.astype(float))
+    keep = [i for i, a in enumerate(ARM_ORDER) if a != "C"]
+    slope_l, int_l, r2_l = _ols(np.log(am["T_nll_mean"].values.astype(float)[keep]),
+                                am["auroc_diff_mean"].values.astype(float)[keep])
     all_runs = pd.DataFrame([rows[n] for arm in ARM_ORDER for n in ARMS[arm]])
     slope_r, int_r, r2_r = _ols(np.log(all_runs["T_nll"].values.astype(float)),
                                 all_runs["auroc_diff"].values.astype(float))
@@ -149,6 +152,9 @@ def build(paths):
         {"scope": "arm_mean", "n": len(am), "slope": round(slope_a, 6),
          "intercept": round(int_a, 6), "r2": round(r2_a, 6),
          "note": "descriptive; T and AUROC both respond to the same underlying degradation"},
+        {"scope": "arm_mean_without_C", "n": len(keep), "slope": round(slope_l, 6),
+         "intercept": round(int_l, 6), "r2": round(r2_l, 6),
+         "note": "leave-one-out leverage check; C has the largest T and the largest AUROC loss"},
         {"scope": "per_run", "n": len(all_runs), "slope": round(slope_r, 6),
          "intercept": round(int_r, 6), "r2": round(r2_r, 6),
          "note": "robustness check; three runs per arm are not independent"},

@@ -59,6 +59,30 @@ def draw_stats(rows, label, seed):
     }
 
 
+def battery_stats():
+    """Frozen-battery source composition, read from the R0 predictions on the committed battery."""
+    p = ROOT.parent / "e0_medvlm" / "outputs" / "e0" / "qwen25vl_3b" / "predictions.csv"
+    d = pd.read_csv(p)
+    comp = {k: int((d.source == k).sum()) for k in ("PathVQA", "SLAKE", "VQA-RAD")}
+    comp = {k: v for k, v in comp.items() if v}
+    binary = d.question_type.eq("binary")
+    ans = d.loc[binary, "gold"].astype(str).str.strip().str.rstrip(".").str.lower()
+    yn = ans[ans.isin(["yes", "no"])]
+    achars = d["gold"].astype(str).str.strip().str.len()
+    awords = d["gold"].astype(str).str.split().str.len()
+    return {
+        "draw": "battery_reference", "seed": 0, "n": len(d),
+        "sources": "/".join(f"{k}:{comp[k]}" for k in sorted(comp, key=comp.get, reverse=True)),
+        "yes_rate": round(float((yn == "yes").mean()), 3) if len(yn) else None,
+        "n_yes_no": int(len(yn)),
+        "ans_chars_mean": round(float(achars.mean()), 1),
+        "ans_chars_median": float(achars.median()),
+        "ans_words_mean": round(float(awords.mean()), 2),
+        "q_words_mean": round(float(d["question"].astype(str).str.split().str.len().mean()), 2),
+        "uniq_images": int(d["image_key"].nunique()),
+    }
+
+
 def eval_stats(path):
     if not path.exists():
         return {}
@@ -76,7 +100,7 @@ def eval_stats(path):
 
 def main():
     pool = load_pool()
-    rows = [draw_stats(pool, "pool_reference", 0)]
+    rows = [draw_stats(pool, "pool_reference", 0), battery_stats()]
     for rung in sorted(RUNGS, key=RUNGS.get):
         rung_dir = OUT / rung
         tj = rung_dir / "train.json"

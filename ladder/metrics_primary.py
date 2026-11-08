@@ -114,7 +114,7 @@ def _nll(p, y) -> float:
     return float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
 
 
-def fit_temperature(conf, correct, grid=(0.5, 8.0, 0.01), objective: str = "nll") -> float:
+def fit_temperature(conf, correct, grid=(0.5, 16.0, 0.01), objective: str = "nll") -> float:
     """In-sample scalar temperature on a fixed grid.
 
     objective='nll' is standard Guo-style scaling; objective='ece' minimises the binned ECE
@@ -131,7 +131,7 @@ def fit_temperature(conf, correct, grid=(0.5, 8.0, 0.01), objective: str = "nll"
     return float(temps[int(np.argmin(vals))])
 
 
-def fit_temperature_fast(conf, correct, grid=(0.5, 8.0, 0.01)) -> float:
+def fit_temperature_fast(conf, correct, grid=(0.5, 16.0, 0.01)) -> float:
     """`fit_temperature(..., objective='nll')` vectorised over the temperature grid.
 
     Same grid, same clipping, same first-minimum rule; used by the image bootstrap, where the
@@ -149,7 +149,7 @@ def fit_temperature_fast(conf, correct, grid=(0.5, 8.0, 0.01)) -> float:
     return float(temps[int(np.argmin(vals))])
 
 
-def nll_curves_by_group(conf, correct, groups, grid=(0.5, 8.0, 0.01)):
+def nll_curves_by_group(conf, correct, groups, grid=(0.5, 16.0, 0.01)):
     """NLL on the temperature grid for each group (e.g. image): an n_groups x n_temps matrix.
 
     `groups` is a zero-based integer label per item. Row sums are the total NLL of the items in
