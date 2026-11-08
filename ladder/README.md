@@ -52,6 +52,9 @@ python run_rung.py       --config configs/smoke.json --rung SMOKE   # 12 example
 Optimizer settings are the pilot's, same for every rung: 2 epochs, accum 16, lr 1e-4, rank 16.
 Only the example count (and for the control, the epochs) changes.
 
+Python 3.14.6; exact package versions: `requirements-lock.txt`.
+Paths recorded in `run_info.json` are local to the training machine.
+
 Outputs: `outputs/ladder/pool/` and `outputs/ladder/qwen25vl_3b/<rung>/` (`train.json`, `adapter/`,
 `eval/`, `pilot_work/`). Adapter weights are kept by default (~230 MB per run); `--no-keep-adapter`
 drops `adapter/adapter_model.safetensors` after evaluation. `adapter_config.json` is always kept, so
