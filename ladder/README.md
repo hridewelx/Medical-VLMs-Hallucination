@@ -23,7 +23,7 @@ the scripts below reproduces the secondary view for comparison; it is not the ba
 | `ladder_table.py` | no | R0 plus one row per rung into `ladder_table.csv`; `--check` refuses a stale table |
 | `temperature_xfit.py` | no | cross-fitted logit temperature scaling (NLL and ECE objectives, 100 image splits), plus an image-bootstrap interval on T |
 | `temperature.py` | no | legacy `p/T` single-split fit, kept for provenance; superseded by `temperature_xfit.py` |
-| `paired_stats.py` | no | paired run-vs-R0 AUROC and accuracy, image bootstrap, seed t-intervals; the pooled estimate is exploratory only |
+| `paired_stats.py` | no | paired run-vs-R0 AUROC, accuracy, risk@50% and cw@0.8, image bootstrap, seed t-intervals; the pooled estimate is exploratory only |
 | `arms_table.py` | no | per-arm seed-0/mean summary, dose-response fit, realised composition, cw@0.8 splits |
 | `composition_check.py` | no | reproduce each rung's draw, report draw and eval-side covariates |
 | `build_memorization_sets.py` | no | reconstruct every draw, build the S1000 train and image-disjoint held-out sets, document S500's infeasibility |
@@ -98,6 +98,12 @@ loss alongside (the control reaches 0.003, the rungs about 0.9).
 
 Two arms test the two things the main ladder confounds. All six runs (seeds 0/1/2) are done; the
 configs and their guards are committed.
+
+These arms are post-hoc relative to the main ladder: the R1/R2/C configs and runs were committed on
+2026-10-15, while `slake_only.json` and `scale_1000x1.json` were added on 2026-10-28, after the
+R1/R2/C analysis. The S500/S1000 contrasts below are therefore exploratory, not pre-declared. The
+one pre-declared element is the seed-0 stop rule (written before these runs); it governs escalation
+to seeds 1–2, not the contrast itself.
 
 | config | rungs | items | epochs | steps | composition | question |
 |---|---|---|---|---|---|---|
@@ -184,9 +190,12 @@ R2 at −0.041, and the other three between −0.013 and −0.022. An arm-agnost
 
 The seed-0 `cw@0.8` values are the ones that triggered the stop rule: both S arms were more than 2.4
 points below R2's seed band. With three seeds, S500 is 6.75% [4.17, 9.33] and S1000 5.42% [4.42,
-6.41], both still below the band (10.08–10.89%). Risk at fixed coverage barely moves: at 50% it is
-0.166–0.195 across the fine-tuned arms against R0's 0.187. A ranking loss would show up here; a
-confidence-level shift does not.
+6.41], both still below the band (10.08–10.89%). Risk at fixed coverage is not uniformly flat: the
+arm means span 0.166–0.195 against R0's 0.187, but the paired arm-level risk@50% difference
+excludes zero for R1 (−0.0207 [−0.037, −0.005], better top-half ranking) and includes zero for R2
+(+0.0086 [−0.043, +0.060]) and C (+0.0040 [−0.029, +0.038]). The corresponding cw@0.8
+differences exclude zero for R2 (+0.0645 [+0.054, +0.075]) and C (+0.1861 [+0.142, +0.231]) but
+not R1 (+0.0101 [−0.003, +0.023]). So "risk flat" is wrong as a blanket statement.
 
 **cw@0.8 split by eval source and error type** (arm mean; per-run values in `arms_table.csv`):
 
@@ -207,11 +216,16 @@ while S1000 and S500 add confident false-yes (2.49% and 3.50%), and C raises bot
 | scope | n | slope | R² |
 |---|---|---|---|
 | arm mean | 5 | −0.0242 | 0.980 |
+| arm mean, C removed | 4 | −0.0300 | 0.907 |
 | per run | 15 | −0.0266 | 0.758 |
 
-This is descriptive, not independent evidence: T and AUROC both respond to the same underlying
-degradation, so the fit does not identify a causal channel. It says only that the arms line up in
-the expected order, with the control the largest T and the largest AUROC loss.
+This is descriptive, not independent evidence, and it is not a test of a monotone ranking loss. T
+and AUROC are both computed from the same `conf_norm` column, the five arm means are not
+independent, and no interval is attached to the slope. Removing the control — the largest T and the
+largest AUROC loss — leaves slope −0.030 and R² 0.91, so the ordering is not created by C alone; but
+every per-arm AUROC interval includes zero. The regression orders the point estimates; it does not
+override the "not resolvable at three seeds" result, and it should not be read as "ranking degrades
+with training".
 
 **Realised composition** (`arm_composition.csv`, arm mean):
 
@@ -264,10 +278,11 @@ so the no-ties statement behind the AUROC and bootstrap is generated, not assert
 
 Three things separate a confidence-level shift from a discrimination loss:
 
-- **Confidence and raw ECE move a lot; risk@50% barely moves.** Mean confidence goes from 0.728
-  (R0) to 0.742–0.930 on the fine-tuned runs, and raw ECE from 0.058–0.250. But the error rate
-  among each run's own most-confident half is 0.160–0.210, against R0's 0.187. A run whose ranking
-  had genuinely degraded would be worse at the top of its own list; none of the sixteen clearly is.
+- **Confidence and raw ECE move a lot; risk@50% moves less, but not uniformly.** Mean confidence
+  goes from 0.728 (R0) to 0.742–0.930 on the fine-tuned runs, and raw ECE from 0.058–0.250. The
+  error rate among each run's own most-confident half is 0.160–0.210, against R0's 0.187. Paired
+  against R0, R1's top half is reliably better (risk@50% difference −0.0265 [−0.036, −0.014]) and
+  R2's is reliably worse at seeds 0 and 1 (+0.0179 [+0.006, +0.033] and +0.0230 [+0.009, +0.039]).
   `risk@50%` is invariant to any monotone rescaling, so this is a discrimination-side statement,
   not a calibration one.
 - **`cw@0.8` grows with training intensity because confidence crosses the threshold, not because
@@ -308,7 +323,7 @@ resample **images**, not items.
 | R2 | 2.36 | 2.35 [2.16, 2.57] | 2.60 | 0.039 | 0.022 | 0.205 |
 | R2s1 | 2.36 | 2.35 [2.16, 2.58] | 2.51 | 0.035 | 0.024 | 0.209 |
 | R2s2 | 2.22 | 2.22 [2.07, 2.39] | 2.28 | 0.032 | 0.028 | 0.171 |
-| C2 | 7.59 | 7.59 [7.06, 8.00] | 7.43 | 0.026 | 0.038 | 0.200 |
+| C2 | 7.60 | 7.59 [7.06, 8.27] | 7.67 | 0.026 | 0.038 | 0.200 |
 | S500 | 1.73 | 1.73 [1.58, 1.89] | 1.78 | 0.020 | 0.023 | 0.166 |
 | S500s1 | 2.02 | 2.01 [1.86, 2.18] | 2.10 | 0.030 | 0.021 | 0.189 |
 | S500s2 | 1.98 | 1.97 [1.82, 2.15] | 2.16 | 0.030 | 0.021 | 0.185 |
@@ -316,10 +331,11 @@ resample **images**, not items.
 | S1000s1 | 1.69 | 1.68 [1.54, 1.84] | 1.80 | 0.034 | 0.021 | 0.203 |
 | S1000s2 | 1.55 | 1.54 [1.44, 1.67] | 1.58 | 0.031 | 0.026 | 0.172 |
 
-One scalar closes most of the ECE gap on **every** run: scaled ECE is 0.020–0.039 against R0's 0.036,
-versus raw ECE 0.058–0.250. The needed `T` grows with training intensity — about 1.5 for 13 steps,
-1.5–2.0 for the two S arms, 2.2–2.4 for R2, 5.1–7.6 for the memorized control — and is stable across
-seeds and objectives. The image-bootstrap interval is narrow (R2 [2.16, 2.57], C [4.75, 5.52]), so the
+The grid runs to `T = 16`, so no fit is censored: C2's bootstrap upper bound is 8.27, above the old
+8.00 ceiling. One scalar closes most of the ECE gap on **every** run: scaled ECE is 0.020–0.039
+against R0's 0.036, versus raw ECE 0.058–0.250. The needed `T` grows with training intensity — about
+1.5 for 13 steps, 1.5–2.0 for the two S arms, 2.2–2.4 for R2, 5.1–7.6 for the memorized control —
+and is stable across seeds and objectives. The image-bootstrap interval is narrow (R2 [2.16, 2.57], C [4.75, 5.52]), so the
 between-arm differences are not battery-image sampling noise. This withdraws the earlier claim that
 the 13-step rungs keep a +0.02 to +0.05 scaled-ECE residual: that residual was an artifact of the
 legacy `p/T` family and a mixed-basis comparison, and it does not survive on the constrained
@@ -336,9 +352,9 @@ every split (monotone invariance); a failure would mean the scaling was applied 
 
 ## Paired statistics against R0
 
-`paired_stats.py` computes each run's AUROC and accuracy on the same 3471 battery items as R0, with
-a bootstrap over the 493 images. Two uncertainties are reported separately and never folded
-together:
+`paired_stats.py` computes each run's AUROC, accuracy, risk@50% and cw@0.8 on the same 3471
+battery items as R0, with a bootstrap over the 493 images. Two uncertainties are reported
+separately and never folded together:
 
 - `eval_bootstrap`: item/image sampling noise for **one fixed model**. It answers "if the battery
   were a different draw of images, how much would this run's difference move?"
@@ -359,6 +375,26 @@ Per-run paired AUROC difference against R0 on the constrained instrument:
 | R2s2 | -0.0069 | [-0.023, +0.010] |
 | C2 | -0.0621 | [-0.084, -0.039] |
 
+Each control seed's image-bootstrap interval excludes zero: C at [-0.038, -0.000] (borderline),
+C1 at [-0.050, -0.013], and C2 at [-0.084, -0.039]. The three-seed t-interval includes zero only
+because df=2. The two uncertainties answer different questions: the bootstrap says the per-seed C
+point estimate is unlikely under battery-image resampling; the t-interval says three seeds cannot
+pin the arm mean.
+
+Paired risk@50% and cw@0.8 differences against R0, same image bootstrap (`paired_table.csv`):
+
+| run | Δrisk@50% | eval bootstrap | Δcw@0.8 | eval bootstrap |
+|---|---|---|---|---|
+| R1 | -0.0265 | [-0.036, -0.014] | +0.0043 | [-0.001, +0.009] |
+| C | -0.0115 | [-0.026, +0.005] | +0.1737 | [+0.161, +0.187] |
+| R1s1 | -0.0219 | [-0.037, -0.005] | +0.0147 | [+0.008, +0.022] |
+| C1 | +0.0109 | [-0.003, +0.028] | +0.1780 | [+0.165, +0.191] |
+| R1s2 | -0.0138 | [-0.031, +0.003] | +0.0112 | [+0.004, +0.019] |
+| R2 | +0.0179 | [+0.006, +0.033] | +0.0689 | [+0.060, +0.077] |
+| R2s1 | +0.0230 | [+0.009, +0.039] | +0.0637 | [+0.055, +0.073] |
+| R2s2 | -0.0150 | [-0.029, +0.001] | +0.0608 | [+0.052, +0.070] |
+| C2 | +0.0127 | [-0.006, +0.035] | +0.2066 | [+0.192, +0.221] |
+
 Per-arm training-seed t-interval (three seeds each; `arms_seed_summary.csv`):
 
 | arm | ΔAUROC | seed t | Δaccuracy | seed t |
@@ -368,6 +404,15 @@ Per-arm training-seed t-interval (three seeds each; `arms_seed_summary.csv`):
 | S500 (63 steps, 500 SLAKE) | -0.0091 | [-0.0214, +0.0031] | +0.0128 | [-0.0152, +0.0407] |
 | R2 (63 steps, 500 items) | -0.0175 | [-0.0413, +0.0063] | +0.0014 | [-0.0302, +0.0331] |
 | C (63 steps, 100 items) | -0.0375 | [-0.0927, +0.0176] | +0.0176 | [-0.0054, +0.0405] |
+
+Per-arm training-seed t-interval for the paired risk@50% and cw@0.8 differences (R1/R2/C, three
+seeds, df=2, t=4.303; `paired_table.csv`):
+
+| config | Δrisk@50% | seed t | Δcw@0.8 | seed t |
+|---|---|---|---|---|
+| R1 | -0.0207 | [-0.037, -0.005] | +0.0101 | [-0.003, +0.023] |
+| R2 | +0.0086 | [-0.043, +0.060] | +0.0645 | [+0.054, +0.075] |
+| C | +0.0040 | [-0.029, +0.038] | +0.1861 | [+0.142, +0.231] |
 
 `pooled_table.csv` is retained as an appendix artefact (C, R2, S500 and S1000; twelve runs;
 hierarchical bootstrap). It is **exploratory** and is not quoted as a result: four arms cannot
@@ -380,7 +425,8 @@ How to read this:
 - **None of the four 63-step arms raises accuracy** (C +1.8, S500 +1.3, S1000 +0.3, R2 +0.1; every
   seed interval includes zero) and all four point estimates for AUROC are negative. Per arm the
   AUROC loss is not resolvable at three seeds: R1, S1000, S500 and R2 all have intervals that
-  include zero, and C's interval spans -0.093 to +0.018.
+  include zero, and C's arm-level interval spans -0.093 to +0.018 — though each of C's three
+  per-seed image-bootstrap intervals excludes zero (see the paired table).
 - **The bound is arm-dependent.** C is the worst case, with a lower bound of -0.093; R2's is
   -0.041; the other three are between -0.013 and -0.022. An arm-agnostic bound would be wrong.
 - **This differs from the `conf_first` view, which was unresolved.** The constrained instrument
@@ -425,7 +471,10 @@ tests:
   is 4.96/5.62/5.68%. Arm means: T 2.31 → 1.59, cw 10.45% → 5.42%.
 - **R2 vs S500** (same 500 items, same 2 epochs, same 63 steps; 90/10 vs SLAKE-only). Per seed,
   R2 is as above; S500's T is 1.73/2.01/1.97 and its cw@0.8 is 5.56/7.23/7.46%. Arm means:
-  T 2.31 → 1.90, cw 10.45% → 6.75%.
+  T 2.31 → 1.90, cw 10.45% → 6.75%. This contrast changes two things at once: S500 is 100% SLAKE
+  while the frozen battery is 42.15% SLAKE (1,463/3,471; `compositions.csv` `battery_reference`),
+  so it also changes train/eval domain match. It cannot separate "more radiology" from "more
+  domain-matched training".
 
 The construct-validity limit: the pool is 47.1% open-ended free text (9,421 of 19,987 items;
 `compositions.csv` `pool_reference`), while the battery is 100% closed-form (74% binary, 26%
