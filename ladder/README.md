@@ -20,7 +20,7 @@ the scripts below reproduces the secondary view for comparison; it is not the ba
 | `eval_rung.py` | yes | `AdapterRunner` (E0's `Runner` + saved adapter), E0's passes and report |
 | `metrics_primary.py` | no | pure ECE / AUROC / confident-wrong / risk@coverage / temperature / transfer functions |
 | `primary_table.py` | no | one row per run on the constrained instrument into `primary_table.csv` |
-| `ladder_table.py` | no | R0 plus one row per rung into `ladder_table.csv`; `--check` refuses a stale table |
+| `ladder_table.py` | no | R0 plus one row per rung into `ladder_table.csv` on the strict first-token instrument (`conf_first`, secondary; `primary_table.csv` is the headline); `--check` refuses a stale table |
 | `temperature_xfit.py` | no | cross-fitted logit temperature scaling (NLL and ECE objectives, 100 image splits), plus an image-bootstrap interval on T |
 | `temperature.py` | no | legacy `p/T` single-split fit, kept for provenance; superseded by `temperature_xfit.py` |
 | `paired_stats.py` | no | paired run-vs-R0 AUROC, accuracy, risk@50% and cw@0.8, image bootstrap, seed t-intervals; the pooled estimate is exploratory only |
@@ -66,10 +66,11 @@ Audit trail in `pool_report.json`; the decisions behind it:
 
 - **VQA-RAD is unusable here.** 5 of 1793 train items survive dedup. The dataset has 315 images and
   the battery holds 312 of them, so training on it means training on the eval set.
-- **The near-match removals checked out.** 1473 SLAKE items were cut by the within-4-bits rule
-  alone, and a 9x8 hash is weak, so those pairs were re-tested with 64x64 correlation: 135 real
-  copies against 13 look-alikes. The strict policy stays; it costs 13 items. Verdicts in
-  `outputs/adjudicate_slake.json`.
+- **The near-match removals checked out.** 1473 SLAKE items (148 images) were cut by the
+  within-4-bits rule alone, and a 9x8 hash is weak, so those image pairs were re-tested with 64x64
+  correlation: 135 real copies against 13 look-alikes. The strict policy stays; it costs the 13
+  look-alike images, about 130 items at roughly 10 items per image. Verdicts in
+  `outputs/adjudicate_slake.json` (its counts are images, not items).
 - **The mix is a chosen 10% SLAKE.** Every rung takes 10% of its items from SLAKE with the rest
   from PathVQA, so the mix does not drift as the rung grows. This is a statement about scale at a
   fixed mix, not about radiology fine-tuning; that needs fixed-N composition arms, which are below.
@@ -86,25 +87,34 @@ records a fingerprint of the two pilot files.
 ## The control
 
 The control trains the same 100 items as R1 but for 10 epochs, which lands at the same 63 optimizer
-steps as R2. Without it, R1 vs R2 confounds data amount with training duration. Written down before
-it ran:
+steps as R2. Without it, R1 vs R2 confounds data amount with training duration.
 
-- **Control ≈ R2:** the effect tracks steps. Reword the claim as training duration.
-- **Control ≈ R1, both well below R2:** data amount matters, which licenses "data scale".
+Pre-registered readings, written before any rung ran. This is the original wording from commit
+`1f9f54f`; the section was condensed in `aff8990` after the control had run, and the original is
+restored here:
+
+The matched-steps control trains R1's 100 examples for 10 epochs (~63 steps, like R2). Three seeds
+on R1, R2, and the control.
+
+- **Control ≈ R2:** the effect tracks optimizer steps, not data. Reword the claim as training
+  duration, not data scale.
+- **Control ≈ R1, both well below R2:** data amount matters. This licenses "data scale".
 - **Between:** report it as mixed.
+- Caveat: 10 epochs on 100 items may overfit, so a control-R2 match could also be memorization.
 
 R2 and the control differ in more than steps though: the control also sees the same 100 items ten
 times, so a match could be memorization as much as duration. Report each rung's final training
-loss alongside (the control reaches 0.003, the rungs about 0.9).
+loss alongside (the control reaches 0.003–0.008, R2 about 0.9, R1 1.05–1.53).
 
 ## Composition and scale arms
 
 Two arms test the two things the main ladder confounds. All six runs (seeds 0/1/2) are done; the
 configs and their guards are committed.
 
-These arms are post-hoc relative to the main ladder: the R1/R2/C configs and runs were committed on
-2026-10-15, while `slake_only.json` and `scale_1000x1.json` were added on 2026-10-28, after the
-R1/R2/C analysis. The S500/S1000 contrasts below are therefore exploratory, not pre-declared. The
+These arms are post-hoc relative to the main ladder: the R1/R2/C configs and runs were committed
+first (R1 and R2, then C and the seed replicates), while `slake_only.json` and `scale_1000x1.json`
+were added later, after the R1/R2/C analysis. The S500/S1000 contrasts below are therefore
+exploratory, not pre-declared. The
 one pre-declared element is the seed-0 stop rule (written before these runs); it governs escalation
 to seeds 1–2, not the contrast itself.
 

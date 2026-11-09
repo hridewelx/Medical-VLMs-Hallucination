@@ -139,7 +139,9 @@ Decoding defaults match the pilot: greedy, 8 new tokens, repetition penalty 1.0,
 From the three runs. Read before quoting any number.
 
 - **The battery is nearly all public training data.** 492 of 493 images match a public train split
-  by exact hash, so there is no unexposed control group and exposure can't be corrected for. The
+  by exact or near-duplicate hash (dHash within 4 bits; the SLAKE near-matches were audited in
+  `ladder/README.md`, 135 of 148 confirmed), so there is no unexposed control group and exposure
+  can't be corrected for. The
   Gemma-vs-MedGemma gap may partly be exposure; MedGemma's training data isn't public, so nobody
   can check. Battery limitation, not a model one.
 - **The battery does not separate error causes.** Every one of the 3,471 items carries

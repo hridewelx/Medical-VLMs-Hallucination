@@ -33,7 +33,8 @@ e0_medvlm        the real measurement on a frozen public battery (3,471 items)
 ladder           my own fine-tuning arm, same frozen battery, same instruments
                  R1 (100 items) / R2 (500) plus a control matched on optimizer steps
                  S500 (SLAKE-only) / S1000 (double data, one epoch)
-                 temperature.py separates a confidence shift from a discrimination loss
+                 temperature_xfit.py (cross-fitted logit scaling) separates a confidence shift
+                 from a discrimination loss
                  a train-vs-held-out check finds no memorization-driven confidence gap
 
 later            E1/E2 on credentialed data (MedVH, MIMIC), once the access agreements are signed
