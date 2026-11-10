@@ -578,7 +578,9 @@ Caveats. The check covers the 476 closed PathVQA items of S1000's 1,000-item dra
 frozen instrument cannot score, and it is a within-PathVQA check rather than a battery-level one. The
 full 476-item match is feasible only for S1000; R2 supports only a smaller match, and the 10-epoch
 control C, where revisits are largest, has too few closed items for a matched held-out sample. So the
-check rules out a memorization explanation for S1000's small shift, not for C's large one. The AUROC
+check rules out a memorization explanation for S1000's small shift, not for C's large one. R2's smaller
+232-item match is not null on level: its train-minus-held-out confidence gap is +0.057 [+0.033,
++0.080], and against R0's +0.020 the difference-in-differences is +0.036 [-0.001, +0.069]. The AUROC
 DiD is sensitive to R0's unusually low train-split AUROC (0.542), which is why the raw per-split
 values are reported alongside it. The bootstrap resamples images within each split and uses the same
 item resample for both models, so the DiD is paired across models but not across splits.

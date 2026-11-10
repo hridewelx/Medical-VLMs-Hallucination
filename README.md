@@ -15,7 +15,7 @@ platform: models and datasets come from Hugging Face, the benchmark repo from Gi
 |---|---|---|
 | `pilot/` | Qwen2.5-VL-3B + LoRA on VQA-RAD. Answers "does it fit, how fast, does the eval code work". | done, passed |
 | `e0_medvlm/` | E0: stock models over the frozen MedHEval MM-VisHal battery, no fine-tuning. Accuracy plus four confidence instruments, and a paired base vs medical comparison. | three runs done (Gemma, MedGemma, Qwen), paired done: medical fine-tuning raises accuracy, but ECE alone is not the right read (see `e0_medvlm/README.md` caveats) |
-| `ladder/` | My own fine-tuning at three sizes plus a matched-steps control and two composition/scale arms on Qwen2.5-VL-3B, evaluated on the same frozen battery. | 16 of 16 runs done: fine-tuning shifts the confidence level, and the shift grows with revisits and optimizer steps together; no AUROC change is resolvable at three seeds; a train-vs-held-out check on S1000 finds no memorization-driven confidence gap (C, the largest shift, cannot be tested this way) |
+| `ladder/` | My own fine-tuning at three sizes plus a matched-steps control and two composition/scale arms on Qwen2.5-VL-3B, evaluated on the same frozen battery. | 16 of 16 runs done: fine-tuning shifts the confidence level, and the shift grows with revisits and optimizer steps together; no AUROC change is resolvable at three seeds; an S1000 train-vs-held-out check finds no memorization-driven confidence gap (C, the largest shift, cannot be tested this way, and R2's smaller match is not null on confidence) |
 
 All three folders have their own README with the commands; read that first. `notebooks/`, `docs/` and
 `related_papers/` are local working folders and are not tracked.
