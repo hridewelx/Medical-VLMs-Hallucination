@@ -111,10 +111,10 @@ loss alongside (the control reaches 0.003–0.008, R2 about 0.9, R1 1.05–1.53)
 Two arms test the two things the main ladder confounds. All six runs (seeds 0/1/2) are done; the
 configs and their guards are committed.
 
-These arms are post-hoc relative to the main ladder: the R1/R2/C configs and runs were committed
-first (R1 and R2, then C and the seed replicates), while `slake_only.json` and `scale_1000x1.json`
-were added later, after the R1/R2/C analysis. The S500/S1000 contrasts below are therefore
-exploratory, not pre-declared. The
+These arms are post-hoc relative to the main ladder: the R1/R2 runs and the control config were
+committed on 2026-10-14, the C run and the seed replicates on 2026-10-15, while `slake_only.json`
+and `scale_1000x1.json` were added on 2026-10-28 (`2289845`), after the R1/R2/C analysis. The
+S500/S1000 contrasts below are therefore exploratory, not pre-declared. The
 one pre-declared element is the seed-0 stop rule (written before these runs); it governs escalation
 to seeds 1–2, not the contrast itself.
 

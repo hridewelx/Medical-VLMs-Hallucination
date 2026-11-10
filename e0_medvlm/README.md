@@ -40,7 +40,8 @@ outputs/                 results only (tracked: predictions, tables, figures)
   e0/image_paths.json    resolved image locations
   e0/<model>/            per-model: jsonl passes, predictions.csv, report_*.csv, PNGs, run_info.json
   e0/format_decomposition.csv     per-model format split of token-prob AUROC
-  e0/paired_auroc_table.csv       raw conf_first pair, kept for provenance
+  e0/paired_auroc_table.csv       raw conf_first pair, kept for provenance (`both_mass_pos` equals
+                                  `full`: no item has conf_first <= 0, so it excludes nothing)
 ```
 
 One battery, one set of images, one folder per model. `03_find_images.py` walks `data/slake` and

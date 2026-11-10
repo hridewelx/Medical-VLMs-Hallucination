@@ -9,6 +9,7 @@ data/
 notebooks/
 docs/
 related_papers/
+# adapter weights are large and reproducible from train.json; keep adapter_config.json tracked
 ladder/outputs/**/adapter/*.safetensors
 ladder/outputs/**/adapter/*.bin
 ladder/outputs/**/adapter/README.md
