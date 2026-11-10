@@ -479,9 +479,10 @@ Neither ingredient alone reproduces the control's inflation: 63 steps with a sin
 stays near R1, and two revisits without enough steps (R1) does too. Both together, on the same 100
 items (C), produce the largest shift. This is a confidence-scale effect, not evidence about what the
 model "believes"; it is the classical overconfidence-under-overfitting pattern (Guo et al. 2017,
-*On Calibration of Modern Neural Networks*). The S1000 train-vs-held-out check below tests the
-memorization alternative directly and finds no differential confidence-level gap, so the shift is not
-the adapter being more confident on items it saw.
+*On Calibration of Modern Neural Networks*). The S1000 train-vs-held-out check below finds no
+differential confidence-level gap, so S1000's small shift (T 1.59, cw@0.8 5.42%) is not the adapter
+being more confident on items it saw. It does not test C, where revisits and the shift are largest;
+see its caveats.
 
 Two single-factor contrasts isolate the ingredients. They are seed-level contrasts, not significance
 tests:
@@ -489,8 +490,9 @@ tests:
 - **R2 vs S1000** (same 90/10 mix, same 63 steps; 2 revisits vs 1). Per seed (0/1/2), R2's T is
   2.35/2.35/2.22 and its cw@0.8 is 10.89/10.37/10.08%; S1000's T is 1.54/1.68/1.54 and its cw@0.8
   is 4.96/5.62/5.68%. Arm means: T 2.31 → 1.59, cw 10.45% → 5.42%.
-- **R2 vs S500** (same 500 items, same 2 epochs, same 63 steps; 90/10 vs SLAKE-only). Per seed,
-  R2 is as above; S500's T is 1.73/2.01/1.97 and its cw@0.8 is 5.56/7.23/7.46%. Arm means:
+- **R2 vs S500** (500 items each, same 2 epochs, same 63 steps; 90/10 mix vs SLAKE-only; the two
+  draws share only R2's 50 SLAKE items). Per seed, R2 is as above; S500's T is 1.73/2.01/1.97 and
+  its cw@0.8 is 5.56/7.23/7.46%. Arm means:
   T 2.31 → 1.90, cw 10.45% → 6.75%. This contrast changes two things at once: S500 is 100% SLAKE
   while the frozen battery is 42.15% SLAKE (1,463/3,471; `compositions.csv` `battery_reference`),
   so it also changes train/eval domain match. It cannot separate "more radiology" from "more

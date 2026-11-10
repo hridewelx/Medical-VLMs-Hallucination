@@ -3,7 +3,8 @@
 For each run, two temperatures are fitted on one random half of the *images* and evaluated on the
 other half, over 100 image-half splits (fit and evaluate are always image-disjoint):
 
-  - T_nll: standard Guo-style temperature scaling, minimising NLL.
+  - T_nll: logit-space temperature minimising NLL (Guo-style for the yes/no items only; one pooled T
+    over all items).
   - T_ece: the same one-parameter family with T chosen by direct ECE minimisation, kept as a
     diagnostic.
 

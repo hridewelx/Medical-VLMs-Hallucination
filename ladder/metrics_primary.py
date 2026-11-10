@@ -117,8 +117,9 @@ def _nll(p, y) -> float:
 def fit_temperature(conf, correct, grid=(0.5, 16.0, 0.01), objective: str = "nll") -> float:
     """In-sample scalar temperature on a fixed grid.
 
-    objective='nll' is standard Guo-style scaling; objective='ece' minimises the binned ECE
-    directly. Both are in-sample fits: they are not held out.
+    objective='nll' fits sigmoid(logit(p)/T) by NLL (Guo-style for two-option items only);
+    objective='ece' minimises the binned ECE directly. Both are in-sample fits: they are not held
+    out.
     """
     assert objective in ("nll", "ece"), f"objective must be 'nll' or 'ece', got {objective!r}"
     lo, hi, step = grid
