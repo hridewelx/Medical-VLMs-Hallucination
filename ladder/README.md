@@ -320,8 +320,12 @@ Two covariates explain part of the confidence shift:
 ### Temperature scaling
 
 `temperature_xfit.py` fits one logit-space temperature on a random half of the **images** and
-evaluates on the other half, over 100 image-half splits. `T_nll` minimises NLL (standard
-Guo-style scaling); `T_ece` minimises binned ECE directly and is a diagnostic. `T_full` is the
+evaluates on the other half, over 100 image-half splits. `T_nll` minimises the NLL of
+`sigmoid(logit(conf_norm) / T)` against `correct_c`; `T_ece` minimises binned ECE directly and is a
+diagnostic. This is Guo-style scaling only for the 2,574 yes/no items (two valid answers). The 897
+multiple-choice items mostly have 3 or 4 options (R0 `conf_norm` goes down to 0.28), and for them the
+same formula pulls confidences below 0.5 toward 0.5 rather than toward 1/k. One pooled `T` is fitted
+across both item types; no per-type fit or per-type scaled ECE is reported. `T_full` is the
 full-sample NLL fit and `[T_lo, T_hi]` its 95% percentile interval from 1,000 bootstraps that
 resample **images**, not items.
 
@@ -345,7 +349,7 @@ resample **images**, not items.
 | S1000s2 | 1.55 | 1.54 [1.44, 1.67] | 1.58 | 0.031 | 0.026 | 0.172 |
 
 The grid runs to `T = 16`, so no fit is censored: C2's bootstrap upper bound is 8.27, above the old
-8.00 ceiling. One scalar closes most of the ECE gap on **every** run: scaled ECE is 0.020–0.039
+8.00 ceiling. One pooled scalar closes most of the pooled ECE gap on **every** run: scaled ECE is 0.020–0.039
 against R0's 0.036, versus raw ECE 0.058–0.250. The needed `T` grows with training intensity — about
 1.5 for 13 steps, 1.5–2.0 for the two S arms, 2.2–2.4 for R2, 5.1–7.6 for the memorized control —
 and is stable across seeds and objectives. The image-bootstrap interval is narrow (R2 [2.16, 2.57], C [4.75, 5.52]), so the
@@ -448,12 +452,15 @@ How to read this:
 
 The largest per-run losses are C2 -0.062, C1 -0.031 and R2s1 -0.026, so `composition_check.py`
 re-derives all nine draws from the pool and asserts them fingerprint-exact against `train.json`.
-The three 100-item draws share the same 89/10/1 source mix and the 500-item draws 449/50/1; seed 2's
-draw covariates sit inside the other seeds' spread (yes-rate 0.556 of 45 yes/no answers vs
-0.409–0.608; answer length 10.7 vs 7.5–7.8 chars). The eval-side covariates do differ: the seed-2
-500-item run predicts "yes" on 43.2% of binary items against 61.6–62.0% for seeds 0/1, and its
-AUROC loss is the smallest of the three. With three seeds that co-variation is a hypothesis, not a
-finding; no draw covariate separates seed 2.
+The three 100-item draws share the same 89/10/1 source mix and the 500-item draws 449/50/1. Seed 2's
+100-item draw (R1s2 and C2 use the same items) sits inside the other seeds' spread on yes-rate
+(0.556 of 45 yes/no answers vs 0.409–0.608) but outside it on answer length (10.7 chars and 1.83
+words vs 7.5–7.8 chars and 1.41–1.56 words), and it has the fewest yes/no answers (45 vs 51 and 66).
+The 500-item draws do not show this (answer length 10.4 vs 8.9 and 10.7 chars; yes-rate 0.514 vs
+0.565 and 0.532). The eval-side covariates also differ: the seed-2 500-item run predicts "yes" on
+43.2% of binary items against 61.6–62.0% for seeds 0/1, and its AUROC loss is the smallest of the
+three. With three seeds these co-variations are hypotheses, not findings; answer length separates
+seed 2's 100-item draw, so a draw effect on C2 (the largest AUROC loss) cannot be ruled out.
 
 ## What the arms say
 

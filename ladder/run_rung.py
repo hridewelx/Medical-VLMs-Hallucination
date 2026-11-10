@@ -33,7 +33,8 @@ def main():
         fwd += ["--seed", str(args.seed)]
     stages = []
     if not args.skip_train:
-        stages.append(("train_rung.py", ["--keep-adapter" if args.keep_adapter else "--no-keep-adapter"]))
+        # weights must survive until eval; run_rung drops them itself after eval (below)
+        stages.append(("train_rung.py", ["--keep-adapter"]))
     if not args.skip_eval: stages.append(("eval_rung.py", ["--skip-smoke"] if args.skip_smoke else []))
     for script, more in stages:
         print(f"\n######## {script} --rung {args.rung}", flush=True)
