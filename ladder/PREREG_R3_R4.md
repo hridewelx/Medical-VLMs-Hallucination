@@ -1,0 +1,54 @@
+# Pre-registration: scale ladder (R3, R4), H1/H2 decisions
+
+Written 2026-11-10, committed BEFORE any R3 or R4 run is trained. After the commit, nothing below is
+edited; a change is a new dated section that says what changed and why.
+
+## Frozen
+Battery items_sha256 c8413f31...b4243 (3,471 items / 493 images); constrained instrument (`conf_norm`
+against `correct_c`); greedy decoding, 8 new tokens; LoRA rank 16 on the language tower, lr 1e-4,
+2 epochs, accum 16; seeds 0/1/2; pool mix 10% SLAKE; rung draws nested per seed (R1 < R2 < R3 < R4).
+R3 = 2,000 items (250 optimizer steps), R4 = 10,000 items (1,250 steps), three seeds each.
+
+## Primary endpoint (proposal 6.5)
+Confidence-transplant decomposition, `transplant_decomp.py`, hallucination = cw@tau with tau = 0.8
+(sensitivity at 0.7 and 0.9, reported in full, not selected). Components: conf_inflation, acc_loss,
+fraction = conf_inflation / total. Image-cluster bootstrap for each run, seed t-intervals for each arm.
+The fraction is reported as n/a when |H_ft - H_R0| < 0.005.
+
+## H1 (proposal Table 2) -- predictions and kill criteria as written there
+- Prediction: ECE rises monotonically with scale; fraction >= 0.5.
+- Kill: median change in ECE across the ladder arms (R1, R2, R3, R4) < 0.02 while cw@0.8 still rises; or
+  median conf_inflation < 0.01 (fraction < 0.2). "Median across arms" is my reading of the proposal's
+  wording; the supervisor confirms or corrects it in the gate memo, before R4 results exist.
+
+## What the 16 committed runs already say (stated so it cannot be claimed as a surprise later)
+cw@0.8 arm means: R0 4.0%, R1 5.0%, S1000 5.4%, S500 6.8%, R2 10.5%, C 22.6%. R2's three-seed band is
+10.08-10.89% (0.81 points). Accuracy moves by about +-0.02. Compared with R0, ECE is flat at R1 and rises
+by 0.05-0.07 at R2 and 0.16-0.18 for C, so the expected fraction is high. That is the prediction being
+tested again on R3/R4, not a result.
+
+## New predictions for R3 and R4 (about steps and revisits)
+Both rungs keep 2 revisits per item; only the number of unique items and optimizer steps grow.
+Stop-rule logic reused from the S-arm contrast, band = R2's seed spread, 3x band = 2.4 points:
+- R3 cw@0.8 (arm mean) inside 10.08-10.89%: inflation saturates with steps at 2 revisits.
+- R3 more than 2.4 points above that band: inflation keeps growing with optimizer steps.
+- In between: reported as inconclusive, no direction claimed.
+The same three readings apply to R4 against R3's arm mean.
+The R3/R4 AUROC claim stays "not resolvable" unless a per-arm seed interval excludes zero.
+
+## H2 (needs the balance arms; operationalisation recorded in the gate memo before they run)
+The pool has no condition labels, so "all-common vs balanced" is operationalised on SLAKE's modality x
+location cells (make_draw.py): `stratified` (balanced) vs `concentrated` (all-common), same N, same
+optimizer steps as the arm compared. Narrowness is also recorded as a number (effective cells, top-1
+share). Proposal prediction: concentrated raises cw@0.8 by >= 3 points over stratified, 95% interval
+excluding zero. Proposal kill: effect < 1 point with intervals crossing zero. Where N exceeds what the
+1,995-item radiology slice supplies, the arm is deferred and listed as deferred, not dropped.
+
+## H3
+Not testable on the frozen battery (every item is `visual_misinterpretation`). Tested only on the MedVH
+tasks once loaded and mapped (task -> category map written and committed before any MedVH result is
+looked at); otherwise reported as untested.
+
+## Claims set for Holm correction
+Fixed at the analysis freeze, one line per claim, before the writing days. Adding a claim afterwards
+needs its own dated entry and is marked exploratory.

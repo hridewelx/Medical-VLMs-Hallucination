@@ -1,0 +1,5 @@
+[
+  {"config": "configs/ladder_scale.json", "rung": "R4",   "seed": 0},
+  {"config": "configs/ladder_scale.json", "rung": "R4s1", "seed": 1},
+  {"config": "configs/ladder_scale.json", "rung": "R4s2", "seed": 2}
+]

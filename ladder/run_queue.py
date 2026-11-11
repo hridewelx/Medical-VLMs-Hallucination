@@ -1,0 +1,92 @@
+"""Run rung jobs back to back, unattended, so the GPU does not wait for you.
+
+  py run_queue.py --jobs queue_scale.json                  # train + eval every job not yet evaluated
+  py run_queue.py --jobs queue_scale.json --greedy-only    # greedy conf_norm pass only (the primary instrument)
+  py run_queue.py --jobs queue_scale.json --eval-only      # re-evaluate existing adapters (e.g. add the sampling passes later)
+  py run_queue.py --jobs queue_scale.json --dry-run
+
+Jobs file: a JSON list. kind "rung" (default) calls run_rung.py; kind "draw" calls train_draw.py.
+  {"config": "configs/ladder_scale.json", "rung": "R3", "seed": 0}
+  {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500", "draw": "draws/RADC500.json", "seed": 0}
+
+A job that fails is logged and the queue moves on. Create a file named STOP next to this script to stop
+cleanly between jobs. Every outcome is appended to queue_log.jsonl.
+
+--greedy-only then a later --eval-only (without --greedy-only) relies on E0's passes being resume-safe
+(E0 README, stage 5). Try that on one rung before trusting it for all of them.
+"""
+import argparse
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+from config import LPaths, load_config  # noqa: E402
+
+
+def rung_paths(job):
+    cfg = load_config(ROOT / job["config"])
+    _, _, adapter, ev = LPaths(cfg).rung(job["rung"])
+    return Path(adapter), Path(ev)
+
+
+def evaluated(job):
+    _, ev = rung_paths(job)
+    info = ev / "run_info.json"
+    if not (ev / "predictions.csv").exists() or not info.exists():
+        return False
+    return not json.load(open(info)).get("partial", False)
+
+
+def command(job, a):
+    cfg = ["--config", str(ROOT / job["config"])]
+    for kv in (["run_consistency=false", "run_verbalised=false"] if a.greedy_only else []):
+        cfg += ["--set", kv]
+    seed = ["--seed", str(job["seed"])] if "seed" in job else []
+    if a.eval_only:
+        return [sys.executable, str(ROOT / "eval_rung.py"), *cfg, "--rung", job["rung"], *seed, "--skip-smoke"]
+    if job.get("kind", "rung") == "draw":
+        return [sys.executable, str(ROOT / "train_draw.py"), *cfg, "--rung", job["rung"], "--draw", str(ROOT / job["draw"]), *seed]
+    return [sys.executable, str(ROOT / "run_rung.py"), *cfg, "--rung", job["rung"], *seed]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--jobs", required=True)
+    ap.add_argument("--greedy-only", action="store_true")
+    ap.add_argument("--eval-only", action="store_true")
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args()
+    jobs = json.load(open(ROOT / a.jobs))
+    failed = []
+    for job in jobs:
+        tag = f"{job['rung']} (seed {job.get('seed', '-')})"
+        if (ROOT / "STOP").exists():
+            print("STOP file found; stopping before", tag); break
+        adapter, _ = rung_paths(job)
+        if a.eval_only:
+            if not adapter.exists():
+                print("skip (no adapter):", tag); continue
+        elif evaluated(job):
+            print("skip (already evaluated):", tag); continue
+        cmd = command(job, a)
+        print("\n>>>", tag, "\n   ", " ".join(cmd), flush=True)
+        if a.dry_run:
+            continue
+        t0 = time.time()
+        rc = subprocess.call(cmd, cwd=str(ROOT))
+        rec = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "job": job, "rc": rc, "minutes": round((time.time() - t0) / 60, 1),
+               "greedy_only": a.greedy_only, "eval_only": a.eval_only}
+        with open(ROOT / "queue_log.jsonl", "a") as f:
+            f.write(json.dumps(rec) + "\n")
+        if rc != 0:
+            failed.append(tag); print("FAILED:", tag, "(exit %d); continuing" % rc)
+    print("\nqueue finished;", "failures: " + ", ".join(failed) if failed else "no failures")
+    sys.exit(1 if failed else 0)
+
+
+if __name__ == "__main__":
+    main()
