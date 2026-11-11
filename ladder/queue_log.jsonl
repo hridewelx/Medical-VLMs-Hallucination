@@ -1,0 +1,3 @@
+{"time": "2026-11-11 12:57:55", "job": {"config": "configs/ladder_scale.json", "rung": "R3", "seed": 0}, "rc": 0, "minutes": 92.4, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-11 14:18:04", "job": {"config": "configs/ladder_scale.json", "rung": "R3s1", "seed": 1}, "rc": 0, "minutes": 80.2, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-11 17:06:15", "job": {"config": "configs/ladder_scale.json", "rung": "R3s2", "seed": 2}, "rc": 0, "minutes": 100.7, "greedy_only": false, "eval_only": false}
