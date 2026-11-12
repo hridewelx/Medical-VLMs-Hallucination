@@ -1,0 +1,8 @@
+[
+  {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADB500",   "draw": "draws/RADB500.json",   "seed": 0},
+  {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500",   "draw": "draws/RADC500.json",   "seed": 0},
+  {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADB500s1", "draw": "draws/RADB500s1.json", "seed": 1},
+  {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500s1", "draw": "draws/RADC500s1.json", "seed": 1},
+  {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADB500s2", "draw": "draws/RADB500s2.json", "seed": 2},
+  {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500s2", "draw": "draws/RADC500s2.json", "seed": 2}
+]
