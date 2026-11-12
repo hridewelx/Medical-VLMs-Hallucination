@@ -1,3 +1,5 @@
 {"time": "2026-11-11 12:57:55", "job": {"config": "configs/ladder_scale.json", "rung": "R3", "seed": 0}, "rc": 0, "minutes": 92.4, "greedy_only": false, "eval_only": false}
 {"time": "2026-11-11 14:18:04", "job": {"config": "configs/ladder_scale.json", "rung": "R3s1", "seed": 1}, "rc": 0, "minutes": 80.2, "greedy_only": false, "eval_only": false}
 {"time": "2026-11-11 17:06:15", "job": {"config": "configs/ladder_scale.json", "rung": "R3s2", "seed": 2}, "rc": 0, "minutes": 100.7, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-12 10:24:08", "job": {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADB500", "draw": "draws/RADB500.json", "seed": 0}, "rc": 0, "minutes": 43.8, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-12 11:17:04", "job": {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500", "draw": "draws/RADC500.json", "seed": 0}, "rc": 0, "minutes": 52.9, "greedy_only": false, "eval_only": false}

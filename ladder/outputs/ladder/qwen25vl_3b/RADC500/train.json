@@ -1,0 +1,44 @@
+{
+  "seed": 0,
+  "n_train": 500,
+  "epochs": 2,
+  "accum": 16,
+  "lr": 0.0001,
+  "rank": 16,
+  "max_visual_tokens": 256,
+  "dtype": "torch.bfloat16",
+  "micro_steps": 1000,
+  "sec_per_example": 0.56,
+  "examples_per_sec": 1.791,
+  "tokens_per_sec": 535.1,
+  "mean_seq_len": 298.8,
+  "first_epoch_loss": 0.3996,
+  "last_epoch_loss": 0.2219,
+  "peak_allocated_gb": 8.15,
+  "peak_reserved_gb": 9.95,
+  "rung": "RADC500",
+  "composition": {
+    "SLAKE": 500
+  },
+  "composition_requested": null,
+  "pool_sha256": "d8d53724515c0769afa32622c2939fce97c6a2810a03a02ff01be9b9bb968fa0",
+  "pilot_src": {
+    "cli.py": "f4d6234de063de58",
+    "common.py": "651b619a3df6b27c"
+  },
+  "first_ids": [
+    "SLAKE|train-2415",
+    "SLAKE|train-2361",
+    "SLAKE|train-570"
+  ],
+  "optimizer_steps": 63,
+  "draw_file": "E:\\medical-vlm-hallucination\\ladder\\draws\\RADC500.json",
+  "draw_sha256": "79650f5f94435a9766b80d6cb3f8a595eef6f54d129e16e8b9da128bf1e85c06",
+  "draw_strategy": "concentrated",
+  "draw_cells": {
+    "X-Ray | Lung": 500
+  },
+  "effective_cells": 1.0,
+  "top1_share": 1.0,
+  "modality_filter": null
+}
