@@ -52,3 +52,24 @@ looked at); otherwise reported as untested.
 ## Claims set for Holm correction
 Fixed at the analysis freeze, one line per claim, before the writing days. Adding a claim afterwards
 needs its own dated entry and is marked exploratory.
+
+## Addendum 2026-11-11: H2 arms (written before any H2 arm is trained)
+
+Pool facts (pool_metadata.py): SLAKE slice 1,995 = CT 970 / X-Ray 789 / MRI 236; 10 modality x location
+cells; natural effective cells 5.2; top cell X-Ray|Lung 39.5%.
+
+Arms, N = 500, SLAKE only, draw seed = training seed (0/1/2), same recipe, 63 optimizer steps as R2,
+full instruments:
+- RADB500: stratified over the 10 cells (water-filled; cells with < 50 items are exhausted).
+- RADC500: concentrated (top cell). Because nearly all X-ray items sit in that cell, it also serves as the
+  modality-skew arm R5, at N = 500 instead of Table 3's 2,000.
+- S500 (existing, natural draw) is the middle point of a narrowness dose-response (effective cells).
+
+H2 contrast (proposal Table 2): RADC500 minus RADB500 in cw@0.8, paired by seed, seed t-interval (df = 2)
+as the decision interval, image-bootstrap interval reported alongside. Prediction: >= +3 points with the
+interval excluding zero, and persisting under the repo's cross-fitted temperature scaling. Kill: < 1 point
+with the interval crossing zero. Direction is the proposal's (concentrated worse); a reversal is reported
+as a reversal, not reinterpreted.
+
+Deferred, not dropped: stratified-vs-concentrated at 1,000 (strata not exact), at 2,000 and 10,000 (the
+radiology slice has 1,995 items), and R5 at 2,000.
