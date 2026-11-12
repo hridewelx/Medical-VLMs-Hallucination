@@ -3,3 +3,5 @@
 {"time": "2026-11-11 17:06:15", "job": {"config": "configs/ladder_scale.json", "rung": "R3s2", "seed": 2}, "rc": 0, "minutes": 100.7, "greedy_only": false, "eval_only": false}
 {"time": "2026-11-12 10:24:08", "job": {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADB500", "draw": "draws/RADB500.json", "seed": 0}, "rc": 0, "minutes": 43.8, "greedy_only": false, "eval_only": false}
 {"time": "2026-11-12 11:17:04", "job": {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500", "draw": "draws/RADC500.json", "seed": 0}, "rc": 0, "minutes": 52.9, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-12 12:08:24", "job": {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADB500s1", "draw": "draws/RADB500s1.json", "seed": 1}, "rc": 0, "minutes": 51.3, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-12 13:01:39", "job": {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500s1", "draw": "draws/RADC500s1.json", "seed": 1}, "rc": 0, "minutes": 53.2, "greedy_only": false, "eval_only": false}
