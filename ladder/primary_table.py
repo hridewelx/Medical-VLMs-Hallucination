@@ -20,7 +20,7 @@ from metrics_primary import (apply_temperature, auroc, confident_wrong, ece,
                              fit_temperature, risk_at_coverage, tie_fraction, transfer)
 
 # The order the study reports runs in: seed 0 of each config, then its replicates.
-ORDER = ["R0", "R1", "C", "R1s1", "C1", "R1s2", "R2", "R2s1", "R2s2", "C2"]
+ORDER = ["R0", "R1", "C", "R1s1", "C1", "R1s2", "R2", "R2s1", "R2s2", "C2", "R3", "R3s1", "R3s2"]
 
 
 def _manifest(path: Path) -> str:
