@@ -1,6 +1,5 @@
 # Gate report (proposal section 5.2 / 7.1, stage 10)
 
-Student: Hridoy Chowdhury. Supervisor: Prof. Dr. Mohammad Motiur Rahman. Date: 2026-11-13.
 Scope: R1-R3 (three seeds each), the matched-steps control C, the S500/S1000 arms, and the N = 500 H2
 arms. R4 results are NOT used anywhere in this memo.
 
