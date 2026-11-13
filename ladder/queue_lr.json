@@ -1,0 +1,8 @@
+[
+  {"config": "configs/lr_low.json",  "rung": "LRA500",   "seed": 0},
+  {"config": "configs/lr_high.json", "rung": "LRB500",   "seed": 0},
+  {"config": "configs/lr_low.json",  "rung": "LRA500s1", "seed": 1},
+  {"config": "configs/lr_high.json", "rung": "LRB500s1", "seed": 1},
+  {"config": "configs/lr_low.json",  "rung": "LRA500s2", "seed": 2},
+  {"config": "configs/lr_high.json", "rung": "LRB500s2", "seed": 2}
+]

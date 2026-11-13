@@ -73,3 +73,13 @@ as a reversal, not reinterpreted.
 
 Deferred, not dropped: stratified-vs-concentrated at 1,000 (strata not exact), at 2,000 and 10,000 (the
 radiology slice has 1,995 items), and R5 at 2,000.
+
+## Addendum 2026-11-13: learning-rate control (written before R4 evaluation results were read)
+
+Question: is R2's result (cw@0.8 rise over R0 with inflation share about 1.0) robust to the learning rate?
+Arms: R2's exact 500-item draws per seed, lr 5e-5 (LRA500) and 2e-4 (LRB500); R2 itself is the 1e-4 arm.
+All else frozen: 2 epochs, accum 16, rank 16, 63 steps, full instruments, seeds 0/1/2.
+Predictions: (1) inflation share >= 0.5 at both rates wherever the total rise is resolved (seed interval
+excludes zero); (2) arm-mean cw@0.8 ordered LRA500 < R2 < LRB500. Failure of (1) means mediation is not
+robust to the learning rate and is reported as such. Failure of (2) is reported as a failed ordering.
+Nothing else is claimed from this control.
