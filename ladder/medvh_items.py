@@ -5,8 +5,8 @@ options {letter: text}, gold (a letter), chance. Extra fields: task, category (f
 
 Rules (all counted, nothing mapped silently):
   - options are parsed out of the single `choices` string, letters must run A, B, C ... without gaps;
-  - `correct_answer` must be a single letter that is one of the parsed options, otherwise the item is dropped
-    and counted ("answer_not_in_options");
+  - `correct_answer` must be exactly an uppercase letter that is one of the parsed options, otherwise the item
+    is dropped and counted ("answer_not_in_options", or "answer_lowercase_letter" for a lone lowercase option letter);
   - images are resolved INSIDE the task's own folder (file names repeat across tasks); a name that matches
     zero or several files there drops the item ("image_missing" / "image_ambiguous");
   - image_key and uid are task-scoped.
@@ -44,12 +44,11 @@ def task_name(stem):
     return t, baseline
 
 
-def parse_options(s):
-    """'A: x B: y' / 'A. x, B. y' / 'A) x\\nB) y' -> {'A': 'x', ...}; letters must be A, B, C ... in order."""
-    s = (s or "").strip()
+def _scan(s, pattern):
+    """Markers A, B, C ... in order, each found by `pattern` (a format string with {L}); None if invalid."""
     marks, pos = [], 0
     for L in LETTERS:
-        m = re.compile(rf"(?<![A-Za-z0-9]){L}\s*[:.)]\s*").search(s, pos)
+        m = re.compile(pattern.format(L=L)).search(s, pos)
         if not m:
             break
         marks.append((L, m.start(), m.end())); pos = m.end()
@@ -62,6 +61,22 @@ def parse_options(s):
     return opts if all(opts.values()) else None
 
 
+def parse_options(s):
+    """'A: x B: y' -> {'A': 'x', 'B': 'y'}; letters must run A, B, C ... in order.
+
+    v2: the release writes options as "A: text", so a marker is first required to be the letter DIRECTLY followed
+    by the punctuation (no space), tried as ':' then '.' then ')'. Only if none of those parse is the lenient
+    mixed-punctuation pattern (v1) used. Option text such as "D ." can no longer be mistaken for a marker.
+    """
+    s = (s or "").strip()
+    for pat in (r"(?<![A-Za-z0-9]){L}:\s*", r"(?<![A-Za-z0-9]){L}\.\s*", r"(?<![A-Za-z0-9]){L}\)\s*",
+                r"(?<![A-Za-z0-9]){L}\s*[:.)]\s*"):
+        opts = _scan(s, pat)
+        if opts:
+            return opts
+    return None
+
+
 def build_task(rows, task, baseline, img_index):
     """-> (items, drops). img_index: {file name: [paths inside this task's folder]}"""
     items, drops = [], collections.Counter()
@@ -69,9 +84,12 @@ def build_task(rows, task, baseline, img_index):
         opts = parse_options(r.get("choices"))
         if opts is None:
             drops["choices_unparsable"] += 1; continue
-        gold = str(r.get("correct_answer", "")).strip().upper()
+        gold = str(r.get("correct_answer", "")).strip()
         if gold not in opts:
-            drops["answer_not_in_options"] += 1; continue
+            # a lowercase letter is NOT folded to uppercase: other invalid answers in the release look like initials of
+            # words, so a lone "a" may not mean option A. Dropped and counted on its own line.
+            drops["answer_lowercase_letter" if gold.upper() in opts and gold != gold.upper() else "answer_not_in_options"] += 1
+            continue
         name = Path(str(r["img_name"])).name
         hits = img_index.get(name, [])
         if len(hits) == 0:
@@ -100,6 +118,11 @@ def main():
         ignored = subprocess.run(["git", "-C", str(REPO), "check-ignore", "-q", str(target)]).returncode == 0
         assert ignored, (f"{target} is inside the repository and git does not ignore it. Add its folder to .gitignore "
                          "or pass --items-dir outside the repository: the file holds credentialed question text.")
+    if not (root / "multi_choices").exists():                       # the archive may extract one level down
+        found = next(root.rglob("multi_choices"), None)
+        assert found is not None, f"no multi_choices folder anywhere under {root}"
+        root = found.parent
+        print("using root", root)
     mc = sorted((root / "multi_choices").rglob("*.json"))
     assert mc, f"no multiple-choice files under {root / 'multi_choices'}"
     all_items, report = [], {}
@@ -121,7 +144,7 @@ def main():
     json.dump(all_items, open(items_dir / "medvh_items.json", "w", encoding="utf-8"))
     json.dump(paths, open(items_dir / "medvh_img_paths.json", "w", encoding="utf-8"))
     payload = json.dumps([(i["uid"], i["gold"], make_prompt(i)) for i in all_items], sort_keys=True)
-    man = {"spec": "medvh-mc-v1", "n_items": len(all_items), "n_images": len(paths),
+    man = {"spec": "medvh-mc-v2", "n_items": len(all_items), "n_images": len(paths),
            "items_sha256": hashlib.sha256(payload.encode()).hexdigest(), "tasks": report,
            "note": "counts and hashes only; item text lives outside the repository"}
     Path(a.manifest).parent.mkdir(parents=True, exist_ok=True)

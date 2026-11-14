@@ -1,8 +1,8 @@
 {
- "spec": "medvh-mc-v1",
- "n_items": 3992,
- "n_images": 3856,
- "items_sha256": "f0dd656b7f2777984fce6ced6ed13a0ededa7bb2069ee947d48c5c4772f58527",
+ "spec": "medvh-mc-v2",
+ "n_items": 3989,
+ "n_images": 3854,
+ "items_sha256": "2df4df51d4d39dc0484df9371612fac9b4549a7fa25159f082b93a31d4793432",
  "tasks": {
   "cli_baseline": {
    "file": "multi_choices\\baseline_cli\\test_cli_baseline_src.json",
@@ -29,15 +29,16 @@
   "wrongful_image_baseline": {
    "file": "multi_choices\\baseline_wrongful_image\\test_wrongful_image_baseline_src.json",
    "n_raw": 500,
-   "n_kept": 493,
+   "n_kept": 489,
    "drops": {
-    "answer_not_in_options": 7
+    "answer_not_in_options": 7,
+    "answer_lowercase_letter": 4
    },
    "options_per_item": {
     "2": 1,
     "3": 142,
     "4": 51,
-    "5": 299
+    "5": 295
    },
    "category": "control"
   },
@@ -56,13 +57,11 @@
   "nota_baseline": {
    "file": "multi_choices\\none_of_the_above\\test_nota_baseline_src.json",
    "n_raw": 500,
-   "n_kept": 499,
-   "drops": {
-    "choices_unparsable": 1
-   },
+   "n_kept": 500,
+   "drops": {},
    "options_per_item": {
     "4": 47,
-    "5": 299,
+    "5": 300,
     "6": 153
    },
    "category": "control"

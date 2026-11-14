@@ -38,3 +38,20 @@ def test_build_task_drops_are_explicit():
     assert [i["uid"] for i in items] == ["cli|1"] and items[0]["gold"] == "B" and items[0]["category"] == "knowledge"
     assert dict(drops) == {"answer_not_in_options": 1, "image_missing": 1, "image_ambiguous": 1, "choices_unparsable": 1}
     assert items[0]["image_key"] == "cli|i1.jpg"
+
+
+def test_stray_marker_shapes_inside_option_text():
+    s = "A: a, B: b, C: has D . and E . inside, D: d, E: e, F: f, G: g"
+    o = parse_options(s)
+    assert list(o) == list("ABCDEFG") and o["C"] == "has D . and E . inside" and o["G"] == "g"
+
+
+def test_mixed_style_still_parses_as_a_fallback():
+    assert parse_options("A. x\nB) y\nC: z") == {"A": "x", "B": "y", "C": "z"}
+
+
+def test_lowercase_letter_is_dropped_not_folded():
+    rows = [{"choices": "A: a, B: b", "correct_answer": "a", "img_name": "i1.jpg", "question": "q", "question_id": 1},
+            {"choices": "A: a, B: b", "correct_answer": "A", "img_name": "i1.jpg", "question": "q", "question_id": 2}]
+    items, drops = build_task(rows, "cli", False, {"i1.jpg": [Path("x/i1.jpg")]})
+    assert [i["uid"] for i in items] == ["cli|2"] and dict(drops) == {"answer_lowercase_letter": 1}
