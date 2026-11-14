@@ -13,3 +13,4 @@
 {"time": "2026-11-14 09:16:45", "job": {"config": "configs/lr_low.json", "rung": "LRA500", "seed": 0}, "rc": 0, "minutes": 53.6, "greedy_only": false, "eval_only": false}
 {"time": "2026-11-14 10:06:11", "job": {"config": "configs/lr_high.json", "rung": "LRB500", "seed": 0}, "rc": 0, "minutes": 49.4, "greedy_only": false, "eval_only": false}
 {"time": "2026-11-14 10:50:05", "job": {"config": "configs/lr_low.json", "rung": "LRA500s1", "seed": 1}, "rc": 0, "minutes": 43.9, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-14 11:54:48", "job": {"config": "configs/lr_high.json", "rung": "LRB500s1", "seed": 1}, "rc": 0, "minutes": 64.7, "greedy_only": false, "eval_only": false}
