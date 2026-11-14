@@ -1,0 +1,19 @@
+{
+  "seed": 2,
+  "n_train": 500,
+  "epochs": 2,
+  "accum": 16,
+  "lr": 5e-05,
+  "rank": 16,
+  "max_visual_tokens": 256,
+  "dtype": "torch.bfloat16",
+  "micro_steps": 1000,
+  "sec_per_example": 0.97,
+  "examples_per_sec": 1.035,
+  "tokens_per_sec": 289.3,
+  "mean_seq_len": 279.4,
+  "first_epoch_loss": 1.6218,
+  "last_epoch_loss": 1.0783,
+  "peak_allocated_gb": 8.14,
+  "peak_reserved_gb": 11.89
+}
