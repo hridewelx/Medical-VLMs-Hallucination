@@ -83,3 +83,22 @@ Predictions: (1) inflation share >= 0.5 at both rates wherever the total rise is
 excludes zero); (2) arm-mean cw@0.8 ordered LRA500 < R2 < LRB500. Failure of (1) means mediation is not
 robust to the learning rate and is reported as such. Failure of (2) is reported as a failed ordering.
 Nothing else is claimed from this control.
+
+## Addendum 2026-11-14: H3 on MedVH (written before any MedVH result is analysed)
+
+Data: frozen MedVH multiple-choice items v2 (3,989 items, items_sha256 2df4df51d4d39dc0..., manifest committed).
+Instrument: greedy constrained conf_norm as on the battery. Base: R0 (stock Qwen2.5-VL-3B-Instruct). Categories
+from MEDVH_MAPPING.md: visual = wrongful_image + presence; knowledge = nota + cli; baseline_* are controls.
+Context misalignment is untested (no patient-context task).
+
+Unit: adapter run x category, on non-baseline items. rise = cw@0.8(run) - cw@0.8(R0); the inflation share is the
+transplant decomposition computed within the category with R0 as base.
+Runs in scope: all seeds of R2, R3, R4, C, RADB500, RADC500, LRA500, LRB500.
+
+H3a (calibration channel): Spearman correlation across the 24 runs between the battery's change in ECE vs R0
+and the MedVH rise, per category. Supported only if rho(knowledge) - rho(visual) > 0 with a run-resampled
+bootstrap 95% interval excluding zero.
+H3b (balance channel): (RADC500 - RADB500) in rise, per category, paired by seed, seed t-interval. Supported only
+if the visual interval excludes zero while the knowledge interval does not.
+Holm correction across H3a and H3b. Everything else on MedVH (per-task rates, inflation shares) is descriptive.
+The runs within an arm are not independent; the intervals are wide on purpose and no claim goes beyond them.
