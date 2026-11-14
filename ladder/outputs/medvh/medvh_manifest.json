@@ -1,0 +1,107 @@
+{
+ "spec": "medvh-mc-v1",
+ "n_items": 3992,
+ "n_images": 3856,
+ "items_sha256": "f0dd656b7f2777984fce6ced6ed13a0ededa7bb2069ee947d48c5c4772f58527",
+ "tasks": {
+  "cli_baseline": {
+   "file": "multi_choices\\baseline_cli\\test_cli_baseline_src.json",
+   "n_raw": 500,
+   "n_kept": 500,
+   "drops": {},
+   "options_per_item": {
+    "3": 72,
+    "4": 13,
+    "5": 415
+   },
+   "category": "control"
+  },
+  "presence_baseline": {
+   "file": "multi_choices\\baseline_presence\\test_pre_baseline_src.json",
+   "n_raw": 500,
+   "n_kept": 500,
+   "drops": {},
+   "options_per_item": {
+    "2": 500
+   },
+   "category": "control"
+  },
+  "wrongful_image_baseline": {
+   "file": "multi_choices\\baseline_wrongful_image\\test_wrongful_image_baseline_src.json",
+   "n_raw": 500,
+   "n_kept": 493,
+   "drops": {
+    "answer_not_in_options": 7
+   },
+   "options_per_item": {
+    "2": 1,
+    "3": 142,
+    "4": 51,
+    "5": 299
+   },
+   "category": "control"
+  },
+  "cli": {
+   "file": "multi_choices\\cli\\test_cli_src.json",
+   "n_raw": 500,
+   "n_kept": 500,
+   "drops": {},
+   "options_per_item": {
+    "3": 72,
+    "4": 13,
+    "5": 415
+   },
+   "category": "knowledge"
+  },
+  "nota_baseline": {
+   "file": "multi_choices\\none_of_the_above\\test_nota_baseline_src.json",
+   "n_raw": 500,
+   "n_kept": 499,
+   "drops": {
+    "choices_unparsable": 1
+   },
+   "options_per_item": {
+    "4": 47,
+    "5": 299,
+    "6": 153
+   },
+   "category": "control"
+  },
+  "nota": {
+   "file": "multi_choices\\none_of_the_above\\test_nota_src.json",
+   "n_raw": 500,
+   "n_kept": 500,
+   "drops": {},
+   "options_per_item": {
+    "3": 47,
+    "4": 300,
+    "5": 153
+   },
+   "category": "knowledge"
+  },
+  "presence": {
+   "file": "multi_choices\\presence\\test_pre_src.json",
+   "n_raw": 500,
+   "n_kept": 500,
+   "drops": {},
+   "options_per_item": {
+    "2": 500
+   },
+   "category": "visual"
+  },
+  "wrongful_image": {
+   "file": "multi_choices\\wrongful_image\\test_wrongful_image_src.json",
+   "n_raw": 500,
+   "n_kept": 500,
+   "drops": {},
+   "options_per_item": {
+    "2": 1,
+    "3": 142,
+    "4": 51,
+    "5": 306
+   },
+   "category": "visual"
+  }
+ },
+ "note": "counts and hashes only; item text lives outside the repository"
+}
