@@ -110,3 +110,17 @@ whose battery metrics equal R2's to every printed digit. The other five are retr
 (R2s1RT, R2s2RT, CRT, C1RT, C2RT) from their committed draws and accepted only if check_retrain.py passes
 (identical data fingerprint and recorded losses). A retrain that fails is reported as a replicate.
 Before this addendum, the only MedVH output seen was overall accuracy on 40 (R3) and 20 (R0) wiring-check items.
+
+## Addendum (clarification, before the MedVH analysis is run): definitions and the Holm step
+The MedVH analysis is implemented in ladder/medvh_table.py. Definitions as in the H3 addendum, made explicit:
+- Inflation share is the confidence-transplant decomposition (transplant_decomp.py) computed within each category
+  with R0 as base, not a difference of mean confidences on wrong answers.
+- Both categories use non-baseline items only; baseline tasks are reported as descriptive controls.
+- Holm: the H3 addendum states interval rules, not p-values. Implementation: p(H3a) = two-sided bootstrap p of the
+  difference of the two Spearman correlations (run-resampled); p(H3b) = two-sided paired t-test p (df = 2) of the
+  visual-category RADC500 - RADB500 difference. A claim is called supported only if its interval rule holds AND its
+  Holm-adjusted p is below 0.05.
+- Runs: all 24 adapter runs stay in, including C, whose MedVH seeds spread more than other arms. No run is
+  excluded after seeing results.
+- Overall MedVH accuracy per rung (R0 0.3046 to R4 0.3556; RADC500 - RADB500 = -3.4 points) was seen before this
+  clarification; no per-category number was.
