@@ -102,3 +102,11 @@ H3b (balance channel): (RADC500 - RADB500) in rise, per category, paired by seed
 if the visual interval excludes zero while the knowledge interval does not.
 Holm correction across H3a and H3b. Everything else on MedVH (per-task rates, inflation shares) is descriptive.
 The runs within an arm are not independent; the intervals are wide on purpose and no claim goes beyond them.
+
+## Addendum 2026-11-15 (clarification, before any MedVH run): adapters evaluated for R2 and C
+
+The adapter weights of R2, R2s1, R2s2, C, C1, C2 were dropped (--no-keep-adapter). R2 seed 0 is evaluated as R2RT,
+whose battery metrics equal R2's to every printed digit. The other five are retrained into new rung names
+(R2s1RT, R2s2RT, CRT, C1RT, C2RT) from their committed draws and accepted only if check_retrain.py passes
+(identical data fingerprint and recorded losses). A retrain that fails is reported as a replicate.
+Before this addendum, the only MedVH output seen was overall accuracy on 40 (R3) and 20 (R0) wiring-check items.

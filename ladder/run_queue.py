@@ -6,8 +6,13 @@
   py run_queue.py --jobs queue_scale.json --dry-run
 
 Jobs file: a JSON list. kind "rung" (default) calls run_rung.py; kind "draw" calls train_draw.py.
+A job may carry "extra": ["--skip-eval"] to train only (it is then skipped once its adapter weights exist).
   {"config": "configs/ladder_scale.json", "rung": "R3", "seed": 0}
   {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500", "draw": "draws/RADC500.json", "seed": 0}
+
+Power cuts: just run the same command again. Finished jobs are skipped; a job that was trained but not
+fully evaluated resumes at evaluation only (no retraining); a job that was cut during training starts
+that job's training again (the pilot trainer writes no mid-run checkpoint, so that run is lost).
 
 A job that fails is logged and the queue moves on. Create a file named STOP next to this script to stop
 cleanly between jobs. Every outcome is appended to queue_log.jsonl.
@@ -41,16 +46,26 @@ def evaluated(job):
     return not json.load(open(info)).get("partial", False)
 
 
-def command(job, a):
+def trained(job):
+    """Training finished: train.json is written last, after the adapter is copied into place."""
+    adapter, _ = rung_paths(job)
+    return (adapter.parent / "train.json").exists() and (adapter / "adapter_model.safetensors").exists()
+
+def train_only(job):
+    """A job marked --skip-eval trains only: it is skipped once its adapter weights exist."""
+    return "--skip-eval" in job.get("extra", [])
+
+
+def command(job, a, eval_only=False):
     cfg = ["--config", str(ROOT / job["config"])]
     for kv in (["run_consistency=false", "run_verbalised=false"] if a.greedy_only else []):
         cfg += ["--set", kv]
     seed = ["--seed", str(job["seed"])] if "seed" in job else []
-    if a.eval_only:
+    if eval_only:
         return [sys.executable, str(ROOT / "eval_rung.py"), *cfg, "--rung", job["rung"], *seed, "--skip-smoke"]
     if job.get("kind", "rung") == "draw":
         return [sys.executable, str(ROOT / "train_draw.py"), *cfg, "--rung", job["rung"], "--draw", str(ROOT / job["draw"]), *seed]
-    return [sys.executable, str(ROOT / "run_rung.py"), *cfg, "--rung", job["rung"], *seed]
+    return [sys.executable, str(ROOT / "run_rung.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
 
 
 def main():
@@ -70,16 +85,22 @@ def main():
         if a.eval_only:
             if not adapter.exists():
                 print("skip (no adapter):", tag); continue
+        elif train_only(job):
+            if (adapter / "adapter_model.safetensors").exists():
+                print("skip (adapter weights already present):", tag); continue
         elif evaluated(job):
             print("skip (already evaluated):", tag); continue
-        cmd = command(job, a)
+        resume_eval = (not a.eval_only) and trained(job)
+        if resume_eval:
+            print("trained but not fully evaluated: resuming at evaluation only (no retraining):", tag)
+        cmd = command(job, a, eval_only=a.eval_only or resume_eval)
         print("\n>>>", tag, "\n   ", " ".join(cmd), flush=True)
         if a.dry_run:
             continue
         t0 = time.time()
         rc = subprocess.call(cmd, cwd=str(ROOT))
         rec = {"time": time.strftime("%Y-%m-%d %H:%M:%S"), "job": job, "rc": rc, "minutes": round((time.time() - t0) / 60, 1),
-               "greedy_only": a.greedy_only, "eval_only": a.eval_only}
+               "greedy_only": a.greedy_only, "eval_only": a.eval_only or resume_eval}
         with open(ROOT / "queue_log.jsonl", "a") as f:
             f.write(json.dumps(rec) + "\n")
         if rc != 0:

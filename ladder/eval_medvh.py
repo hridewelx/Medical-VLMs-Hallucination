@@ -97,6 +97,9 @@ def main():
         from adapter_runner import AdapterRunner
         adapter = paths.rung(rung)[2]
         assert adapter.exists(), f"{adapter} not found"
+        assert (adapter / "adapter_model.safetensors").exists() or (adapter / "adapter_model.bin").exists(), \
+            (f"{adapter} holds no adapter weights (dropped by --no-keep-adapter?). Retrain it into a new rung name "
+             "(queue_retrain.json) and check it with check_retrain.py.")
         runner = AdapterRunner(ecfg, img_paths, adapter).load()
     out_dir = items_dir / "results" / (f"{rung}_partial" if args.limit else rung)
     n_ok = evaluate(runner, items, out_dir, run_pass)

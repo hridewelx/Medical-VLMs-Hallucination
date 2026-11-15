@@ -16,3 +16,13 @@
 {"time": "2026-11-14 11:54:48", "job": {"config": "configs/lr_high.json", "rung": "LRB500s1", "seed": 1}, "rc": 0, "minutes": 64.7, "greedy_only": false, "eval_only": false}
 {"time": "2026-11-14 13:03:22", "job": {"config": "configs/lr_low.json", "rung": "LRA500s2", "seed": 2}, "rc": 0, "minutes": 68.6, "greedy_only": false, "eval_only": false}
 {"time": "2026-11-14 13:55:23", "job": {"config": "configs/lr_high.json", "rung": "LRB500s2", "seed": 2}, "rc": 0, "minutes": 52.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-15 00:31:33", "job": {"config": "configs/retrain_r2.json", "rung": "R2s1RT", "seed": 1, "extra": ["--skip-eval"]}, "rc": 1, "minutes": 6.9, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-15 00:31:33", "job": {"config": "configs/retrain_r2.json", "rung": "R2s2RT", "seed": 2, "extra": ["--skip-eval"]}, "rc": 1, "minutes": 0.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-15 00:31:34", "job": {"config": "configs/retrain_c.json", "rung": "CRT", "seed": 0, "extra": ["--skip-eval"]}, "rc": 1, "minutes": 0.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-15 00:31:34", "job": {"config": "configs/retrain_c.json", "rung": "C1RT", "seed": 1, "extra": ["--skip-eval"]}, "rc": 1, "minutes": 0.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-15 00:31:34", "job": {"config": "configs/retrain_c.json", "rung": "C2RT", "seed": 2, "extra": ["--skip-eval"]}, "rc": 1, "minutes": 0.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-15 10:43:36", "job": {"config": "configs/retrain_r2.json", "rung": "R2s1RT", "seed": 1, "extra": ["--skip-eval"]}, "rc": 0, "minutes": 10.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-15 10:53:15", "job": {"config": "configs/retrain_r2.json", "rung": "R2s2RT", "seed": 2, "extra": ["--skip-eval"]}, "rc": 0, "minutes": 9.7, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-15 11:02:53", "job": {"config": "configs/retrain_c.json", "rung": "CRT", "seed": 0, "extra": ["--skip-eval"]}, "rc": 0, "minutes": 9.6, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-15 11:12:46", "job": {"config": "configs/retrain_c.json", "rung": "C1RT", "seed": 1, "extra": ["--skip-eval"]}, "rc": 0, "minutes": 9.9, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-15 11:30:00", "job": {"config": "configs/retrain_c.json", "rung": "C2RT", "seed": 2, "extra": ["--skip-eval"]}, "rc": 0, "minutes": 17.2, "greedy_only": false, "eval_only": false}

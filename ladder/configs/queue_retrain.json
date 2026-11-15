@@ -1,0 +1,7 @@
+[
+  {"config": "configs/retrain_r2.json", "rung": "R2s1RT", "seed": 1, "extra": ["--skip-eval"]},
+  {"config": "configs/retrain_r2.json", "rung": "R2s2RT", "seed": 2, "extra": ["--skip-eval"]},
+  {"config": "configs/retrain_c.json",  "rung": "CRT",    "seed": 0, "extra": ["--skip-eval"]},
+  {"config": "configs/retrain_c.json",  "rung": "C1RT",   "seed": 1, "extra": ["--skip-eval"]},
+  {"config": "configs/retrain_c.json",  "rung": "C2RT",   "seed": 2, "extra": ["--skip-eval"]}
+]
