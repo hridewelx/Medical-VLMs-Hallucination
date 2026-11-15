@@ -1,0 +1,47 @@
+{
+ "H3a": {
+  "rho_visual": 0.7140682925925192,
+  "rho_knowledge": 0.879756489594803,
+  "diff": 0.16568819700228377,
+  "boot_ci95": [
+   -0.05254481704878903,
+   0.43364358223133725
+  ],
+  "p": 0.15849975012493753,
+  "p_holm": 0.31699950024987505,
+  "n_runs": 24,
+  "interval_rule_met": false,
+  "supported": false
+ },
+ "H3b": {
+  "by_category": {
+   "visual": {
+    "per_seed": [
+     -0.046000000000000006,
+     0.16699999999999998,
+     0.125
+    ],
+    "mean": 0.08199999999999999,
+    "lo": -0.19829016676829744,
+    "hi": 0.3622901667682974,
+    "p": 0.3351108509389561
+   },
+   "knowledge": {
+    "per_seed": [
+     0.0059999999999999915,
+     0.010999999999999996,
+     0.020000000000000004
+    ],
+    "mean": 0.01233333333333333,
+    "lo": -0.005292049748397925,
+    "hi": 0.029958716415064583,
+    "p": 0.0948647072042148
+   }
+  },
+  "p": 0.3351108509389561,
+  "p_holm": 0.3351108509389561,
+  "interval_rule_met": false,
+  "supported": false
+ },
+ "note": "Holm implementation (p-values for interval rules) is an implementation choice recorded in the clarification addendum"
+}
