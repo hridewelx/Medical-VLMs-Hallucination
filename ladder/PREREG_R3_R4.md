@@ -124,3 +124,15 @@ The MedVH analysis is implemented in ladder/medvh_table.py. Definitions as in th
   excluded after seeing results.
 - Overall MedVH accuracy per rung (R0 0.3046 to R4 0.3556; RADC500 - RADB500 = -3.4 points) was seen before this
   clarification; no per-category number was.
+
+## Addendum: base-anchored distillation arm (before any distillation run)
+
+Question: does a KL penalty to the frozen base model (teacher = same model with the adapter disabled, KL on answer
+tokens, weight 1.0, the pilot's default) reduce the confidence inflation that plain LoRA produces at R2 size,
+without losing accuracy?
+Arm DIST500: R2's exact 500-item draws per seed (0/1/2), same optimizer, 63 steps, full instruments. One weight
+only: no sweep, no tuning. Reference: R2 (plain LoRA) on the same draws.
+Predictions: (1) cw@0.8 rise over R0 smaller than R2's, paired by seed, seed t-interval of (DIST500 - R2) below zero;
+(2) accuracy no more than 1 point below R2's; (3) after cross-fitted temperature scaling the two are
+indistinguishable (interval crosses zero). If (1) fails the reading is "no reduction beyond plain LoRA at this
+strength", reported as such.
