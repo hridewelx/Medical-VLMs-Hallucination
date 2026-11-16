@@ -136,3 +136,11 @@ Predictions: (1) cw@0.8 rise over R0 smaller than R2's, paired by seed, seed t-i
 (2) accuracy no more than 1 point below R2's; (3) after cross-fitted temperature scaling the two are
 indistinguishable (interval crosses zero). If (1) fails the reading is "no reduction beyond plain LoRA at this
 strength", reported as such.
+
+## Addendum (clarification, before the claim-set Holm step is run): the correction family
+The proposal asks for Holm-corrected tests without defining the family. It is defined here as every pre-registered
+paired-by-seed contrast, none chosen by its outcome: F1 H2 raw, F2 H2 scaled, F3 distillation raw, F5 LR low
+(LRA500 - R2), F6 LR high (LRB500 - R2), F7 H3a, F8 H3b (7 tests, two-sided, paired t with 2 degrees of freedom
+except F7, whose p-value is the run-resampled bootstrap p). The distillation scaled prediction (F4,
+"indistinguishable") is judged on its interval and is outside the family. This definition was written after the
+individual results were known; the tests themselves were all fixed beforehand.
