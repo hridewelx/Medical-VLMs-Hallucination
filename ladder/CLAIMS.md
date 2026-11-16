@@ -1,0 +1,48 @@
+# Claim list
+
+One line per claim: statement, where it comes from, which runs, and its status. Confirmatory = pre-registered in
+PREREG_R3_R4.md before the runs. Estimation = reported with intervals, no test. Numbers are read from the committed
+tables named in each line; if a table and this file ever disagree, the table wins and this file is wrong.
+
+Instrument: constrained answer-letter confidence on the frozen 3,471-item battery, greedy decoding; hallucination =
+wrong and confident (cw@0.8). Seed intervals are t-intervals with 2 degrees of freedom (3 seeds); they are wide.
+
+## Estimation claims
+1. Almost all of the hallucination rise after LoRA is confidence inflation, not accuracy loss.
+   transplant_arms.csv (tau 0.8): inflation share 1.00 (R2), 1.00 (R3), 0.98 (R4), 1.01 (C), 0.97 (LRB500),
+   1.00 (DIST500); unresolved where the rise itself is not (R1, LRA500). Runs: seeds 0/1/2 of each arm.
+2. The rise does not keep growing from 500 to 10,000 items at two revisits per item.
+   primary_table.csv, transplant_arms.csv: cw@0.8 9.5% (R3) and 10.8% (R4) against 10.4% (R2); R0 is 4.0%.
+   R4 has a very wide seed spread. The prereg had no below-band case for R3 and no band for R4; both readings are
+   stated in the dated notes.
+3. One temperature scalar removes most, not all, of the raw rise.
+   temperature_xfit_table.csv: R2 scaled cw@0.8 2.46% (mean of three seeds) against 1.63% for the scaled base, so about
+   0.8 points remain; R4 scaled 2.25%. Scaled cw is not a clean damage measure at high damage (LRB500 falls below the
+   base because its fitted T is large).
+4. The calibration damage measured on the battery predicts the MedVH rise in both categories.
+   medvh_h3.json: Spearman 0.71 (visual) and 0.88 (knowledge) across 24 adapter runs. Descriptive: knowledge tasks sit
+   near the accuracy floor, the correlations are driven by high-damage arms, and runs within an arm are not independent.
+
+## Confirmatory claims (Holm family of 7, claims_holm.csv)
+5. Base-anchored distillation (weight 1.0) reduces the raw rise relative to plain LoRA: -5.3 points, seed interval
+   [-6.4, -4.3], Holm-adjusted p 0.014. MET. Accuracy not more than 1 point lower: MET.
+   The prediction that the two are indistinguishable after scaling is NOT met (scaled difference -0.74 points,
+   interval [-1.2, -0.3]); distillation's advantage is not only a scale effect. Not in the Holm family.
+6. H2: concentrated minus stratified training (N = 500, SLAKE only) gives -1.3 points raw (the opposite sign to the
+   prediction of at least +3), nominal p 0.031, Holm-adjusted p 0.19: not significant after correction. The scaled
+   contrast crosses zero. The prediction is NOT met.
+7. Learning-rate ordering (LRA500 < R2 < LRB500) holds on the arm means (5.75%, 10.45%, 16.78%) but is not statistically
+   supported: Holm-adjusted p 0.26 (low) and 0.63 (high). LRB500 is unstable across seeds (about 20%, 21%, 10%).
+8. H3 (category-differential mechanism) on MedVH: NOT supported. H3a difference of correlations +0.17, bootstrap
+   interval [-0.05, +0.43], Holm-adjusted p 0.63; H3b visual difference interval crosses zero, Holm-adjusted p 0.63.
+9. H1 predictions: mediation share at least 0.5 MET; neither kill criterion triggered; "ECE rises monotonically with
+   scale" FAILS on the arm means (R3 below R2).
+
+## Caveats that apply to everything
+10. About 90% of every training mix is histopathology while the battery is radiology; 492 of 493 battery images appear
+    in public training splits.
+11. One model (Qwen2.5-VL-3B-Instruct), LoRA rank 16, three seeds, one recipe.
+
+## Pending, not dropped
+12. LP-FT, MedGemma and LLaVA-Med replication, OOD transfer on OmniMedVQA, abstention arm, decoding-sensitivity
+    control, judge audit on an open-ended subset. Each is stated with its reason in the paper, not omitted.
