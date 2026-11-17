@@ -144,3 +144,10 @@ paired-by-seed contrast, none chosen by its outcome: F1 H2 raw, F2 H2 scaled, F3
 except F7, whose p-value is the run-resampled bootstrap p). The distillation scaled prediction (F4,
 "indistinguishable") is judged on its interval and is outside the family. This definition was written after the
 individual results were known; the tests themselves were all fixed beforehand.
+
+## Addendum: base-anchored distillation at the 2,000 rung (before any DIST2000 run)
+The proposal places the distillation arm at the 2,000-example rung. DIST2000 repeats DIST500 on R3's exact draws per
+seed, same weight (1.0), no sweep. Predictions, against R3 paired by seed: (1) seed t-interval of the raw cw@0.8 difference
+(DIST2000 - R3) below zero; (2) accuracy no more than 1 point below R3's; (3) after cross-fitted temperature scaling
+the two are indistinguishable (interval crosses zero). Reported as an extension; it is not added to the Holm family
+already defined, and no existing claim changes whatever the outcome.
