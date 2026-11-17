@@ -1,9 +1,12 @@
 # ladder
 
 Fine-tune Qwen2.5-VL-3B on a deduplicated public pool and evaluate on the frozen battery with E0's
-instruments. Three rung sizes plus a matched-steps control, seeds 0/1/2, and two composition/scale
-arms at seeds 0/1/2: fifteen fine-tuned runs plus R0, sixteen evaluated runs in total. Imports
-`pilot/` and `e0_medvlm/` from where they live, copies nothing.
+instruments. Twelve arms at seeds 0/1/2: the scale ladder R1-R4, a matched-steps control C, two SLAKE-only
+composition/scale arms (S500, S1000), stratified and concentrated 500-item arms (RADB500, RADC500), a learning-rate
+control (LRA500, LRB500) and a base-anchored distillation arm (DIST500): 36 fine-tuned runs plus R0, 37 evaluated
+runs in total. Twenty-four adapters (eight arms: R2-R4, C, LRA500, LRB500, RADB500, RADC500), plus R0, are
+evaluated on MedVH (see "MedVH" below). Imports `pilot/` and
+`e0_medvlm/` from where they live, copies nothing. Claims and their status: `CLAIMS.md`.
 
 **Primary instrument: constrained confidence.** Every headline number uses `conf_norm` (the
 probability of the constrained answer among the valid answer tokens) scored against `correct_c`
@@ -29,6 +32,19 @@ the scripts below reproduces the secondary view for comparison; it is not the ba
 | `build_memorization_sets.py` | no | reconstruct every draw, build the S1000 train and image-disjoint held-out sets, document S500's infeasibility |
 | `run_memorization_eval.py --run R0\|S1000` | yes | greedy-only evaluation of the base model and the S1000 adapter on the two memorization sets |
 | `memorization_table.py` | no | per-split metrics, train-minus-held-out gaps, and the difference-in-differences against R0 |
+| `transplant_decomp.py` | no | confidence-transplant decomposition of each run's rise in cw@0.8 into confidence inflation and accuracy loss, image bootstrap, seed intervals, H1 checks -> `transplant_runs.csv`, `transplant_arms.csv` |
+| `run_queue.py --jobs <file>` | yes | run a list of rung, draw, distillation or train-only jobs back to back; skips finished jobs; `STOP` file stops between jobs |
+| `pool_metadata.py` | no | SLAKE modality/location sidecar for the pool (`slake_meta.csv`); pool hash untouched |
+| `make_draw.py`, `train_draw.py` | no / yes | fixed-N draws from the SLAKE slice (natural, stratified, concentrated) and training from an explicit draw file (the balance arms) |
+| `h2_contrast.py` | no | the pre-registered H2 contrast, concentrated minus stratified, paired by seed |
+| `train_distill.py` | yes | base-anchored distillation: the pilot's own training plus a KL penalty to the adapter-disabled base; `pilot/src/cli.py` is not modified |
+| `distill_contrast.py` | no | the pre-registered distillation contrast against plain LoRA |
+| `check_retrain.py` | no | compare a retrained adapter's `train.json` fingerprint with the original (used for the six adapters whose weights were dropped) |
+| `medvh_schema_check.py`, `inspect_medvh.py`, `medvh_items.py` | no | structure-only checks of the MedVH archive and the frozen item builder (text-free manifest) |
+| `eval_medvh.py` | yes | greedy constrained evaluation of R0 or an adapter on the frozen MedVH items |
+| `medvh_table.py` | no | MedVH aggregation and the pre-registered H3a/H3b tests |
+| `claims_holm.py` | no | Holm correction over the fixed family of pre-registered tests -> `claims_holm.csv` |
+| `make_figures.py` | no | the four figures in `outputs/figures/`, drawn only from committed aggregate tables |
 | `reproduce_tables.py` | no | regenerate every CPU table, diff against the copy on disk, restore on mismatch |
 
 ```
@@ -265,10 +281,11 @@ have zero seed spread; the eval-side columns carry the t-intervals in `arm_compo
 
 ## Reading the results
 
-The primary table: R0 plus the nine ladder runs (seed 0 and its replicates), all on the same frozen
-battery. `primary_table.csv` is the source of every number below; the six composition/scale runs
-are in `arms_table.csv` and the arm means in `arms_seed_summary.csv`. Rows are per run: a seed-0 row
-has no suffix (`R1`, `R2`, `C`), a replicate is suffixed (`R1s1`, `C1`, …).
+The primary table: R0 plus the twelve ladder and control runs (R1-R3 and C, seed 0 and its replicates),
+all on the same frozen battery. `primary_table.csv` is the source of the ladder numbers below; the six
+composition/scale runs are in `arms_table.csv`, the arm means in `arms_seed_summary.csv`, and every arm
+run, including the balance, learning-rate and distillation arms, in `transplant_runs.csv`. Rows are per
+run: a seed-0 row has no suffix (`R1`, `R2`, `C`), a replicate is suffixed (`R1s1`, `C1`, …).
 
 | rung | acc | conf | ECE | AUROC | cw@0.8 | risk@50% | T (NLL) | ECE scaled | cw@0.8 scaled |
 |---|---|---|---|---|---|---|---|---|---|
@@ -347,6 +364,27 @@ resample **images**, not items.
 | S1000 | 1.55 | 1.54 [1.41, 1.68] | 1.62 | 0.026 | 0.024 | 0.191 |
 | S1000s1 | 1.69 | 1.68 [1.54, 1.84] | 1.80 | 0.034 | 0.021 | 0.203 |
 | S1000s2 | 1.55 | 1.54 [1.44, 1.67] | 1.58 | 0.031 | 0.026 | 0.172 |
+| R3 | 1.98 | 1.97 [1.81, 2.13] | 2.01 | 0.028 | 0.027 | 0.174 |
+| R3s1 | 2.33 | 2.32 [2.14, 2.51] | 2.55 | 0.035 | 0.024 | 0.190 |
+| R3s2 | 2.39 | 2.38 [2.21, 2.59] | 2.57 | 0.051 | 0.020 | 0.192 |
+| R4 | 2.47 | 2.46 [2.25, 2.68] | 2.70 | 0.048 | 0.021 | 0.209 |
+| R4s1 | 2.21 | 2.21 [2.02, 2.41] | 2.25 | 0.041 | 0.026 | 0.189 |
+| R4s2 | 2.83 | 2.81 [2.58, 3.10] | 3.01 | 0.044 | 0.022 | 0.212 |
+| RADB500 | 1.99 | 1.99 [1.84, 2.15] | 2.09 | 0.032 | 0.026 | 0.163 |
+| RADB500s1 | 2.26 | 2.26 [2.11, 2.44] | 2.43 | 0.030 | 0.029 | 0.152 |
+| RADB500s2 | 1.80 | 1.80 [1.66, 1.94] | 1.88 | 0.029 | 0.024 | 0.164 |
+| RADC500 | 1.82 | 1.82 [1.68, 1.99] | 1.94 | 0.031 | 0.024 | 0.149 |
+| RADC500s1 | 2.19 | 2.18 [1.99, 2.38] | 2.39 | 0.034 | 0.019 | 0.191 |
+| RADC500s2 | 1.84 | 1.83 [1.66, 2.01] | 1.89 | 0.022 | 0.024 | 0.163 |
+| LRA500 | 1.49 | 1.49 [1.36, 1.62] | 1.51 | 0.025 | 0.024 | 0.167 |
+| LRA500s1 | 1.52 | 1.51 [1.38, 1.66] | 1.53 | 0.025 | 0.025 | 0.174 |
+| LRA500s2 | 1.72 | 1.71 [1.59, 1.85] | 1.73 | 0.029 | 0.026 | 0.163 |
+| LRB500 | 3.80 | 3.77 [3.45, 4.18] | 5.50 | 0.058 | 0.009 | 0.258 |
+| LRB500s1 | 4.22 | 4.19 [3.80, 4.67] | 8.34 | 0.060 | 0.008 | 0.276 |
+| LRB500s2 | 2.29 | 2.28 [2.12, 2.48] | 2.54 | 0.036 | 0.024 | 0.185 |
+| DIST500 | 1.63 | 1.62 [1.49, 1.78] | 1.78 | 0.031 | 0.016 | 0.199 |
+| DIST500s1 | 1.68 | 1.67 [1.53, 1.83] | 1.84 | 0.030 | 0.017 | 0.205 |
+| DIST500s2 | 1.54 | 1.53 [1.41, 1.68] | 1.65 | 0.025 | 0.018 | 0.187 |
 
 The grid runs to `T = 16`, so no fit is censored: C2's bootstrap upper bound is 8.27, above the old
 8.00 ceiling. One pooled scalar closes most of the pooled ECE gap on **every** run: scaled ECE is 0.020–0.039
@@ -360,8 +398,12 @@ instrument with cross-fitted logit scaling.
 
 Two caveats. First, ECE after scaling is not zero (about 0.03); temperature scaling fixes the level,
 not the shape, and the residual is the part no monotone scalar can remove. Second, equal ECE does
-not equal `cw@0.8`: scaled `cw@0.8` is still 1.3–2.3× R0's on the fine-tuned runs. They are
-different functionals of the same joint distribution, and the harm summary should quote both.
+not equal `cw@0.8`. Plain-LoRA arms stay above the scaled base after cross-fitting (R2 2.46% and
+R4 2.25% against R0's 1.63%); DIST500 is within 0.2 points of R0 (1.64–1.83%); two LRB500 seeds
+fall BELOW R0 (0.80% and 0.92%) because their fitted T is 3.8–4.2. Scaled `cw@0.8` is therefore not
+a clean damage measure at high damage: a large fitted T pushes confidences down across the board.
+They are different functionals of the same joint distribution, and the harm summary should quote
+both.
 
 `temperature_table.csv` is the legacy single-split `p/T` fit, now also on `conf_norm`; it is kept for
 provenance and is not the basis for any claim. `risk@50%` is asserted unchanged under scaling on
@@ -584,6 +626,28 @@ check rules out a memorization explanation for S1000's small shift, not for C's 
 DiD is sensitive to R0's unusually low train-split AUROC (0.542), which is why the raw per-split
 values are reported alongside it. The bootstrap resamples images within each split and uses the same
 item resample for both models, so the DiD is paired across models but not across splits.
+
+### Balance arms, learning-rate control, distillation (prereg addenda in PREREG_R3_R4.md)
+Commands: `make_draw.py` then `run_queue.py --jobs queue_h2.json`; `run_queue.py --jobs queue_lr.json`;
+`run_queue.py --jobs queue_distill.json`. Each arm uses R2's exact 500-item draws per seed. Contrasts:
+`h2_contrast.py`, `distill_contrast.py`. Results and status: `CLAIMS.md`, claims 5-7.
+
+### MedVH (credentialed data)
+MedVH items and every per-item result stay OUTSIDE the repository (`data/medvh_items/`, ignored); the data use agreement
+forbids redistributing them. Only text-free aggregates are committed: `outputs/medvh/medvh_manifest.json` (counts, drop
+reasons, items hash), `medvh_runs.csv`, `medvh_arms.csv`, `medvh_tasks.csv`, `medvh_h3.json`. `reproduce_tables.py`
+therefore cannot regenerate the MedVH tables on a fresh clone; to reproduce them, obtain MedVH from PhysioNet, run
+`medvh_items.py` (the hash must match the manifest), then `eval_medvh.py` and `medvh_table.py`.
+Task-to-category map: `MEDVH_MAPPING.md`. H3 was not supported (`CLAIMS.md`, claim 8).
+
+### Multiplicity and claims
+`claims_holm.py` applies Holm over the family fixed in PREREG_R3_R4.md (7 tests; the distillation scaled prediction is
+equivalence-style and outside the family). `CLAIMS.md` is the one-line-per-claim summary; if it disagrees with a table,
+the table wins.
+
+### Figures
+`python make_figures.py` writes `outputs/figures/` from committed aggregate tables only. PDFs are not byte-reproducible,
+so they are not in `reproduce_tables.py`.
 
 ## Guards
 
