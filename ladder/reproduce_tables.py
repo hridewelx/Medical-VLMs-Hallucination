@@ -27,7 +27,13 @@ HERE = Path(__file__).resolve().parent          # ladder/
 REPO = HERE.parent
 CONFIG = "ladder/configs/ladder_all.json"
 # Runs that the ladder config does not declare; needed by the temperature and pooled tables.
-EXTRA_RUNGS = ["S500", "S500s1", "S500s2", "S1000", "S1000s1", "S1000s2"]
+# R3/R4, the RAD arms, the learning-rate arms and the distillation arm are extras too: the temperature
+# table covers every evaluated run, so omitting them would rebuild a shorter table.
+EXTRA_RUNGS = ["S500", "S500s1", "S500s2", "S1000", "S1000s1", "S1000s2",
+               "R3", "R3s1", "R3s2", "R4", "R4s1", "R4s2",
+               "RADB500", "RADB500s1", "RADB500s2", "RADC500", "RADC500s1", "RADC500s2",
+               "LRA500", "LRA500s1", "LRA500s2", "LRB500", "LRB500s1", "LRB500s2",
+               "DIST500", "DIST500s1", "DIST500s2"]
 
 # (label, path relative to the repo root, command without the interpreter)
 TABLES = [
