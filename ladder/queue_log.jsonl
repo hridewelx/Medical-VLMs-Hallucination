@@ -30,3 +30,4 @@
 {"time": "2026-11-16 10:27:51", "job": {"kind": "distill", "config": "configs/distill.json", "rung": "DIST500s1", "seed": 1}, "rc": 0, "minutes": 47.6, "greedy_only": false, "eval_only": false}
 {"time": "2026-11-16 11:40:43", "job": {"kind": "distill", "config": "configs/distill.json", "rung": "DIST500s2", "seed": 2}, "rc": 0, "minutes": 72.9, "greedy_only": false, "eval_only": false}
 {"time": "2026-11-17 18:03:56", "job": {"kind": "distill", "config": "configs/distill_r3.json", "rung": "DIST2000", "seed": 0}, "rc": 0, "minutes": 27.3, "greedy_only": false, "eval_only": true}
+{"time": "2026-11-17 19:51:54", "job": {"kind": "distill", "config": "configs/distill_r3.json", "rung": "DIST2000s1", "seed": 1}, "rc": 0, "minutes": 108.0, "greedy_only": false, "eval_only": false}
