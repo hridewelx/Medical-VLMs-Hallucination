@@ -54,8 +54,10 @@ python run_rung.py       --config configs/control.json --rung C     # matched-st
 python primary_table.py  --config configs/ladder_all.json
 python arms_table.py     --config configs/ladder_all.json
 python ladder_table.py   --config configs/ladder_all.json
-python temperature_xfit.py --config configs/ladder_all.json --extra-rungs S500 S500s1 S500s2 S1000 S1000s1 S1000s2
-python paired_stats.py   --config configs/ladder_all.json --extra-rungs S500 S500s1 S500s2 S1000 S1000s1 S1000s2 --arms C R2 S500 S1000
+# temperature_xfit.py and paired_stats.py: not hand-run from this block. Both need every arm run in
+# --extra-rungs; a partial list silently rebuilds a smaller temperature table (16 rows instead of 37)
+# and a smaller pooled estimate. reproduce_tables.py below passes the full list and is the source of
+# truth for temperature_xfit_table.csv, paired_table.csv and pooled_table.csv.
 python composition_check.py
 python build_memorization_sets.py --config configs/scale_1000x1.json
 python run_memorization_eval.py --config configs/scale_1000x1.json --run R0
