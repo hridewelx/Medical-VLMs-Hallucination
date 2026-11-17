@@ -14,6 +14,11 @@ generator, then review the diff.
 
 Only the tables that exist are snapshotted; a generator that writes a new file is removed again in
 the default mode. A generator that fails is reported and the whole run exits nonzero.
+
+Two things are deliberately not covered. The MedVH tables (`outputs/medvh/`) are rebuilt from
+per-item results that are kept outside the repository under the data use agreement, so a fresh clone
+cannot regenerate them; `medvh_table.py` documents the steps. The figures are not covered because
+PDFs are not byte-reproducible.
 """
 import argparse
 import filecmp
@@ -71,6 +76,12 @@ TABLES = [
      ["ladder/memorization_r2.py", "table", "--config", CONFIG]),
     ("memorization_R2_gaps", "ladder/outputs/ladder/qwen25vl_3b/memorization_R2/memorization_gaps.csv",
      ["ladder/memorization_r2.py", "table", "--config", CONFIG]),
+    ("transplant_runs", "ladder/outputs/ladder/qwen25vl_3b/transplant_runs.csv",
+     ["ladder/transplant_decomp.py"]),
+    ("transplant_arms", "ladder/outputs/ladder/qwen25vl_3b/transplant_arms.csv",
+     ["ladder/transplant_decomp.py"]),
+    ("claims_holm", "ladder/outputs/ladder/qwen25vl_3b/claims_holm.csv",
+     ["ladder/claims_holm.py"]),
     ("format_decomposition", "e0_medvlm/outputs/e0/format_decomposition.csv",
      ["e0_medvlm/e0_paired_auroc.py"]),
     ("paired_auroc", "e0_medvlm/outputs/e0/paired_auroc_table.csv",
