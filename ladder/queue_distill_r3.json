@@ -1,0 +1,5 @@
+[
+  {"kind": "distill", "config": "configs/distill_r3.json", "rung": "DIST2000",   "seed": 0},
+  {"kind": "distill", "config": "configs/distill_r3.json", "rung": "DIST2000s1", "seed": 1},
+  {"kind": "distill", "config": "configs/distill_r3.json", "rung": "DIST2000s2", "seed": 2}
+]
