@@ -21,10 +21,10 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-ARMS = ["R1", "R2", "R3", "R4", "C", "S500", "S1000", "RADB500", "RADC500", "LRA500", "LRB500", "DIST500"]
+ARMS = ["R1", "R2", "R3", "R4", "C", "S500", "S1000", "RADB500", "RADC500", "LRA500", "LRB500", "DIST500", "DIST2000"]
 LABEL = {"R1": "R1\n100", "R2": "R2\n500", "R3": "R3\n2,000", "R4": "R4\n10,000", "C": "C\n100 x 10 ep", "S500": "S500\nSLAKE",
          "S1000": "S1000\nSLAKE", "RADB500": "stratified\n500", "RADC500": "concentrated\n500", "LRA500": "lr 5e-5\n500",
-         "LRB500": "lr 2e-4\n500", "DIST500": "distilled\n500"}
+         "LRB500": "lr 2e-4\n500", "DIST500": "distilled\n500", "DIST2000": "distilled\n2,000"}
 BLUE, ORANGE, GREY, RED = "#2b6cb0", "#dd8452", "#8c8c8c", "#c0392b"
 
 

@@ -28,6 +28,11 @@ wrong and confident (cw@0.8). Seed intervals are t-intervals with 2 degrees of f
    [-6.4, -4.3], Holm-adjusted p 0.014. MET. Accuracy not more than 1 point lower: MET.
    The prediction that the two are indistinguishable after scaling is NOT met (scaled difference -0.74 points,
    interval [-1.2, -0.3]); distillation's advantage is not only a scale effect. Not in the Holm family.
+5b. Extension, pre-registered at the 2,000 rung (not in the Holm family): DIST2000 against R3, paired by seed.
+   Raw cw@0.8 difference -6.0 points, seed interval [-8.9, -3.1] (met); accuracy +1.1 points (met); scaled
+   difference -0.5 points, interval [-1.15, +0.11], crossing zero (met on the pre-registered rule; the interval
+   still admits a gap of about a point). DIST2000's raw cw@0.8 is below the base's in two of three seeds.
+   Source: distill_contrast.py output, transplant_arms.csv, temperature_xfit_table.csv.
 6. H2: concentrated minus stratified training (N = 500, SLAKE only) gives -1.3 points raw (the opposite sign to the
    prediction of at least +3), nominal p 0.031, Holm-adjusted p 0.19: not significant after correction. The scaled
    contrast crosses zero. The prediction is NOT met.

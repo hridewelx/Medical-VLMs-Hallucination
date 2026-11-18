@@ -1,10 +1,10 @@
 # ladder
 
 Fine-tune Qwen2.5-VL-3B on a deduplicated public pool and evaluate on the frozen battery with E0's
-instruments. Twelve arms at seeds 0/1/2: the scale ladder R1-R4, a matched-steps control C, two SLAKE-only
+instruments. Thirteen arms at seeds 0/1/2: the scale ladder R1-R4, a matched-steps control C, two SLAKE-only
 composition/scale arms (S500, S1000), stratified and concentrated 500-item arms (RADB500, RADC500), a learning-rate
-control (LRA500, LRB500) and a base-anchored distillation arm (DIST500): 36 fine-tuned runs plus R0, 37 evaluated
-runs in total. Twenty-four adapters (eight arms: R2-R4, C, LRA500, LRB500, RADB500, RADC500), plus R0, are
+control (LRA500, LRB500) and base-anchored distillation arms at the 500- and 2,000-item rungs (DIST500, DIST2000):
+39 fine-tuned runs plus R0, 40 evaluated runs in total. Twenty-four adapters (eight arms: R2-R4, C, LRA500, LRB500, RADB500, RADC500), plus R0, are
 evaluated on MedVH (see "MedVH" below). Imports `pilot/` and
 `e0_medvlm/` from where they live, copies nothing. Claims and their status: `CLAIMS.md`.
 
@@ -55,7 +55,7 @@ python primary_table.py  --config configs/ladder_all.json
 python arms_table.py     --config configs/ladder_all.json
 python ladder_table.py   --config configs/ladder_all.json
 # temperature_xfit.py and paired_stats.py: not hand-run from this block. Both need every arm run in
-# --extra-rungs; a partial list silently rebuilds a smaller temperature table (16 rows instead of 37)
+# --extra-rungs; a partial list silently rebuilds a smaller temperature table (16 rows instead of 40)
 # and a smaller pooled estimate. reproduce_tables.py below passes the full list and is the source of
 # truth for temperature_xfit_table.csv, paired_table.csv and pooled_table.csv.
 python composition_check.py
@@ -387,6 +387,9 @@ resample **images**, not items.
 | DIST500 | 1.63 | 1.62 [1.49, 1.78] | 1.78 | 0.031 | 0.016 | 0.199 |
 | DIST500s1 | 1.68 | 1.67 [1.53, 1.83] | 1.84 | 0.030 | 0.017 | 0.205 |
 | DIST500s2 | 1.54 | 1.53 [1.41, 1.68] | 1.65 | 0.025 | 0.018 | 0.187 |
+| DIST2000 | 1.28 | 1.27 [1.16, 1.40] | 1.32 | 0.023 | 0.019 | 0.177 |
+| DIST2000s1 | 1.37 | 1.37 [1.25, 1.49] | 1.49 | 0.024 | 0.020 | 0.193 |
+| DIST2000s2 | 1.30 | 1.30 [1.18, 1.43] | 1.41 | 0.029 | 0.017 | 0.189 |
 
 The grid runs to `T = 16`, so no fit is censored: C2's bootstrap upper bound is 8.27, above the old
 8.00 ceiling. One pooled scalar closes most of the pooled ECE gap on **every** run: scaled ECE is 0.020–0.039
@@ -631,8 +634,9 @@ item resample for both models, so the DiD is paired across models but not across
 
 ### Balance arms, learning-rate control, distillation (prereg addenda in PREREG_R3_R4.md)
 Commands: `make_draw.py` then `run_queue.py --jobs queue_h2.json`; `run_queue.py --jobs queue_lr.json`;
-`run_queue.py --jobs queue_distill.json`. Each arm uses R2's exact 500-item draws per seed. Contrasts:
-`h2_contrast.py`, `distill_contrast.py`. Results and status: `CLAIMS.md`, claims 5-7.
+`run_queue.py --jobs queue_distill.json`. Each arm uses R2's exact 500-item draws per seed; DIST2000 repeats
+DIST500 at the 2,000-item rung on R3's draws (`queue_distill_r3.json`). Contrasts:
+`h2_contrast.py`, `distill_contrast.py`. Results and status: `CLAIMS.md`, claims 5, 5b and 6-7.
 
 ### MedVH (credentialed data)
 MedVH items and every per-item result stay OUTSIDE the repository (`data/medvh_items/`, ignored); the data use agreement

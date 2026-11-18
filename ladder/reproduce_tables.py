@@ -38,7 +38,8 @@ EXTRA_RUNGS = ["S500", "S500s1", "S500s2", "S1000", "S1000s1", "S1000s2",
                "R3", "R3s1", "R3s2", "R4", "R4s1", "R4s2",
                "RADB500", "RADB500s1", "RADB500s2", "RADC500", "RADC500s1", "RADC500s2",
                "LRA500", "LRA500s1", "LRA500s2", "LRB500", "LRB500s1", "LRB500s2",
-               "DIST500", "DIST500s1", "DIST500s2"]
+               "DIST500", "DIST500s1", "DIST500s2",
+               "DIST2000", "DIST2000s1", "DIST2000s2"]
 
 # (label, path relative to the repo root, command without the interpreter)
 TABLES = [
