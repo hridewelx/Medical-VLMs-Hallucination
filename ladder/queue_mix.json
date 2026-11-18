@@ -1,0 +1,8 @@
+[
+  {"config": "configs/path.json", "rung": "PATH500",   "seed": 0},
+  {"config": "configs/mix.json",  "rung": "MIX500",    "seed": 0},
+  {"config": "configs/path.json", "rung": "PATH500s1", "seed": 1},
+  {"config": "configs/mix.json",  "rung": "MIX500s1",  "seed": 1},
+  {"config": "configs/path.json", "rung": "PATH500s2", "seed": 2},
+  {"config": "configs/mix.json",  "rung": "MIX500s2",  "seed": 2}
+]

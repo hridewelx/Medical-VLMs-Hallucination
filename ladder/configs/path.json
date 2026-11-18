@@ -1,0 +1,3 @@
+{"model": "qwen25vl_3b", "seeds": [0, 1, 2],
+ "composition": {"SLAKE": 0.0004},
+ "rungs": {"PATH500": 500, "PATH500s1": 500, "PATH500s2": 500}}
