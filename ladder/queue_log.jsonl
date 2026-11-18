@@ -38,3 +38,4 @@
 {"time": "2026-11-18 19:54:07", "job": {"config": "configs/mix.json", "rung": "MIX500s1", "seed": 1}, "rc": 0, "minutes": 23.4, "greedy_only": false, "eval_only": true}
 {"time": "2026-11-18 20:11:30", "job": {"config": "configs/path.json", "rung": "PATH500s2", "seed": 2}, "rc": 1, "minutes": 0.5, "greedy_only": false, "eval_only": true}
 {"time": "2026-11-18 21:11:31", "job": {"config": "configs/mix.json", "rung": "MIX500s2", "seed": 2}, "rc": 0, "minutes": 60.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-11-18 22:12:55", "job": {"config": "configs/path.json", "rung": "PATH500s2", "seed": 2}, "rc": 0, "minutes": 47.2, "greedy_only": false, "eval_only": false}
