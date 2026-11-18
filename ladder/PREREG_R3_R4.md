@@ -151,3 +151,12 @@ seed, same weight (1.0), no sweep. Predictions, against R3 paired by seed: (1) s
 (DIST2000 - R3) below zero; (2) accuracy no more than 1 point below R3's; (3) after cross-fitted temperature scaling
 the two are indistinguishable (interval crosses zero). Reported as an extension; it is not added to the Holm family
 already defined, and no existing claim changes whatever the outcome.
+
+## Addendum: source-mix dose-response (before any MIX500 or PATH500 run)
+Question: is the confidence inflation a domain-mismatch effect? The battery is radiology; every ladder rung is about
+90% histopathology. Post hoc, S500 (100% SLAKE) rose less than R2 (10% SLAKE). Arms at N = 500, 63 steps, same recipe,
+seeds 0/1/2: MIX500 (50% SLAKE) and PATH500 (no SLAKE: 499 PathVQA, 1 VQA-RAD). With R2 and S500 these give four mix levels.
+Confirmatory contrast: PATH500 - S500 in cw@0.8, paired by seed, seed t-interval; prediction at least +3 points with the
+interval above zero (the proposal's H2 threshold). Secondary, descriptive: arm means ordered S500 <= MIX500 <= R2 <= PATH500,
+with the inflation share and scaled cw at each level. If the contrast fails, the post hoc S500 versus R2 difference is
+reported as not confirmed. This adds one test outside the Holm family already defined; it is reported as an extension.
