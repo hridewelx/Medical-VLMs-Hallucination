@@ -21,9 +21,11 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-ARMS = ["R1", "R2", "R3", "R4", "C", "S500", "S1000", "RADB500", "RADC500", "LRA500", "LRB500", "DIST500", "DIST2000"]
+ARMS = ["R1", "R2", "R3", "R4", "C", "S500", "S1000", "MIX500", "PATH500", "RADB500", "RADC500", "LRA500", "LRB500",
+        "DIST500", "DIST2000"]
 LABEL = {"R1": "R1\n100", "R2": "R2\n500", "R3": "R3\n2,000", "R4": "R4\n10,000", "C": "C\n100 x 10 ep", "S500": "S500\nSLAKE",
-         "S1000": "S1000\nSLAKE", "RADB500": "stratified\n500", "RADC500": "concentrated\n500", "LRA500": "lr 5e-5\n500",
+         "S1000": "S1000\nSLAKE", "MIX500": "MIX500\n50% SLAKE", "PATH500": "PATH500\n0% SLAKE",
+         "RADB500": "stratified\n500", "RADC500": "concentrated\n500", "LRA500": "lr 5e-5\n500",
          "LRB500": "lr 2e-4\n500", "DIST500": "distilled\n500", "DIST2000": "distilled\n2,000"}
 BLUE, ORANGE, GREY, RED = "#2b6cb0", "#dd8452", "#8c8c8c", "#c0392b"
 
@@ -54,12 +56,12 @@ def fig1(arms, out):
     tot = np.array([float(rows[a]["total"]) for a in use]) * 100
     lo = np.array([float(rows[a]["total_seed_lo"]) for a in use]) * 100
     hi = np.array([float(rows[a]["total_seed_hi"]) for a in use]) * 100
-    fig, ax = plt.subplots(figsize=(11, 4.2))
+    fig, ax = plt.subplots(figsize=(13.5, 4.8))
     ax.bar(x, infl, color=BLUE, label="confidence inflation")
     ax.bar(x, accl, bottom=np.where(accl >= 0, infl, 0), color=ORANGE, label="accuracy loss")
     ax.errorbar(x, tot, yerr=[tot - lo, hi - tot], fmt="o", color="black", ms=3, capsize=3, label="total rise, seed interval")
     ax.axhline(0, color=GREY, lw=0.8)
-    ax.set_xticks(x, [LABEL[a] for a in use], fontsize=8)
+    ax.set_xticks(x, [LABEL[a] for a in use], fontsize=7, rotation=30, ha="right", rotation_mode="anchor")
     ax.set_ylabel("rise in cw@0.8 over the base model (points)")
     ax.set_title("Where the extra confident-wrong answers come from (tau = 0.8, mean of 3 seeds)")
     ax.legend(frameon=False, fontsize=8)

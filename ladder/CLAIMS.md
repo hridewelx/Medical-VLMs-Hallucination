@@ -33,6 +33,15 @@ wrong and confident (cw@0.8). Seed intervals are t-intervals with 2 degrees of f
    difference -0.5 points, interval [-1.15, +0.11], crossing zero (met on the pre-registered rule; the interval
    still admits a gap of about a point). DIST2000's raw cw@0.8 is below the base's in two of three seeds.
    Source: distill_contrast.py output, transplant_arms.csv, temperature_xfit_table.csv.
+5c. Extension, pre-registered (not in the Holm family): source-mix dose-response. Contrast PATH500 minus S500 in
+   cw@0.8, paired by seed: mean +6.3 points, seed interval [-0.6, +13.3], unadjusted p 0.059. The mean clears the
+   +3-point threshold but the interval reaches zero, so the prediction is NOT MET and the post hoc S500-versus-R2
+   difference is reported as not confirmed. Secondary, descriptive: arm means ordered S500 6.75 <= MIX500 8.82 <=
+   R2 10.45 <= PATH500 13.07 (SLAKE share 100/50/10/0), seed intervals overlapping. PATH500 total rise +9.1 points,
+   inflation share 0.98, accuracy 64.3% against the base's 66.2%. After cross-fitted scaling the four levels
+   collapse to 1.96-2.46% against the base's 1.63%, a 0.5-point spread where the raw contrast is 6.3 points.
+   Source: mix_contrast.py, temperature_xfit_table.csv, transplant_arms.csv.
+
 6. H2: concentrated minus stratified training (N = 500, SLAKE only) gives -1.3 points raw (the opposite sign to the
    prediction of at least +3), nominal p 0.031, Holm-adjusted p 0.19: not significant after correction. The scaled
    contrast crosses zero. The prediction is NOT met.

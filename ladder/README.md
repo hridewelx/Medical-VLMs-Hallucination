@@ -1,10 +1,12 @@
 # ladder
 
 Fine-tune Qwen2.5-VL-3B on a deduplicated public pool and evaluate on the frozen battery with E0's
-instruments. Thirteen arms at seeds 0/1/2: the scale ladder R1-R4, a matched-steps control C, two SLAKE-only
+instruments. Fifteen arms at seeds 0/1/2: the scale ladder R1-R4, a matched-steps control C, two SLAKE-only
 composition/scale arms (S500, S1000), stratified and concentrated 500-item arms (RADB500, RADC500), a learning-rate
-control (LRA500, LRB500) and base-anchored distillation arms at the 500- and 2,000-item rungs (DIST500, DIST2000):
-39 fine-tuned runs plus R0, 40 evaluated runs in total. Twenty-four adapters (eight arms: R2-R4, C, LRA500, LRB500, RADB500, RADC500), plus R0, are
+control (LRA500, LRB500), base-anchored distillation arms at the 500- and 2,000-item rungs (DIST500, DIST2000) and
+two source-mix arms (MIX500, PATH500):
+45 fine-tuned runs plus R0, 46 evaluated runs in total. Thirty adapters (ten arms: R2-R4, C, LRA500, LRB500,
+RADB500, RADC500, MIX500, PATH500), plus R0, are
 evaluated on MedVH (see "MedVH" below). Imports `pilot/` and
 `e0_medvlm/` from where they live, copies nothing. Claims and their status: `CLAIMS.md`.
 
@@ -637,6 +639,28 @@ Commands: `make_draw.py` then `run_queue.py --jobs queue_h2.json`; `run_queue.py
 `run_queue.py --jobs queue_distill.json`. Each arm uses R2's exact 500-item draws per seed; DIST2000 repeats
 DIST500 at the 2,000-item rung on R3's draws (`queue_distill_r3.json`). Contrasts:
 `h2_contrast.py`, `distill_contrast.py`. Results and status: `CLAIMS.md`, claims 5, 5b and 6-7.
+
+### Source-mix arms (pre-registered extension)
+Configs `mix.json` and `path.json`, run with `run_queue.py --jobs queue_mix.json`. Both hold 500 items and 63 optimizer
+steps, matching R2, and change only the source mix: MIX500 is about 50% SLAKE and 50% PathVQA, PATH500 is PathVQA-only.
+Pre-registered in `PREREG_R3_R4.md`; the contrast is `mix_contrast.py`.
+
+| arm | SLAKE share | cw@0.8, seeds 0/1/2 | mean | accuracy |
+|---|---|---|---|---|
+| S500 | 100% | 5.56, 7.23, 7.46 | 6.75% | 67.5% |
+| MIX500 | 50% | 6.86, 11.15, 8.44 | 8.82% | 67.3% |
+| R2 | 10% | 10.89, 10.37, 10.08 | 10.45% | 66.3% |
+| PATH500 | 0% | 15.10, 11.84, 12.27 | 13.07% | 64.3% |
+
+Confirmatory contrast PATH500 minus S500, paired by seed: +9.5, +4.6 and +4.8 points; mean **+6.32**, seed t-interval
+[-0.61, +13.25], unadjusted p 0.059. The mean clears the +3-point threshold, but the pre-registered rule also requires
+the interval to sit above zero and its lower bound does not, so the prediction is **NOT MET** and the post hoc
+S500-versus-R2 difference is reported as not confirmed. The secondary ordering S500 <= MIX500 <= R2 <= PATH500 holds
+on the arm means, with overlapping seed intervals at n = 3. PATH500's decomposition: total rise +9.07 points, inflation
+share 0.98, accuracy loss +0.22 points, accuracy 64.3% against the base's 66.2%, so the saturated mix costs a little
+accuracy while inflation still carries almost all of its rise. Cross-fitted scaling collapses the four levels onto
+each other: scaled cw@0.8 means 2.15 / 2.37 / 2.46 / 1.96 percent against the base's 1.63 percent, a 0.5-point spread
+where the raw contrast is 6.3 points. Outside the Holm family; `CLAIMS.md`, claim 5c.
 
 ### MedVH (credentialed data)
 MedVH items and every per-item result stay OUTSIDE the repository (`data/medvh_items/`, ignored); the data use agreement
