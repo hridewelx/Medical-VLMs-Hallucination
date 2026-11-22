@@ -15,3 +15,6 @@ ladder/outputs/**/adapter/*.bin
 ladder/outputs/**/adapter/README.md
 commits/
 _verify_tmp/
+# generated artefacts: the release manifest is rebuilt by make_release_manifest.py, the driver log is console capture
+release_manifest.json
+ladder/reproduce_tables.log
