@@ -31,6 +31,7 @@ REPO = Path(__file__).resolve().parent.parent
 BLOCK_PARTS = {"data", ".git", "__pycache__", ".pytest_cache", "node_modules"}
 BLOCK_SUBSTR = ("medvh_items", "medvh_img_paths", "medvh_outputs")      # per-item MedVH locations; the aggregate tables stay
 TEXT_SUFFIX = {".json", ".csv", ".md", ".txt", ".jsonl", ".py"}
+DATA_SUFFIX = {".json", ".jsonl", ".csv"}   # item-data scan applies to data files only, never to code
 
 
 def sha256(p):
@@ -45,15 +46,18 @@ def blocked_reason(rel):
     parts = set(rel.parts)
     if parts & BLOCK_PARTS:
         return "under an ignored or data folder"
-    low = str(rel).lower().replace("\\", "/")
-    if any(s in low for s in BLOCK_SUBSTR):
+    # Per-item MedVH locations are directories; a script named medvh_items.py is the loader and must ship.
+    dirs = [x.lower() for x in rel.parts[:-1]]
+    if any(s in d for d in dirs for s in BLOCK_SUBSTR):
+        return "per-item MedVH location"
+    if rel.suffix.lower() in DATA_SUFFIX and any(s in rel.stem.lower() for s in BLOCK_SUBSTR):
         return "per-item MedVH location"
     return None
 
 
 def looks_like_medvh_items(p):
     """A text file holding MedVH multiple-choice records: both field names appear. Aggregate tables never do."""
-    if p.suffix.lower() not in TEXT_SUFFIX or p.stat().st_size > 50_000_000:
+    if p.suffix.lower() not in DATA_SUFFIX or p.stat().st_size > 50_000_000:
         return False
     try:
         head = p.read_text(encoding="utf-8", errors="ignore")[:2_000_000]
