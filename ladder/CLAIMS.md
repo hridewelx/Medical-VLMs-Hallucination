@@ -9,8 +9,10 @@ wrong and confident (cw@0.8). Seed intervals are t-intervals with 2 degrees of f
 
 ## Estimation claims
 1. Almost all of the hallucination rise after LoRA is confidence inflation, not accuracy loss.
-   transplant_arms.csv (tau 0.8): inflation share 1.00 (R2), 1.00 (R3), 0.98 (R4), 1.01 (C), 0.97 (LRB500),
-   1.00 (DIST500); unresolved where the rise itself is not (R1, LRA500). Runs: seeds 0/1/2 of each arm.
+   transplant_arms.csv (tau 0.8): in every arm with a positive rise the inflation share is 0.97 to 1.08.
+   R1 (1.25) and LRA500 (1.15) exceed 1 because accuracy rose slightly and their rises are unresolved at
+   three seeds; LRB500's per-run shares are 0.96 to 1.01 but its arm-level rise interval crosses zero;
+   DIST2000's rise is negative (-0.49 points), so its share is undefined. Runs: seeds 0/1/2 of each arm.
 2. The rise does not keep growing from 500 to 10,000 items at two revisits per item.
    primary_table.csv, transplant_arms.csv: cw@0.8 9.5% (R3) and 10.8% (R4) against 10.4% (R2); R0 is 4.0%.
    R4 has a very wide seed spread. The prereg had no below-band case for R3 and no band for R4; both readings are

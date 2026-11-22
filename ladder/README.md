@@ -5,8 +5,8 @@ instruments. Fifteen arms at seeds 0/1/2: the scale ladder R1-R4, a matched-step
 composition/scale arms (S500, S1000), stratified and concentrated 500-item arms (RADB500, RADC500), a learning-rate
 control (LRA500, LRB500), base-anchored distillation arms at the 500- and 2,000-item rungs (DIST500, DIST2000) and
 two source-mix arms (MIX500, PATH500):
-45 fine-tuned runs plus R0, 46 evaluated runs in total. Thirty adapters (ten arms: R2-R4, C, LRA500, LRB500,
-RADB500, RADC500, MIX500, PATH500), plus R0, are
+45 fine-tuned runs plus R0, 46 evaluated runs in total. Twenty-four adapters (eight arms: R2-R4, C, LRA500, LRB500,
+RADB500, RADC500), plus R0, are
 evaluated on MedVH (see "MedVH" below). Imports `pilot/` and
 `e0_medvlm/` from where they live, copies nothing. Claims and their status: `CLAIMS.md`.
 
@@ -41,6 +41,9 @@ the scripts below reproduces the secondary view for comparison; it is not the ba
 | `h2_contrast.py` | no | the pre-registered H2 contrast, concentrated minus stratified, paired by seed |
 | `train_distill.py` | yes | base-anchored distillation: the pilot's own training plus a KL penalty to the adapter-disabled base; `pilot/src/cli.py` is not modified |
 | `distill_contrast.py` | no | the pre-registered distillation contrast against plain LoRA |
+| `mix_contrast.py` | no | the pre-registered source-mix contrast (PATH500 minus S500, paired by seed), the
+four-level ordering and the decision. `distill_contrast.py` would also run on these arms, but its decision
+lines are worded for the distillation prediction and would read backwards here |
 | `check_retrain.py` | no | compare a retrained adapter's `train.json` fingerprint with the original (used for the six adapters whose weights were dropped) |
 | `medvh_schema_check.py`, `inspect_medvh.py`, `medvh_items.py` | no | structure-only checks of the MedVH archive and the frozen item builder (text-free manifest) |
 | `eval_medvh.py` | yes | greedy constrained evaluation of R0 or an adapter on the frozen MedVH items |
@@ -642,7 +645,7 @@ DIST500 at the 2,000-item rung on R3's draws (`queue_distill_r3.json`). Contrast
 
 ### Source-mix arms (pre-registered extension)
 Configs `mix.json` and `path.json`, run with `run_queue.py --jobs queue_mix.json`. Both hold 500 items and 63 optimizer
-steps, matching R2, and change only the source mix: MIX500 is about 50% SLAKE and 50% PathVQA, PATH500 is PathVQA-only.
+steps, matching R2, and change only the source mix: MIX500 is about 50% SLAKE and 50% PathVQA; PATH500 draws the same quota with no SLAKE, which realises as 499 PathVQA plus 1 VQA-RAD item.
 Pre-registered in `PREREG_R3_R4.md`; the contrast is `mix_contrast.py`.
 
 | arm | SLAKE share | cw@0.8, seeds 0/1/2 | mean | accuracy |
@@ -662,6 +665,9 @@ accuracy while inflation still carries almost all of its rise. Cross-fitted scal
 each other: scaled cw@0.8 means 2.15 / 2.37 / 2.46 / 1.96 percent against the base's 1.63 percent, a 0.5-point spread
 where the raw contrast is 6.3 points. Outside the Holm family; `CLAIMS.md`, claim 5c.
 
+Save record for the arm that needed one: `PATH500s2_retrain_note.md` (its first save was zero-filled and never
+reached evaluation, so the committed number is from the only attempt that produced one).
+
 ### MedVH (credentialed data)
 MedVH items and every per-item result stay OUTSIDE the repository (`data/medvh_items/`, ignored); the data use agreement
 forbids redistributing them. Only text-free aggregates are committed: `outputs/medvh/medvh_manifest.json` (counts, drop
@@ -672,8 +678,10 @@ Task-to-category map: `MEDVH_MAPPING.md`. H3 was not supported (`CLAIMS.md`, cla
 
 ### Multiplicity and claims
 `claims_holm.py` applies Holm over the family fixed in PREREG_R3_R4.md (7 tests; the distillation scaled prediction is
-equivalence-style and outside the family). `CLAIMS.md` is the one-line-per-claim summary; if it disagrees with a table,
-the table wins.
+equivalence-style and outside the family; DIST2000 and the source-mix contrast are extensions outside it as well).
+`CLAIMS.md` is the one-line-per-claim summary; if it disagrees with a table, the table wins. `CLAIMS_MAP.md` maps each
+claim to where it lives in `paper/main.tex` and lists the corrections the prose still needs; it is a working document
+whose line numbers refer to the freeze commit.
 
 ### Figures
 `python make_figures.py` writes `outputs/figures/` from committed aggregate tables only. PDFs are not byte-reproducible,

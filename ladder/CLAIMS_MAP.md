@@ -31,9 +31,11 @@ decoding; hallucination = wrong and confident, `cw@0.8`. Seed intervals are `t` 
 ## Per-claim notes
 
 **1. Confidence, not accuracy.** `transplant_arms.csv`, tau 0.8: inflation share 1.00 (R2), 1.00 (R3),
-0.98 (R4), 1.01 (C), 0.97 (LRB500), 1.00 (DIST500), 1.00 (DIST2000 total is negative, so the share is
-undefined). Max `|acc_loss|` across the 13 arms is 0.35 points (LRB500); the rest are at or below
-0.21. Paper states 1.003 (500) and 1.004 (2,000) in the abstract; both are in the table.
+0.98 (R4), 1.01 (C), 0.97 (LRB500), 1.00 (DIST500), 1.03 (MIX500), 0.98 (PATH500); DIST2000's rise is
+negative, so its share is undefined. Across the 15 arms the largest `|acc_loss|` is 0.35 points (LRB500);
+the only other arm above 0.21 is PATH500 at +0.22, and the arms between 0.23 and 0.30 (RADB500, LRA500,
+R1) carry those magnitudes as accuracy *gains*, drawn below the axis in fig 1. Paper states 1.003 (500)
+and 1.004 (2,000) in the abstract; both are in the table.
 
 **2. Flat ladder.** `primary_table.csv` / `transplant_arms.csv`: cw@0.8 arm means 10.5 (R2), 9.5 (R3),
 10.8 (R4), base 4.0. The paper's "flat within seed noise" is an estimation claim; the prereg's stop
@@ -72,9 +74,10 @@ Paper's "ordered on the means, not statistically supported" is correct.
 
 **9. H1.** Mediation share at or above 0.5 is met and neither kill criterion triggers, but the
 operational clause "ECE rises monotonically with data scale" fails on the arm means:
-R2 0.134 (0.1359 / 0.1359 / 0.1314), R3 0.125 (0.1015 / 0.1283 / 0.1445), R4 0.144. The paper states
-the prediction at 482--486 and never reports the failure. This is the one place where the paper is
-more favourable to itself than the data.
+R2 0.129 (0.1359 / 0.1314 / 0.1191), R3 0.125 (0.1015 / 0.1283 / 0.1445), R4 0.144 (0.1465 / 0.1252 /
+0.1615). Quote the `ece10` column of `primary_table.csv` (constrained answer confidence, 10 equal-width
+bins) and say so in the sentence. The paper states the prediction at 482--486 and never reports the
+failure. This is the one place where the paper is more favourable to itself than the data.
 
 **10--11. Caveats.** 90% histopathology in the training mix; 492 of 493 battery images in public
 training splits; one model, rank 16, three seeds, one recipe. Stated in `sec:battery`, `sec:prereg`
@@ -118,7 +121,7 @@ with an interval crossing zero. H3 is absent entirely. Restate both as the prere
 "not testable on the frozen battery; tested only on MedVH".
 
 **B5. H1 monotonicity (new sentence, `sec:ladderres` or `sec:holm`).** Say that the monotonicity
-clause fails on the arm means (R2 0.134, R3 0.125, R4 0.144) while the mediation clause is met and
+clause fails on the arm means (R2 0.129, R3 0.125, R4 0.144) while the mediation clause is met and
 neither kill criterion triggers. Without this, claim 9 is only in `CLAIMS.md`.
 
 **B6. Statistics paragraph (472--478).** Bring in line with `sec:holm`: name the seven-test family,
@@ -138,6 +141,12 @@ now has 40 evaluated runs; either extend the table or relabel it "the 16 runs of
 
 **B10. Stale source comment (934).** `transplant_arms.csv (commit 4e33bc8)`; the file was regenerated
 in the DIST2000 refresh. Point the comment at the current commit or drop the id.
+
+**B11. Bin wording in methods (466).** The draft says "10 equal-mass bins". `metrics_primary.ece` is
+**equal-width**: bin i covers [i/bins, (i+1)/bins), with the last bin including 1.0, and the docstring says
+so. Change the sentence to equal-width, and state that the monotonicity claim quotes `ece10` from
+`primary_table.csv`. `transplant_runs.csv`'s `ece0`/`ece1` come from the same `ece` call with the same 10
+bins, so the two columns agree by construction and either reproduces the number.
 
 ## Not errors, but load-bearing
 
@@ -160,7 +169,7 @@ Checked against the committed tables on this date: `temperature_xfit_table.csv` 
 The closing bullet on the source-mix contrast is now settled, not running. MIX500 and PATH500 each
 finished three seeds, paired on the same 500-item pool as R2: arm means 8.82 / 10.45 / 13.07 percent
 cw@0.8 at roughly 50 / 90 / 100 percent PathVQA, which is monotone in the pre-registered direction. At
-n=3 every seed interval overlaps every other (MIX500 [3.8, 13.9], R2 [9.4, 11.5], PATH500 [7.3, 18.9]),
+n=3 every seed interval overlaps every other (MIX500 [3.4, 14.2], R2 [9.4, 11.5], PATH500 [8.7, 17.5],
 so the ordering is not resolvable, and the seed-0 reading that the saturated mix "more than doubles" the
 rate does not survive seed 2. The robust part is accuracy: PATH500 sits at 63.2 / 63.1 / 66.7 percent
 against MIX500's 67.9 / 66.7 / 67.4. This adds one index row and one paragraph to `sec:composition`, and
