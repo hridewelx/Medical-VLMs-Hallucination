@@ -8,6 +8,8 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent          # the ladder/ folder; relative paths in the config resolve against it
+# training seeds this stage accepts. 0-2 are the original three; 3-4 extend the same arms (U4).
+SUPPORTED_SEEDS = (0, 1, 2, 3, 4)
 
 
 def optimizer_steps(epochs: int, n_examples: int, accum: int) -> int:
@@ -69,11 +71,11 @@ class LadderConfig:
 
     def validate(self):
         assert self.model == "qwen25vl_3b", "ladder stage is Qwen-only"
-        assert self.seed in (0, 1, 2), "seeds are 0/1/2 only"
+        assert self.seed in SUPPORTED_SEEDS, f"seeds are {SUPPORTED_SEEDS} only"
         assert all(isinstance(v, int) and v > 0 for v in self.rungs.values()), "rung sizes must be positive ints"
         if self.seeds is not None:
             assert self.seeds, "seeds must be a non-empty list when set"
-            assert all(s in (0, 1, 2) for s in self.seeds), "seeds are 0/1/2 only"
+            assert all(s in SUPPORTED_SEEDS for s in self.seeds), f"seeds are {SUPPORTED_SEEDS} only"
             assert self.seed in self.seeds, f"seed {self.seed} is not in seeds {self.seeds}"
         comp = self.effective_composition()
         if comp:

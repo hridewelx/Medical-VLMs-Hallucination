@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import add_import_paths, optimizer_steps, setup
+from config import SUPPORTED_SEEDS, add_import_paths, optimizer_steps, setup
 import pool_lib as PL
 
 
@@ -34,7 +34,7 @@ def main():
     if args.seed is not None:
         if cfg.seeds is not None:
             assert args.seed in cfg.seeds, f"--seed {args.seed} not in config seeds {cfg.seeds}"
-        assert args.seed in (0, 1, 2), "seeds are 0/1/2 only"
+        assert args.seed in SUPPORTED_SEEDS, f"seeds are {SUPPORTED_SEEDS} only"
         cfg.seed = args.seed
     assert args.rung in cfg.rungs, f"unknown rung {args.rung}; config has {cfg.rungs}"
     add_import_paths(paths)

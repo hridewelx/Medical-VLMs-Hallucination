@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import add_import_paths, setup
+from config import SUPPORTED_SEEDS, add_import_paths, setup
 
 
 def extra(ap):
@@ -45,7 +45,7 @@ def main():
     if args.seed is not None:
         if cfg.seeds is not None:
             assert args.seed in cfg.seeds, f"--seed {args.seed} not in config seeds {cfg.seeds}"
-        assert args.seed in (0, 1, 2), "seeds are 0/1/2 only"
+        assert args.seed in SUPPORTED_SEEDS, f"seeds are {SUPPORTED_SEEDS} only"
         cfg.seed = args.seed
     add_import_paths(paths)
     import torch

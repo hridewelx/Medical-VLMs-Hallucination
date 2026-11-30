@@ -80,7 +80,7 @@ def install_kl(pilot_dir, weight):
 
 def main():
     own, rest = split_args(sys.argv[1:])
-    from config import setup
+    from config import SUPPORTED_SEEDS, setup
 
     def extra(ap):                                   # same arguments train_rung.py declares, so setup() accepts them
         ap.add_argument("--rung", required=True)
@@ -92,7 +92,7 @@ def main():
     if args.seed is not None:                        # same rule as train_rung.py / eval_rung.py
         if cfg.seeds is not None:
             assert args.seed in cfg.seeds, f"--seed {args.seed} not in config seeds {cfg.seeds}"
-        assert args.seed in (0, 1, 2), "seeds are 0/1/2 only"
+        assert args.seed in SUPPORTED_SEEDS, f"seeds are {SUPPORTED_SEEDS} only"
         cfg.seed = args.seed
     stats = install_kl(paths.pilot, own.kl_weight)
     print(f"distillation: kl_weight {own.kl_weight}, teacher = adapter off (same network)")

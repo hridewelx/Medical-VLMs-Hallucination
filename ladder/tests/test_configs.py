@@ -91,6 +91,7 @@ def test_seed_must_be_in_the_declared_list():
         LadderConfig(seed=1, seeds=[0, 2]).validate()
 
 
-def test_seed_must_be_zero_one_or_two():
+def test_seed_must_be_supported():
+    LadderConfig(seed=4).validate()
     with pytest.raises(AssertionError):
-        LadderConfig(seed=3).validate()
+        LadderConfig(seed=5).validate()

@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from config import ROOT, add_import_paths, optimizer_steps, r2_reference_steps, setup  # noqa: E402
+from config import ROOT, SUPPORTED_SEEDS, add_import_paths, optimizer_steps, r2_reference_steps, setup  # noqa: E402
 import pool_lib as PL  # noqa: E402
 from train_rung import load_pool  # noqa: E402
 
@@ -34,7 +34,7 @@ def extra(ap):
 def main():
     cfg, paths, args = setup("Train one arm from a draw file", extra)
     if args.seed is not None:
-        assert args.seed in (0, 1, 2), "seeds are 0/1/2 only"
+        assert args.seed in SUPPORTED_SEEDS, f"seeds are {SUPPORTED_SEEDS} only"
         cfg.seed = args.seed
     draw_path = Path(args.draw)
     draw = json.load(open(draw_path))

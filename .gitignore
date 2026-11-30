@@ -18,3 +18,9 @@ _verify_tmp/
 # generated artefacts: the release manifest is rebuilt by make_release_manifest.py, the driver log is console capture
 release_manifest.json
 ladder/reproduce_tables.log
+# local scratch from reviews/analysis; never commit
+.tmp_*
+pytest_out.txt
+pytest-cache-files-*/
+work_tmp/
+.pytest_tmp/
