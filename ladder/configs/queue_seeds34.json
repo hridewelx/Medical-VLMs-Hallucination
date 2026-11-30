@@ -1,0 +1,56 @@
+[
+  {
+    "config": "configs/seeds34_ladder.json",
+    "rung": "R2s3",
+    "seed": 3
+  },
+  {
+    "config": "configs/seeds34_ladder.json",
+    "rung": "R2s4",
+    "seed": 4
+  },
+  {
+    "config": "configs/seeds34_control.json",
+    "rung": "C3",
+    "seed": 3
+  },
+  {
+    "config": "configs/seeds34_control.json",
+    "rung": "C4",
+    "seed": 4
+  },
+  {
+    "config": "configs/seeds34_distill500.json",
+    "kind": "distill",
+    "rung": "DIST500s3",
+    "seed": 3
+  },
+  {
+    "config": "configs/seeds34_distill500.json",
+    "kind": "distill",
+    "rung": "DIST500s4",
+    "seed": 4
+  },
+  {
+    "config": "configs/seeds34_distill2000.json",
+    "kind": "distill",
+    "rung": "DIST2000s3",
+    "seed": 3
+  },
+  {
+    "config": "configs/seeds34_distill2000.json",
+    "kind": "distill",
+    "rung": "DIST2000s4",
+    "seed": 4
+  },
+  {
+    "config": "configs/seeds34_scale_r3.json",
+    "rung": "R3s3",
+    "seed": 3
+  },
+  {
+    "config": "configs/seeds34_scale_r3.json",
+    "rung": "R3s4",
+    "seed": 4
+  }
+]
