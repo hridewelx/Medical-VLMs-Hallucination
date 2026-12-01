@@ -56,7 +56,7 @@ def canonical(rung):
 
 
 def seed_of(name):
-    m = re.search(r"s([12])$", name) or re.fullmatch(r"C([12])", name)
+    m = re.search(r"s([1-4])$", name) or re.fullmatch(r"C([1-4])", name)
     return int(m.group(1)) if m else 0
 
 
