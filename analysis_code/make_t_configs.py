@@ -1,0 +1,102 @@
+"""Write the configs and the command queue for the cheap training tests (T1, T2, T3, T3-LS).
+
+Run from the repository root:   python analysis_code/make_t_configs.py --ladder-dir ladder
+It writes ladder/configs/T*.json in the same style as configs/control.json, configs/lr_low.json and
+configs/distill.json, and ladder/queue_T.json in the repository's own queue format. Run it with the
+repository's runner:
+
+    python ladder/run_queue.py --jobs queue_T.json --dry-run
+
+Arm names (never C1 or C2, which are the control's seed folders):
+  T1  DISTC, DISTCs1, DISTCs2          anchor at the control's setting (100 items, 10 epochs)
+  T2  EP1*, EP10*                      epoch sweep on R2's 500-item draw (EP2 is R2 itself)
+  T3  DISTL025*, DISTL05*, DISTL2*, DISTL4*   anchor weight sweep at R2's setting (lambda = 1 is DIST500)
+  LS  LSA*, LSB*                       matched-cap label smoothing (needs --p-bar, see t3_cap_check.py)
+
+Job kinds used by ladder/run_queue.py: "rung" (default), "draw", "distill", "labelsmooth". The
+labelsmooth kind was added to ladder/run_queue.py for this file; it forwards "--cap <c>" from extra.
+Seeds 1 and 2 get the suffix s1 and s2, as in the existing runs.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from cap import cap, lam_for_cap
+
+BASE = {"model": "qwen25vl_3b", "pool_ratio": {"SLAKE": 0.10}}
+
+
+def names(stem):
+    return [stem, f"{stem}s1", f"{stem}s2"]
+
+
+def cfg(stem, n_items, **extra):
+    d = dict(BASE)
+    d.update({"seeds": [0, 1, 2], "rungs": {n: n_items for n in names(stem)}})
+    d.update(extra)
+    return d
+
+
+def jobs_for(config_name, stem, kind=None, extra=None):
+    out = []
+    for seed, rung in enumerate(names(stem)):
+        job = {"config": f"configs/{config_name}", "rung": rung, "seed": seed}
+        if kind:
+            job["kind"] = kind
+        if extra:
+            job["extra"] = list(extra)
+        out.append(job)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ladder-dir", default="ladder")
+    ap.add_argument("--p-bar", type=float, default=None, help="mean base gold probability on the training items (from t3_cap_check.py)")
+    ap.add_argument("--best-lam", type=float, default=None, help="best lambda from the sweep, for the second label-smoothing cap")
+    a = ap.parse_args()
+    cdir = Path(a.ladder_dir) / "configs"
+    cdir.mkdir(parents=True, exist_ok=True)
+    jobs = []
+
+    def write(name, d):
+        (cdir / name).write_text(json.dumps(d))
+
+    # T1: anchor at the control's setting
+    write("T1_distc.json", cfg("DISTC", 100, epochs=10))
+    jobs += jobs_for("T1_distc.json", "DISTC", kind="distill")
+
+    # T2: epoch sweep on R2's draw. EP10 needs checkpoints at epochs 1, 2, 5, 10: check train_rung.py for a save-every option
+    write("T2_ep1.json", cfg("EP1", 500, epochs=1))
+    write("T2_ep10.json", cfg("EP10", 500, epochs=10))
+    jobs += jobs_for("T2_ep1.json", "EP1") + jobs_for("T2_ep10.json", "EP10")
+
+    # T3: anchor weight sweep at R2's setting
+    for lam, stem in [(0.25, "DISTL025"), (0.5, "DISTL05"), (2, "DISTL2"), (4, "DISTL4")]:
+        fn = f"T3_{stem}.json"
+        write(fn, cfg(stem, 500))
+        jobs += jobs_for(fn, stem, kind="distill", extra=["--kl-weight", f"{lam:g}"])
+
+    # T3-LS: matched-cap label smoothing, p_bar from t3_cap_check.py
+    if a.p_bar:
+        caps = {"A": float(cap(1.0, a.p_bar))}
+        if a.best_lam:
+            caps["B"] = float(cap(a.best_lam, a.p_bar))
+        print(f"T3-LS: matched-cap label smoothing, p_bar = {a.p_bar}")
+        for tag, c in caps.items():
+            stem = f"LS{tag}"
+            fn = f"T3_{stem}.json"
+            write(fn, cfg(stem, 500))
+            jobs += jobs_for(fn, stem, kind="labelsmooth", extra=["--cap", f"{c:.4f}"])
+    else:
+        print("T3-LS skipped: rerun with --p-bar (and --best-lam) after t3_cap_check.py")
+
+    qp = Path(a.ladder_dir) / "queue_T.json"
+    qp.write_text(json.dumps(jobs, indent=2) + "\n")
+    print(f"wrote configs to {cdir} and {len(jobs)} jobs to {qp}")
+
+
+if __name__ == "__main__":
+    main()

@@ -5,7 +5,8 @@
   py run_queue.py --jobs queue_scale.json --eval-only      # re-evaluate existing adapters (e.g. add the sampling passes later)
   py run_queue.py --jobs queue_scale.json --dry-run
 
-Jobs file: a JSON list. kind "rung" (default) calls run_rung.py; kind "draw" calls train_draw.py; kind "distill" calls train_distill.py.
+Jobs file: a JSON list. kind "rung" (default) calls run_rung.py; kind "draw" calls train_draw.py; kind "distill" calls train_distill.py;
+kind "labelsmooth" calls train_labelsmooth.py (pass "--cap <c>" in "extra").
 A job may carry "extra": ["--skip-eval"] to train only (it is then skipped once its adapter weights exist).
   {"config": "configs/ladder_scale.json", "rung": "R3", "seed": 0}
   {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500", "draw": "draws/RADC500.json", "seed": 0}
@@ -68,6 +69,8 @@ def command(job, a, eval_only=False):
         return [sys.executable, str(ROOT / "train_draw.py"), *cfg, "--rung", job["rung"], "--draw", str(ROOT / job["draw"]), *seed]
     if job.get("kind", "rung") == "distill":
         return [sys.executable, str(ROOT / "train_distill.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
+    if job.get("kind", "rung") == "labelsmooth":
+        return [sys.executable, str(ROOT / "train_labelsmooth.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
     return [sys.executable, str(ROOT / "run_rung.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
 
 
