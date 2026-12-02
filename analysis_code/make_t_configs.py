@@ -1,11 +1,16 @@
-"""Write the configs and the command queue for the cheap training tests (T1, T2, T3, T3-LS).
+"""Write the configs and the command queues for the cheap training tests (T1, T2, T3, T3-LS).
 
 Run from the repository root:   python analysis_code/make_t_configs.py --ladder-dir ladder
 It writes ladder/configs/T*.json in the same style as configs/control.json, configs/lr_low.json and
-configs/distill.json, and ladder/queue_T.json in the repository's own queue format. Run it with the
-repository's runner:
+configs/distill.json, and three queues in the repository's own format:
 
-    python ladder/run_queue.py --jobs queue_T.json --dry-run
+    ladder/queue_T1.json   anchor at the control's setting
+    ladder/queue_T2.json   epoch sweep on R2's draw
+    ladder/queue_T3.json   anchor weight sweep and matched-cap label smoothing
+
+Run them with the repository's own runner, from the repository root:
+
+    python ladder/run_queue.py --jobs queue_T1.json --dry-run
 
 Arm names (never C1 or C2, which are the control's seed folders):
   T1  DISTC, DISTCs1, DISTCs2          anchor at the control's setting (100 items, 10 epochs)
@@ -59,25 +64,25 @@ def main():
     a = ap.parse_args()
     cdir = Path(a.ladder_dir) / "configs"
     cdir.mkdir(parents=True, exist_ok=True)
-    jobs = []
+    queues = {"T1": [], "T2": [], "T3": []}
 
     def write(name, d):
         (cdir / name).write_text(json.dumps(d))
 
     # T1: anchor at the control's setting
     write("T1_distc.json", cfg("DISTC", 100, epochs=10))
-    jobs += jobs_for("T1_distc.json", "DISTC", kind="distill")
+    queues["T1"] += jobs_for("T1_distc.json", "DISTC", kind="distill")
 
     # T2: epoch sweep on R2's draw. EP10 needs checkpoints at epochs 1, 2, 5, 10: check train_rung.py for a save-every option
     write("T2_ep1.json", cfg("EP1", 500, epochs=1))
     write("T2_ep10.json", cfg("EP10", 500, epochs=10))
-    jobs += jobs_for("T2_ep1.json", "EP1") + jobs_for("T2_ep10.json", "EP10")
+    queues["T2"] += jobs_for("T2_ep1.json", "EP1") + jobs_for("T2_ep10.json", "EP10")
 
     # T3: anchor weight sweep at R2's setting
     for lam, stem in [(0.25, "DISTL025"), (0.5, "DISTL05"), (2, "DISTL2"), (4, "DISTL4")]:
         fn = f"T3_{stem}.json"
         write(fn, cfg(stem, 500))
-        jobs += jobs_for(fn, stem, kind="distill", extra=["--kl-weight", f"{lam:g}"])
+        queues["T3"] += jobs_for(fn, stem, kind="distill", extra=["--kl-weight", f"{lam:g}"])
 
     # T3-LS: matched-cap label smoothing, p_bar from t3_cap_check.py
     if a.p_bar:
@@ -89,13 +94,17 @@ def main():
             stem = f"LS{tag}"
             fn = f"T3_{stem}.json"
             write(fn, cfg(stem, 500))
-            jobs += jobs_for(fn, stem, kind="labelsmooth", extra=["--cap", f"{c:.4f}"])
+            queues["T3"] += jobs_for(fn, stem, kind="labelsmooth", extra=["--cap", f"{c:.4f}"])
     else:
         print("T3-LS skipped: rerun with --p-bar (and --best-lam) after t3_cap_check.py")
 
-    qp = Path(a.ladder_dir) / "queue_T.json"
-    qp.write_text(json.dumps(jobs, indent=2) + "\n")
-    print(f"wrote configs to {cdir} and {len(jobs)} jobs to {qp}")
+    total = 0
+    for name, jobs in queues.items():
+        qp = Path(a.ladder_dir) / f"queue_{name}.json"
+        qp.write_text(json.dumps(jobs, indent=2) + "\n")
+        total += len(jobs)
+        print(f"wrote {len(jobs):2d} jobs to {qp}")
+    print(f"configs in {cdir}; {total} jobs in total")
 
 
 if __name__ == "__main__":

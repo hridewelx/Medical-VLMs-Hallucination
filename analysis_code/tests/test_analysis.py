@@ -185,11 +185,14 @@ def test_t3_cap_check_and_configs(fake, tmp_path):
     r = subprocess.run([sys.executable, str(ROOT / "make_t_configs.py"), "--ladder-dir", str(tmp_path / "ladder"), "--p-bar", "0.58", "--best-lam", "2"],
                        capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr
-    q = json.loads((tmp_path / "ladder" / "queue_T.json").read_text())
-    assert any(j["rung"] == "DISTCs2" for j in q)
-    assert any(j.get("extra") == ["--kl-weight", "0.25"] for j in q)
-    assert any(j.get("kind") == "labelsmooth" and j.get("extra") == ["--cap", "0.7900"] for j in q)
-    assert all(j["rung"] not in ("C1", "C2") for j in q)
+    q1 = json.loads((tmp_path / "ladder" / "queue_T1.json").read_text())
+    q2 = json.loads((tmp_path / "ladder" / "queue_T2.json").read_text())
+    q3 = json.loads((tmp_path / "ladder" / "queue_T3.json").read_text())
+    assert any(j["rung"] == "DISTCs2" for j in q1)
+    assert any(j["rung"] == "EP1s2" for j in q2)
+    assert any(j.get("extra") == ["--kl-weight", "0.25"] for j in q3)
+    assert any(j.get("kind") == "labelsmooth" and j.get("extra") == ["--cap", "0.7900"] for j in q3)
+    assert all(j["rung"] not in ("C1", "C2") for j in q1 + q2 + q3)
     cfg = json.loads((tmp_path / "ladder" / "configs" / "T1_distc.json").read_text())
     assert cfg["epochs"] == 10 and cfg["rungs"]["DISTC"] == 100
 

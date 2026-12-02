@@ -86,9 +86,13 @@ smaller. Say in advance that the diagnosis comes from C and the test is at R2.
 - `ladder/run_queue.py`: added `kind: "labelsmooth"` (calls `train_labelsmooth.py`, forwards
   `--cap` from `extra`) and documented it.
 - `ladder/train_labelsmooth.py`: copied from `analysis_code/`.
-- `analysis_code/make_t_configs.py`: now writes `ladder/queue_T.json` in the repository's queue
-  format (27 jobs for T1, T2, T3, T3-LS), so the repository runner is the only runner.
-  `analysis_code/run_queue.py` (the duplicate launcher) was removed.
+- `analysis_code/make_t_configs.py`: now writes `ladder/queue_T1.json`, `queue_T2.json` and
+  `queue_T3.json` in the repository's queue format (27 jobs for T1, T2, T3, T3-LS), as the
+  master plan says, so the repository runner is the only runner. `analysis_code/run_queue.py`
+  (the duplicate launcher) was removed.
+- `analysis_code/make_interpolated_adapters.py`: now takes `--ladder-dir` and writes the scaled
+  adapters, `ladder/configs/A3_interp.json` and `ladder/queue_A3.json` for
+  `run_queue.py --eval-only`, matching the master plan. It skips runs whose adapter is missing.
 - `analysis_code/tests/test_analysis.py`: updated the queue assertion to the JSON format;
   20 tests pass. `ladder/tests`: 52 passed, 7 skipped.
 
