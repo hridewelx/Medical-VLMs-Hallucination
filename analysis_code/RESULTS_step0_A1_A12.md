@@ -41,6 +41,13 @@ bootstrap intervals (which condition on one run) exclude 0 for C's `b`; the seed
 is why the arm-level interval is wide. C's seed 4 is positive on *both* gold-yes and gold-no
 shifts, which is over-confidence, not a prior shift.
 
+The separate gold-group fits (added to the script, as the master plan asks) give arm means:
+C `k` = 2.36 on gold-yes and 2.85 on gold-no, with `b` = +0.42 and -0.82; R2 is 1.27/1.26 and
++0.18/-0.09; DIST500 is 0.99/0.96 and +0.14/+0.10. C's mean shift is much larger in magnitude on
+gold-no items (A1's `shift_gold_no` is -3.06 vs +1.21 on gold-yes), so the added confident errors
+are false-yes. A9 confirms: C raises false-yes by 8.6 to 13.2 points and false-no by 7.2 to 14.6
+points, so this is over-confidence on a yes-biased base, not a uniform yes prior.
+
 ## A12: removable floor split
 
 Five seeds (the three-seed values are in `out/a12/a12_summary.csv`):
