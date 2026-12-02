@@ -13,7 +13,8 @@ Python packages: numpy, pandas, scipy, matplotlib, scikit-learn. A2 and A3 also 
 6. `python analysis_code/make_interpolated_adapters.py --ladder-dir ladder` then
    `python ladder/run_queue.py --jobs queue_A3.json --eval-only` (A3, needs C/R2 adapters)
 7. `python analysis_code/make_t_configs.py` then, from the repository root,
-   `python ladder/run_queue.py --jobs queue_T1.json --dry-run` (also `queue_T2.json`, `queue_T3.json`; GPU tests T1 to T3)
+   `python ladder/run_queue.py --jobs queue_T1.json --dry-run` (also `queue_T2.json`, `queue_T3.json`;
+   GPU tests T1 to T3). The T4/M1 queue is `queue_T4.json` and uses `ladder/train_margin.py`.
 
 Each script takes `--root` (run folders), `--base` (base predictions if not under `--root/R0`), `--arms`, `--seeds`, `--out`.
 
@@ -25,7 +26,8 @@ On 2 Dec the no-GPU scripts were also run on the real `predictions.csv` files; r
 `analysis_code/RESULTS_step0_A1_A12.md`. A5 seed 0 reproduces the committed `primary_table.csv` cw values.
 
 ## What was NOT tested
-- `train_labelsmooth.py` (needs torch, the GPU and the pilot code); its target-mass function is tested, the training patch is not.
+- `train_labelsmooth.py` and `train_margin.py` (need torch, the GPU and the pilot code); their pure functions
+  (target masses, margin penalty, other-answer sets) are tested, the training patches are not.
 - `run_queue.py` on a real queue, and `make_interpolated_adapters.py` main (needs real adapter weights).
 - `a2_update_norm.py` end to end: no adapter weights exist on disk (step 0), though its norm function is tested.
 

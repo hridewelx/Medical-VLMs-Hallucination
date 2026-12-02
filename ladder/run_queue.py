@@ -6,7 +6,8 @@
   py run_queue.py --jobs queue_scale.json --dry-run
 
 Jobs file: a JSON list. kind "rung" (default) calls run_rung.py; kind "draw" calls train_draw.py; kind "distill" calls train_distill.py;
-kind "labelsmooth" calls train_labelsmooth.py (pass "--cap <c>" in "extra").
+kind "labelsmooth" calls train_labelsmooth.py (pass "--cap <c>" in "extra"); kind "margin" calls train_margin.py
+(pass "--margin-weight <w>" in "extra").
 A job may carry "extra": ["--skip-eval"] to train only (it is then skipped once its adapter weights exist).
   {"config": "configs/ladder_scale.json", "rung": "R3", "seed": 0}
   {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500", "draw": "draws/RADC500.json", "seed": 0}
@@ -71,6 +72,8 @@ def command(job, a, eval_only=False):
         return [sys.executable, str(ROOT / "train_distill.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
     if job.get("kind", "rung") == "labelsmooth":
         return [sys.executable, str(ROOT / "train_labelsmooth.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
+    if job.get("kind", "rung") == "margin":
+        return [sys.executable, str(ROOT / "train_margin.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
     return [sys.executable, str(ROOT / "run_rung.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
 
 

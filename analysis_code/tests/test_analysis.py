@@ -19,6 +19,7 @@ from cap import cap, lam_for_cap  # noqa: E402
 from make_interpolated_adapters import scale_lora_B  # noqa: E402
 from synth import make_root  # noqa: E402
 from train_labelsmooth import target_masses  # noqa: E402
+from train_margin import margin_penalty, other_answers  # noqa: E402
 
 
 def test_signed_logit_recovers_p_yes():
@@ -91,6 +92,16 @@ def test_target_masses():
     m = target_masses(11, {5}, {7}, {10, 11, 12, 13}, 0.7)
     assert abs(sum(m.values()) - 1) < 1e-12 and m[11] == 0.7 and len(m) == 4
     assert target_masses(99, {5}, {7}, {10}, 0.8) is None
+
+
+def test_margin_penalty_is_one_sided_and_other_answers():
+    assert margin_penalty(2.0, 1.0) == 1.0
+    assert margin_penalty(1.0, 2.0) == 0.0
+    assert margin_penalty(1.0, 1.0) == 0.0
+    assert other_answers(5, {5, 6}, {7, 8}, {10, 11}) == [7, 8]
+    assert other_answers(7, {5, 6}, {7, 8}, {10, 11}) == [5, 6]
+    assert other_answers(11, {5}, {7}, {10, 11, 12}) == [10, 12]
+    assert other_answers(99, {5}, {7}, {10}) is None
 
 
 def test_lora_norm_matches_direct_product():
@@ -188,11 +199,14 @@ def test_t3_cap_check_and_configs(fake, tmp_path):
     q1 = json.loads((tmp_path / "ladder" / "queue_T1.json").read_text())
     q2 = json.loads((tmp_path / "ladder" / "queue_T2.json").read_text())
     q3 = json.loads((tmp_path / "ladder" / "queue_T3.json").read_text())
+    q4 = json.loads((tmp_path / "ladder" / "queue_T4.json").read_text())
     assert any(j["rung"] == "DISTCs2" for j in q1)
     assert any(j["rung"] == "EP1s2" for j in q2)
     assert any(j.get("extra") == ["--kl-weight", "0.25"] for j in q3)
     assert any(j.get("kind") == "labelsmooth" and j.get("extra") == ["--cap", "0.7900"] for j in q3)
-    assert all(j["rung"] not in ("C1", "C2") for j in q1 + q2 + q3)
+    assert any(j.get("kind") == "margin" and j.get("extra") == ["--margin-weight", "1.0"] for j in q4)
+    assert [j["rung"] for j in q4] == ["M1", "M1s1", "M1s2"]
+    assert all(j["rung"] not in ("C1", "C2") for j in q1 + q2 + q3 + q4)
     cfg = json.loads((tmp_path / "ladder" / "configs" / "T1_distc.json").read_text())
     assert cfg["epochs"] == 10 and cfg["rungs"]["DISTC"] == 100
 

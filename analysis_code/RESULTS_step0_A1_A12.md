@@ -83,25 +83,30 @@ Written prediction (from the plan): cw falls as much as under the anchor and AUR
 pass if raw cw@0.8 is at least 2 points lower than both the best fixed-lambda anchor and the
 matched-cap smoothing arm, in the mean and all three seeds, with accuracy at least base - 0.01.
 
-Caveat: M1 is to be run at R2's setting (500 items), where the effect is milder (`k` 1.29,
-total cw rise 6.3 points) than at C's setting (`k` 2.76, rise 19.5 points). R2's `k` interval
-excludes 1 with five seeds, so the test is not unpowered in principle, but the expected gain is
-smaller. Say in advance that the diagnosis comes from C and the test is at R2.
+Caveat: M1 is to be run at R2's setting (500 items), where the effect is milder (3-seed `k` 1.27,
+lower bound 0.99; total cw rise 6.4 points) than at C's setting (`k` 2.91, rise 18.6 points).
+The five-seed R2 interval excludes 1, so the test is not unpowered in principle, but the expected
+gain is smaller. The pre-registration states in advance that the diagnosis comes from C and the
+test is at R2.
+
+The run is pre-registered in `ladder/PREREG_ADDENDUM_2026-12.md` (tag `prereg-addendum-2026-12`):
+R2's setting, seeds 0 to 2, weight 1.0, 2-point pass rule against the best fixed-lambda anchor and
+the better matched-cap smoothing arm. Code is `ladder/train_margin.py`, queue `queue_T4.json`.
 
 ## Integration changes
 
 - `ladder/run_queue.py`: added `kind: "labelsmooth"` (calls `train_labelsmooth.py`, forwards
-  `--cap` from `extra`) and documented it.
-- `ladder/train_labelsmooth.py`: copied from `analysis_code/`.
-- `analysis_code/make_t_configs.py`: now writes `ladder/queue_T1.json`, `queue_T2.json` and
-  `queue_T3.json` in the repository's queue format (27 jobs for T1, T2, T3, T3-LS), as the
-  master plan says, so the repository runner is the only runner. `analysis_code/run_queue.py`
-  (the duplicate launcher) was removed.
+  `--cap` from `extra`) and `kind: "margin"` (calls `train_margin.py`, forwards `--margin-weight`).
+- `ladder/train_labelsmooth.py` and `ladder/train_margin.py`: copied from `analysis_code/`.
+- `analysis_code/make_t_configs.py`: now writes `ladder/queue_T1.json`, `queue_T2.json`,
+  `queue_T3.json` and `queue_T4.json` in the repository's queue format (30 jobs for T1, T2, T3,
+  T3-LS and T4/M1), as the master plan says, so the repository runner is the only runner.
+  `analysis_code/run_queue.py` (the duplicate launcher) was removed.
 - `analysis_code/make_interpolated_adapters.py`: now takes `--ladder-dir` and writes the scaled
   adapters, `ladder/configs/A3_interp.json` and `ladder/queue_A3.json` for
   `run_queue.py --eval-only`, matching the master plan. It skips runs whose adapter is missing.
-- `analysis_code/tests/test_analysis.py`: updated the queue assertion to the JSON format;
-  20 tests pass. `ladder/tests`: 52 passed, 7 skipped.
+- `analysis_code/tests/test_analysis.py`: updated the queue assertions to the JSON format and added
+  the one-sided margin test. `ladder/tests`: 52 passed, 7 skipped.
 
 ## Still blocked
 

@@ -1,12 +1,13 @@
-"""Write the configs and the command queues for the cheap training tests (T1, T2, T3, T3-LS).
+"""Write the configs and the command queues for the cheap training tests (T1, T2, T3, T3-LS, T4/M1).
 
 Run from the repository root:   python analysis_code/make_t_configs.py --ladder-dir ladder
 It writes ladder/configs/T*.json in the same style as configs/control.json, configs/lr_low.json and
-configs/distill.json, and three queues in the repository's own format:
+configs/distill.json, and four queues in the repository's own format:
 
     ladder/queue_T1.json   anchor at the control's setting
     ladder/queue_T2.json   epoch sweep on R2's draw
     ladder/queue_T3.json   anchor weight sweep and matched-cap label smoothing
+    ladder/queue_T4.json   the T4 variant chosen by the A1/A12 diagnosis (M1)
 
 Run them with the repository's own runner, from the repository root:
 
@@ -17,10 +18,12 @@ Arm names (never C1 or C2, which are the control's seed folders):
   T2  EP1*, EP10*                      epoch sweep on R2's 500-item draw (EP2 is R2 itself)
   T3  DISTL025*, DISTL05*, DISTL2*, DISTL4*   anchor weight sweep at R2's setting (lambda = 1 is DIST500)
   LS  LSA*, LSB*                       matched-cap label smoothing (needs --p-bar, see t3_cap_check.py)
+  T4  M1, M1s1, M1s2                   one-sided margin penalty at R2's setting, weight 1.0
 
-Job kinds used by ladder/run_queue.py: "rung" (default), "draw", "distill", "labelsmooth". The
-labelsmooth kind was added to ladder/run_queue.py for this file; it forwards "--cap <c>" from extra.
-Seeds 1 and 2 get the suffix s1 and s2, as in the existing runs.
+Job kinds used by ladder/run_queue.py: "rung" (default), "draw", "distill", "labelsmooth", "margin".
+The labelsmooth and margin kinds were added to ladder/run_queue.py for this file; they forward
+"--cap <c>" and "--margin-weight <w>" from extra. Seeds 1 and 2 get the suffix s1 and s2, as in the
+existing runs.
 """
 from __future__ import annotations
 
@@ -64,7 +67,7 @@ def main():
     a = ap.parse_args()
     cdir = Path(a.ladder_dir) / "configs"
     cdir.mkdir(parents=True, exist_ok=True)
-    queues = {"T1": [], "T2": [], "T3": []}
+    queues = {"T1": [], "T2": [], "T3": [], "T4": []}
 
     def write(name, d):
         (cdir / name).write_text(json.dumps(d))
@@ -97,6 +100,11 @@ def main():
             queues["T3"] += jobs_for(fn, stem, kind="labelsmooth", extra=["--cap", f"{c:.4f}"])
     else:
         print("T3-LS skipped: rerun with --p-bar (and --best-lam) after t3_cap_check.py")
+
+    # T4: one variant at R2's setting. M1 (one-sided margin penalty) is selected by A1/A12; the weight is
+    # fixed at 1.0 in the pre-registration (a term swap at the anchor's weight, not a sweep).
+    write("T4_m1.json", cfg("M1", 500))
+    queues["T4"] += jobs_for("T4_m1.json", "M1", kind="margin", extra=["--margin-weight", "1.0"])
 
     total = 0
     for name, jobs in queues.items():
