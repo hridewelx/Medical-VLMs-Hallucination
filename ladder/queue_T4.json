@@ -1,0 +1,32 @@
+[
+  {
+    "config": "configs/T4_m1.json",
+    "rung": "M1",
+    "seed": 0,
+    "kind": "margin",
+    "extra": [
+      "--margin-weight",
+      "0.1"
+    ]
+  },
+  {
+    "config": "configs/T4_m1.json",
+    "rung": "M1s1",
+    "seed": 1,
+    "kind": "margin",
+    "extra": [
+      "--margin-weight",
+      "0.1"
+    ]
+  },
+  {
+    "config": "configs/T4_m1.json",
+    "rung": "M1s2",
+    "seed": 2,
+    "kind": "margin",
+    "extra": [
+      "--margin-weight",
+      "0.1"
+    ]
+  }
+]
