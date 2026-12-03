@@ -1,0 +1,20 @@
+[
+  {
+    "config": "configs/T1_distc.json",
+    "rung": "DISTC",
+    "seed": 0,
+    "kind": "distill"
+  },
+  {
+    "config": "configs/T1_distc.json",
+    "rung": "DISTCs1",
+    "seed": 1,
+    "kind": "distill"
+  },
+  {
+    "config": "configs/T1_distc.json",
+    "rung": "DISTCs2",
+    "seed": 2,
+    "kind": "distill"
+  }
+]

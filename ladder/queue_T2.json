@@ -1,0 +1,32 @@
+[
+  {
+    "config": "configs/T2_ep1.json",
+    "rung": "EP1",
+    "seed": 0
+  },
+  {
+    "config": "configs/T2_ep1.json",
+    "rung": "EP1s1",
+    "seed": 1
+  },
+  {
+    "config": "configs/T2_ep1.json",
+    "rung": "EP1s2",
+    "seed": 2
+  },
+  {
+    "config": "configs/T2_ep10.json",
+    "rung": "EP10",
+    "seed": 0
+  },
+  {
+    "config": "configs/T2_ep10.json",
+    "rung": "EP10s1",
+    "seed": 1
+  },
+  {
+    "config": "configs/T2_ep10.json",
+    "rung": "EP10s2",
+    "seed": 2
+  }
+]

@@ -1,0 +1,152 @@
+[
+  {
+    "config": "configs/T3_DISTL025.json",
+    "rung": "DISTL025",
+    "seed": 0,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "0.25"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL025.json",
+    "rung": "DISTL025s1",
+    "seed": 1,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "0.25"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL025.json",
+    "rung": "DISTL025s2",
+    "seed": 2,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "0.25"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL05.json",
+    "rung": "DISTL05",
+    "seed": 0,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "0.5"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL05.json",
+    "rung": "DISTL05s1",
+    "seed": 1,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "0.5"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL05.json",
+    "rung": "DISTL05s2",
+    "seed": 2,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "0.5"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL2.json",
+    "rung": "DISTL2",
+    "seed": 0,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "2"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL2.json",
+    "rung": "DISTL2s1",
+    "seed": 1,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "2"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL2.json",
+    "rung": "DISTL2s2",
+    "seed": 2,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "2"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL4.json",
+    "rung": "DISTL4",
+    "seed": 0,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "4"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL4.json",
+    "rung": "DISTL4s1",
+    "seed": 1,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "4"
+    ]
+  },
+  {
+    "config": "configs/T3_DISTL4.json",
+    "rung": "DISTL4s2",
+    "seed": 2,
+    "kind": "distill",
+    "extra": [
+      "--kl-weight",
+      "4"
+    ]
+  },
+  {
+    "config": "configs/T3_LSA.json",
+    "rung": "LSA",
+    "seed": 0,
+    "kind": "labelsmooth",
+    "extra": [
+      "--cap",
+      "0.7755"
+    ]
+  },
+  {
+    "config": "configs/T3_LSA.json",
+    "rung": "LSAs1",
+    "seed": 1,
+    "kind": "labelsmooth",
+    "extra": [
+      "--cap",
+      "0.7755"
+    ]
+  },
+  {
+    "config": "configs/T3_LSA.json",
+    "rung": "LSAs2",
+    "seed": 2,
+    "kind": "labelsmooth",
+    "extra": [
+      "--cap",
+      "0.7755"
+    ]
+  }
+]
