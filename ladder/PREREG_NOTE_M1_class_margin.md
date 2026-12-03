@@ -70,3 +70,23 @@ block: that would change `report.py` and hence the pin. The exact value is repla
 4. **Section 4, comparator selection.** The `0.6518` accuracy floor that the addendum applies to M1's own pass (lines
 188 to 189) is moved into the comparator's selection (lines 182 to 183), where the addendum states no floor. This can
 only raise the selected comparator's cw@0.8.
+
+## 7. Decision, 2026-12-03: T3 main is cut; the addendum's fallback baselines apply
+
+T3 main is cut by the user. Per addendum line 185, baseline (a) is DIST500 (lambda = 1) and baseline (b) is `LSA` at
+the lambda = 1 cap. `LSB` is not run, so (b) is the fallback LSA alone and is labelled that way wherever it is cited.
+
+Rationale: seed 0 of the 0.10 arm already misses (a) by 1.4981 pp against the 2.0 pp bar, so that arm cannot pass
+whatever (b) turns out to be; the T3 sweep is 15 jobs and 40 to 54 h per PENDING_ARMS.md, against roughly 31 min for
+LSA seed 0; and the only live question is whether full conformance has a reachable bar, which needs (b) alone.
+
+Cap: the queue cap is 0.7755. RESULTS_step0_A1_A12.md:121 gives `p_bar = 0.551` from the R2 training half and calls
+the resulting cap 0.776, saying not to treat it as final until T3-0 runs. The exact 0.551002 is not recorded anywhere.
+The cap is provisional and is cited as the queue cap, not as a derived exact value.
+
+Scope: this is closed-form LSA, not the registered LSA. The 500 rung contains no MC letter records (answer_rows_by_label
+is yes/no only), so only yes/no rows are smoothed and the addendum's per-token multi-token clause is unimplemented.
+The smoothing's valid-token sets are a strict subset of evaluation's (' YES' = 14080 and ' NO' = 5664 missing); every
+missing id is a variant of its own class, so class-level mass is unchanged, and `label_smoothing.answer_rows == 506`
+is the tripwire for any row it actually costs. The LSA run's own block records cap, answer_rows, tokenizer and
+script_sha256 in `LSA/train.json`.
