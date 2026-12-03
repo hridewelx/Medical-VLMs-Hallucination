@@ -40,3 +40,33 @@ so a weight of 1 means the same per-token weight for the anchor and for M1.
 ## 5. Information available when this note was written
 
 The T3-0 measurement on the 232 training items (base, R2RT and DIST500 aggregates, training-item quantities only), the A1 and A12 results, and the anchor's battery results. No M1 battery result exists. The lambda in 3.5 used the base masses from T3-0 and nothing from any M1 run.
+
+## 6. Erratum, 2026-12-03, recorded after seed 0 and before seeds 1 to 2
+
+Status: this note is not edited in place. The original text above stands as written; the corrections below supersede it.
+The frozen addendum is untouched at tag `prereg-addendum-2026-12` (commit `045d5a1`). No code, config or queue changed,
+so seed 0's `script_sha256 08072a9cfdff3f66` still pins it.
+
+1. **Line 7 is false about the addendum.** The addendum fixes the normalisation at `mean_over_answers` (line 162), the
+weight at **lambda = 1.0** (lines 169 to 170 and 204), and the comparator at the lowest mean cw@0.8 among lambda in
+{0.25, 0.5, 2, 4} with DIST500 (lambda = 1) in the set (lines 182 to 183). This note changes all three, so they were
+not open.
+
+2. **Line 29 misattributes the teacher's mode.** The addendum specifies only that `m_base` comes from the same network
+with the adapter disabled (lines 165 to 166); it names no mode. The run records `teacher_in_eval_mode: false` and
+`base_dropout_found: []`, i.e. the teacher pass ran in training mode. Numerically identical here because the base path
+contains no dropout.
+
+3. **Sections 3.5 and 5, population.** The penalised set is 506 rows over the two epochs, 253 per epoch, not the 232
+PathVQA closed items quoted above; about 21 rows per epoch are non-PathVQA binary items from the draw. The penalty
+denominator is not recorded in `train.json`. It is bounded: `pilot/src/common.py:87-90` supervises exactly
+`answer + <|im_end|>` per sequence, so all 1,000 sequences contribute at least 2 supervised tokens and `n_sup >= 2,000`
+over the two epochs. The registered formula weights each answer row at `1/506`; the run weights it at `0.1/n_sup`, so
+its per-row coefficient is `n_sup/50.6 >= 39.5x` smaller — roughly 45 to 50 times once multi-token answers are counted.
+`0.1002` therefore cannot be re-derived from the 232-item numbers quoted here. `n_sup` is not added to the `margin`
+block: that would change `report.py` and hence the pin. The exact value is replayable offline from the pinned draw
+(`pool_sha256`, seed), and the same number applies to seeds 1 and 2, since the draw and code are identical.
+
+4. **Section 4, comparator selection.** The `0.6518` accuracy floor that the addendum applies to M1's own pass (lines
+188 to 189) is moved into the comparator's selection (lines 182 to 183), where the addendum states no floor. This can
+only raise the selected comparator's cw@0.8.
