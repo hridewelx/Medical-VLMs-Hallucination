@@ -90,3 +90,32 @@ The smoothing's valid-token sets are a strict subset of evaluation's (' YES' = 1
 missing id is a variant of its own class, so class-level mass is unchanged, and `label_smoothing.answer_rows == 506`
 is the tripwire for any row it actually costs. The LSA run's own block records cap, answer_rows, tokenizer and
 script_sha256 in `LSA/train.json`.
+
+## 8. LSA run, 2026-12-03 (recorded 2026-12-04): fallback (b) measured, conformance foreclosed
+
+The LSA run completed: training wrote at 23:31 and the greedy eval at 23:47, battery 3471/3471, `partial: false`.
+An earlier attempt that evening died during model load (the terminal shows KeyboardInterrupt and then a missing
+adapter and train.json); the completed run followed it. Nothing was lost to the power cut.
+
+Train (`LSA/train.json`): 500 examples, 2 epochs, composition {PathVQA 449, SLAKE 50, VQA-RAD 1}, `pool_sha256`
+identical to M1's, `label_smoothing` = cap 0.7755, `answer_rows` 512, `script_sha256` 4353da1463f8cde3.
+
+The gate came back 512, not 506. The counters differ in one condition: `m1/margin.py:47` requires the supervised
+span to be exactly [answer token, <|im_end|>], while `train_labelsmooth.py:100-110` only requires the first
+supervised token to be in the valid set. The six extra rows are therefore multi-token answers whose first token is a
+class token, which the registered instrument excludes; rows whose gold token is a variant missing from the smoothing
+set (' YES' 14080, ' NO' 5664) pull the other way, so the net +6 understates the multi-token count. Six rows in
+1,000 cannot move a 1.93% cw@0.8 by 2 pp, and the eval measures the trained adapter on all 3,471 items regardless.
+The run is used as fallback (b) with this caveat; no re-run.
+
+Constrained instrument, `LSA/eval/report_overall.csv`, row `token_prob_constrained` (n = 3,471): acc 0.687986,
+mean conf 0.687174, cw@0.8 0.019303, AUROC 0.714954.
+
+Against this, the 0.10 arm's 0.037453 is 1.815 pp worse. The conformance targets are min(0.052434, 0.019303) -
+0.02 = -0.0007 for seed 0 and min(0.051090, LSA_mean) - 0.02 < 0 for the mean, since LSA_mean is at most the
+seed-0 value. A negative target cannot be met, so full conformance is foreclosed and no further GPU work is
+warranted. `LSB` cannot change this: (b) is the lower of the two arms, so an unrun LSB can only lower the target.
+
+M1 closes as a declared-deviation pilot. It beats plain CE (R2RT) by 7.145 pp and DIST500 by 1.498 pp, but label
+smoothing at the same cap beats it by 1.815 pp, and the pass rule's 2 pp bar against both baselines is not met.
+Acc 0.669548 and AUROC 0.725835 clear their floors (0.6518, 0.7121); the per-seed comparison does not.
