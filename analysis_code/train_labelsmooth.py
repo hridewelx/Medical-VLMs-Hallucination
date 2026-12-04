@@ -128,7 +128,7 @@ def main():
     ap.add_argument("--skip-eval", action="store_true")
     own, rest = ap.parse_known_args()
     assert 0 < own.cap < 1, "--cap must be between 0 and 1"
-    from config import setup
+    from config import setup, SUPPORTED_SEEDS
 
     def extra(p):
         p.add_argument("--rung", required=True)
@@ -140,7 +140,7 @@ def main():
     if args.seed is not None:
         if cfg.seeds is not None:
             assert args.seed in cfg.seeds
-        assert args.seed in (0, 1, 2)
+        assert args.seed in SUPPORTED_SEEDS
         cfg.seed = args.seed
     stats = install_smoothing(paths.pilot, own.cap, own.tokenizer, own.mc_letters)
     print(f"label smoothing: cap {own.cap}, remaining mass shared by the other valid answers")
