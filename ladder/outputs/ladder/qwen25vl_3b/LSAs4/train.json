@@ -1,0 +1,45 @@
+{
+  "seed": 4,
+  "n_train": 500,
+  "epochs": 2,
+  "accum": 16,
+  "lr": 0.0001,
+  "rank": 16,
+  "max_visual_tokens": 256,
+  "dtype": "torch.bfloat16",
+  "micro_steps": 1000,
+  "sec_per_example": 1.07,
+  "examples_per_sec": 0.937,
+  "tokens_per_sec": 263.6,
+  "mean_seq_len": 281.5,
+  "first_epoch_loss": 1.6313,
+  "last_epoch_loss": 1.0867,
+  "peak_allocated_gb": 8.15,
+  "peak_reserved_gb": 10.25,
+  "rung": "LSAs4",
+  "composition": {
+    "PathVQA": 449,
+    "SLAKE": 50,
+    "VQA-RAD": 1
+  },
+  "composition_requested": {
+    "SLAKE": 0.1
+  },
+  "pool_sha256": "d8d53724515c0769afa32622c2939fce97c6a2810a03a02ff01be9b9bb968fa0",
+  "pilot_src": {
+    "cli.py": "f4d6234de063de58",
+    "common.py": "651b619a3df6b27c"
+  },
+  "first_ids": [
+    "PathVQA|train-18939",
+    "PathVQA|train-13866",
+    "PathVQA|train-3356"
+  ],
+  "optimizer_steps": 63,
+  "label_smoothing": {
+    "cap": 0.7755,
+    "answer_rows": 552,
+    "tokenizer": "Qwen/Qwen2.5-VL-3B-Instruct",
+    "script_sha256": "c38c7e84a720be0d"
+  }
+}
