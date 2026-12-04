@@ -91,31 +91,25 @@ missing id is a variant of its own class, so class-level mass is unchanged, and 
 is the tripwire for any row it actually costs. The LSA run's own block records cap, answer_rows, tokenizer and
 script_sha256 in `LSA/train.json`.
 
-## 8. LSA run, 2026-12-03 (recorded 2026-12-04): fallback (b) measured, conformance foreclosed
+## 8. LSA run: fallback (b) measured, conformance foreclosed
 
-The LSA run completed: training wrote at 23:31 and the greedy eval at 23:47, battery 3471/3471, `partial: false`.
-An earlier attempt that evening died during model load (the terminal shows KeyboardInterrupt and then a missing
-adapter and train.json); the completed run followed it. Nothing was lost to the power cut.
+The LSA run completed: battery 3471/3471, `partial: false`; an earlier attempt that evening died during model load, and nothing was lost to the power cut. Train (`LSA/train.json`): 500 examples, 2 epochs, composition {PathVQA 449, SLAKE 50, VQA-RAD 1}, `pool_sha256` identical to M1's, cap 0.7755, `answer_rows` 512, script `4353da1463f8cde3`.
 
-Train (`LSA/train.json`): 500 examples, 2 epochs, composition {PathVQA 449, SLAKE 50, VQA-RAD 1}, `pool_sha256`
-identical to M1's, `label_smoothing` = cap 0.7755, `answer_rows` 512, `script_sha256` 4353da1463f8cde3.
+The gate came back 512, not 506. The counters differ in one condition: `m1/margin.py:47` requires the supervised span to be exactly [answer token, <|im_end|>], while `analysis_code/train_labelsmooth.py:100-110` only requires the first supervised token to be in the valid set. The six extra rows are presumably multi-token answers whose first token is a class token, which the registered instrument excludes; rows whose gold token is a variant missing from the smoothing set (' YES' 14080, ' NO' 5664) pull the other way, so the net +6 understates the multi-token count. Six rows in 1,000 cannot account for a 2 pp move in a 1.93% cw@0.8, and the eval measures the trained adapter on all 3,471 items regardless.
 
-The gate came back 512, not 506. The counters differ in one condition: `m1/margin.py:47` requires the supervised
-span to be exactly [answer token, <|im_end|>], while `train_labelsmooth.py:100-110` only requires the first
-supervised token to be in the valid set. The six extra rows are therefore multi-token answers whose first token is a
-class token, which the registered instrument excludes; rows whose gold token is a variant missing from the smoothing
-set (' YES' 14080, ' NO' 5664) pull the other way, so the net +6 understates the multi-token count. Six rows in
-1,000 cannot move a 1.93% cw@0.8 by 2 pp, and the eval measures the trained adapter on all 3,471 items regardless.
-The run is used as fallback (b) with this caveat; no re-run.
+Constrained instrument, `LSA/eval/report_overall.csv` row `token_prob_constrained` (n = 3,471):
+- seed 0: acc 0.687986, mean conf 0.687174, cw@0.8 0.019303, AUROC 0.714954;
+- seed 1: acc 0.663786, mean conf 0.686690, cw@0.8 0.024777, AUROC 0.717167;
+- seed 2: acc 0.679055, mean conf 0.694589, cw@0.8 0.023048, AUROC 0.725814.
 
-Constrained instrument, `LSA/eval/report_overall.csv`, row `token_prob_constrained` (n = 3,471): acc 0.687986,
-mean conf 0.687174, cw@0.8 0.019303, AUROC 0.714954.
+Mean cw@0.8 0.022376 (0.280 pp SD), mean acc 0.676942, mean AUROC 0.719312. DIST500 over five seeds is 0.048401 cw@0.8 (0.502 pp SD); paired on seeds 0-2, LSA is lower by 3.31, 3.03 and 2.28 pp. Because LSA is below DIST500 in every seed, LSA is the binding baseline: clearing LSA implies clearing DIST500. The pass rule still requires both.
 
-Against this, the 0.10 arm's 0.037453 is 1.815 pp worse. The conformance targets are min(0.052434, 0.019303) -
-0.02 = -0.0007 for seed 0 and min(0.051090, LSA_mean) - 0.02 < 0 for the mean, since LSA_mean is at most the
-seed-0 value. A negative target cannot be met, so full conformance is foreclosed and no further GPU work is
-warranted. `LSB` cannot change this: (b) is the lower of the two arms, so an unrun LSB can only lower the target.
+M1 seed 0 (weight 0.10, one seed): cw@0.8 0.037453, acc 0.669548, AUROC 0.725835.
 
-M1 closes as a declared-deviation pilot. It beats plain CE (R2RT) by 7.145 pp and DIST500 by 1.498 pp, but label
-smoothing at the same cap beats it by 1.815 pp, and the pass rule's 2 pp bar against both baselines is not met.
-Acc 0.669548 and AUROC 0.725835 clear their floors (0.6518, 0.7121); the per-seed comparison does not.
+**Closure.** The pass rule (addendum:187-192) needs M1 at least 2 points below both baselines, in the mean and in all three seeds, paired. Against (a) DIST500 seed 0 it would need 0.032434 and has 0.037453 (0.50 pp above). Against (b) LSA seed 0 it would need -0.000697, which no error rate can satisfy. The seed-0 miss already forecloses the pass; the mean target against (b) is +0.002376, and M1's mean was not measured. The result is no gain from the modification; no further GPU work is warranted.
+
+**Deviations.** Weight 0.10 against the registered lambda = 1.0; the margin is class-level (logsumexp over the gold class against the best other class) rather than the registered token-level log p(gold) (addendum:162-163); the penalty is normalised by supervised tokens rather than averaged over answer rows; the teacher is adapter-off as registered. The registered lambda = 1.0 T4 arm was never run, so T4 as registered is untested, not failed. The penalty is about an order of magnitude weaker than registered from the weight alone, and weaker again under the normalisation - the unit must be stated when comparing.
+
+**Comparator caveats.** LSA smooths yes/no rows only, and the multi-token clause in the registered instrument is not implemented. The cap 0.7755 is provisional (the registered T3-0 500-item check was not run). 512 against 506 answer rows reflects the span condition structurally, not measured agreement. Realised strength is not matched: at seed 0 mean confidence is 0.687174 for LSA, 0.735615 for DIST500 and 0.728262 for the base (recorded, not re-derived here); over the measured seeds the means are 0.689484 and 0.733366. The M1 consistency file covers 463 of the 1,001 C1k items and is not citable.
+
+M1 closes as a declared-deviation pilot: it beats plain CE (R2RT) by 7.145 pp and DIST500 by 1.498 pp, but label smoothing beats it by 1.815 pp; accuracy and AUROC clear their floors (0.6518, 0.7121) and the paired pass rule does not.
