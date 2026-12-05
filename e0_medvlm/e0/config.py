@@ -18,6 +18,13 @@ MODEL_REGISTRY = {
     "qwen25vl_3b": dict(hf="Qwen/Qwen2.5-VL-3B-Instruct", kind="qwen", fp16_ok=True),
     "gemma3_4b_it": dict(hf="google/gemma-3-4b-it", kind="auto", fp16_ok=False),
     "medgemma_4b_it": dict(hf="google/medgemma-4b-it", kind="auto", fp16_ok=False),
+    # D1 screen candidates. Zero-shot screen only: ladder/screen_d1.py reads the optional keys, e0's Runner ignores them.
+    # call_kw: processor-call kwargs that keep one global view per image, so visual tokens stay comparable to Qwen's 256 cap.
+    "smolvlm2_2b": dict(hf="HuggingFaceTB/SmolVLM2-2.2B-Instruct", kind="auto", fp16_ok=False, call_kw=dict(do_image_splitting=False)),
+    "internvl3_2b": dict(hf="OpenGVLab/InternVL3-2B-hf", kind="auto", fp16_ok=False, call_kw=dict(crop_to_patches=False)),
+    "qwen25vl_7b": dict(hf="Qwen/Qwen2.5-VL-7B-Instruct", kind="qwen", fp16_ok=True),
+    # same weights in 4-bit NF4 through bitsandbytes (pinned in requirements-lock.txt); the bf16 weights alone are about 15.4 GiB
+    "qwen25vl_7b_nf4": dict(hf="Qwen/Qwen2.5-VL-7B-Instruct", kind="qwen", fp16_ok=True, quant="nf4"),
 }
 
 
