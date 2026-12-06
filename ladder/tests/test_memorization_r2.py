@@ -30,10 +30,18 @@ def test_r2_borderline_headline_uses_both_readings():
     v = M.verdict({"conf": 0.0566, "acc": 0.1767},
                   did(conf=(0.0363, -0.0006, 0.0688),
                       auroc=(0.2802, 0.1618, 0.4011),
-                      cw08=(-0.0948, -0.1557, -0.0367)))
+                      cw08=(-0.0948, -0.1557, -0.0367)),
+                  raw_ci={"conf": (0.0327, 0.0802)})
     assert v["headline"].startswith("BORDERLINE ON LEVEL")
     assert "+0.036 [-0.001, +0.069]" in v["headline"]
-    assert v["reads"]["conf"].startswith("borderline")
+    assert v["reads"]["conf"] == ("borderline (DiD interval includes 0; raw gap "
+                                  "+0.0566 [0.0327, 0.0802])")
+
+
+def test_borderline_without_raw_ci_omits_the_interval():
+    v = M.verdict({"conf": 0.0566, "acc": 0.1767},
+                  did(auroc=(0.2802, 0.1618, 0.4011), cw08=(-0.0948, -0.1557, -0.0367)))
+    assert v["reads"]["conf"] == "borderline (DiD interval includes 0; raw gap +0.0566)"
 
 
 def test_negative_conf_did_is_never_called_memorization():

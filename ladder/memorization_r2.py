@@ -177,7 +177,7 @@ def excludes_zero(t):
     return t[1] > 0 or t[2] < 0
 
 
-def verdict(raw, did):
+def verdict(raw, did, raw_ci=None):
     """raw: {metric: R2RT train-minus-held-out gap}. did: {metric: (point, lo, hi)} for R2RT minus R0."""
     read = {}
     for k in ("conf", "acc", *SECONDARY):
@@ -193,8 +193,11 @@ def verdict(raw, did):
                     f"{conf_t[0]:+.3f} [{conf_t[1]:+.3f}, {conf_t[2]:+.3f}]; "
                     "item-specific " + "/".join(METRIC_LABEL[k] for k in secondary)
                     + " effect excludes zero, same pattern as S1000.")
-        read["conf"] = ("borderline (DiD interval includes 0; raw gap "
-                        f"{raw['conf']:+.4f})")
+        raw_gap = f"{raw['conf']:+.4f}"
+        if raw_ci and "conf" in raw_ci:
+            lo, hi = raw_ci["conf"]
+            raw_gap += f" [{lo:.4f}, {hi:.4f}]"
+        read["conf"] = f"borderline (DiD interval includes 0; raw gap {raw_gap})"
     elif any(excludes_zero(did[k]) for k in ["conf", *SECONDARY]):
         headline = ("NO CONFIDENCE INFLATION ON TRAINED ITEMS, BUT AN ITEM-SPECIFIC EFFECT ON "
                     + "/".join(k for k in ["conf", *SECONDARY] if excludes_zero(did[k]))
@@ -263,7 +266,7 @@ def cmd_table(paths):
                 lo, hi = ci(vals[(m, s, k)])
                 rec.update({k: round(point[(m, s)][k], 4), f"{k}_lo": round(lo, 4), f"{k}_hi": round(hi, 4)})
             rows.append(rec)
-    grows, raw, did_pt = [], {}, {}
+    grows, raw, did_pt, raw_ci = [], {}, {}, {}
     for m in MODELS:
         for k in METRICS:
             lo, hi = ci(gaps[(m, k)])
@@ -272,6 +275,7 @@ def cmd_table(paths):
                           "note": "train minus held-out; image-cluster bootstrap"})
             if m == RETRAIN:
                 raw[k] = g
+                raw_ci[k] = (lo, hi)
     for k in METRICS:
         lo, hi = ci(did[k])
         g = (point[(RETRAIN, "train")][k] - point[(RETRAIN, "heldout")][k]
@@ -281,8 +285,8 @@ def cmd_table(paths):
                       "hi": round(hi, 4), "note": "difference-in-differences; positive = larger gap than R0"})
     pd.DataFrame(rows).to_csv(mem / "memorization_table.csv", index=False)
     pd.DataFrame(grows).to_csv(mem / "memorization_gaps.csv", index=False)
-    v = verdict(raw, did_pt)
-    (mem / "verdict.json").write_text(json.dumps(v, indent=2) + "\n", encoding="utf-8")
+    v = verdict(raw, did_pt, raw_ci)
+    (mem / "verdict.json").write_text(json.dumps(v, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(pd.DataFrame(rows).to_string(index=False)); print()
     print(pd.DataFrame(grows).to_string(index=False)); print()
     print(json.dumps(v, indent=2))
