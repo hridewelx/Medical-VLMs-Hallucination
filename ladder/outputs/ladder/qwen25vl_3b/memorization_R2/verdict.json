@@ -1,7 +1,7 @@
 {
-  "headline": "NO CONFIDENCE INFLATION ON TRAINED ITEMS, BUT AN ITEM-SPECIFIC EFFECT ON auroc/cw08. Report it; the title cannot say 'not a memory effect'.",
+  "headline": "BORDERLINE ON LEVEL: confidence DiD +0.036 [-0.001, +0.069]; item-specific AUROC/cw@0.8 effect excludes zero, same pattern as S1000.",
   "reads": {
-    "conf": "null (interval includes 0)",
+    "conf": "borderline (DiD interval includes 0; raw gap +0.0566 [0.0327, 0.0802])",
     "acc": "null (interval includes 0)",
     "auroc": "excludes 0: higher on trained items, relative to R0",
     "cw08": "excludes 0: lower on trained items, relative to R0"

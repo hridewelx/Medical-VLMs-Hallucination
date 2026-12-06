@@ -20,9 +20,20 @@ def test_memorization_needs_ci_above_zero_and_the_minimum_size():
     assert small["headline"].startswith("NO CONFIDENCE INFLATION")
 
 
-def test_secondary_endpoint_alone_blocks_the_not_a_memory_effect_claim():
+def test_secondary_endpoint_alone_marks_level_borderline():
     v = M.verdict(RAW, did(auroc=(0.157, 0.073, 0.245), cw08=(-0.055, -0.095, -0.018)))
-    assert "auroc/cw08" in v["headline"] and "cannot say" in v["headline"]
+    assert v["headline"].startswith("BORDERLINE ON LEVEL")
+    assert "AUROC/cw@0.8" in v["headline"] and "same pattern as S1000" in v["headline"]
+
+
+def test_r2_borderline_headline_uses_both_readings():
+    v = M.verdict({"conf": 0.0566, "acc": 0.1767},
+                  did(conf=(0.0363, -0.0006, 0.0688),
+                      auroc=(0.2802, 0.1618, 0.4011),
+                      cw08=(-0.0948, -0.1557, -0.0367)))
+    assert v["headline"].startswith("BORDERLINE ON LEVEL")
+    assert "+0.036 [-0.001, +0.069]" in v["headline"]
+    assert v["reads"]["conf"].startswith("borderline")
 
 
 def test_negative_conf_did_is_never_called_memorization():

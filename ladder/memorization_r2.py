@@ -61,6 +61,7 @@ BATTERY_PRED_AGREE = 0.97     # share of battery items with the same constrained
 WORK_ORDER_CONF_GAP, WORK_ORDER_ACC_GAP = 0.10, 0.10   # the original raw-gap rule, kept for comparison only
 MEM_CONF_DID = 0.05           # DiD(conf) CI above 0 AND point >= this: memorization signature
 SECONDARY = ["auroc", "cw08"]  # item-specific sharpening shows up here first (it did for S1000)
+METRIC_LABEL = {"auroc": "AUROC", "cw08": "cw@0.8"}
 
 
 def extra(ap):
@@ -184,8 +185,16 @@ def verdict(raw, did):
         read[k] = ("null (interval includes 0)" if not excludes_zero(t)
                    else f"excludes 0: {'higher' if t[0] > 0 else 'lower'} on trained items, relative to R0")
     conf_t = did["conf"]
+    secondary = [k for k in SECONDARY if excludes_zero(did[k])]
     if conf_t[1] > 0 and conf_t[0] >= MEM_CONF_DID:
         headline = "MEMORIZATION SIGNATURE: confidence is raised on trained items beyond R0's offset. Section 8 must be rewritten, not softened."
+    elif conf_t[2] > 0 and conf_t[1] <= 0 and secondary:
+        headline = ("BORDERLINE ON LEVEL: confidence DiD "
+                    f"{conf_t[0]:+.3f} [{conf_t[1]:+.3f}, {conf_t[2]:+.3f}]; "
+                    "item-specific " + "/".join(METRIC_LABEL[k] for k in secondary)
+                    + " effect excludes zero, same pattern as S1000.")
+        read["conf"] = ("borderline (DiD interval includes 0; raw gap "
+                        f"{raw['conf']:+.4f})")
     elif any(excludes_zero(did[k]) for k in ["conf", *SECONDARY]):
         headline = ("NO CONFIDENCE INFLATION ON TRAINED ITEMS, BUT AN ITEM-SPECIFIC EFFECT ON "
                     + "/".join(k for k in ["conf", *SECONDARY] if excludes_zero(did[k]))
