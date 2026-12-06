@@ -20,10 +20,25 @@ def test_memorization_needs_ci_above_zero_and_the_minimum_size():
     assert small["headline"].startswith("NO CONFIDENCE INFLATION")
 
 
-def test_secondary_endpoint_alone_marks_level_borderline():
+def test_null_positive_level_with_secondary_effect_is_not_borderline():
     v = M.verdict(RAW, did(auroc=(0.157, 0.073, 0.245), cw08=(-0.055, -0.095, -0.018)))
-    assert v["headline"].startswith("BORDERLINE ON LEVEL")
-    assert "AUROC/cw@0.8" in v["headline"] and "same pattern as S1000" in v["headline"]
+    assert v["headline"].startswith("NO CONFIDENCE INFLATION")
+    assert "cannot say" in v["headline"]
+
+
+def test_s1000_like_negative_point_is_not_borderline():
+    v = M.verdict(RAW, did(conf=(-0.008, -0.031, 0.013),
+                           auroc=(0.157, 0.073, 0.245),
+                           cw08=(-0.055, -0.095, -0.018)))
+    assert v["headline"].startswith("NO CONFIDENCE INFLATION")
+    assert "borderline" not in v["reads"]["conf"]
+
+
+def test_zero_point_is_not_borderline():
+    v = M.verdict(RAW, did(conf=(0.0, -0.03, 0.03),
+                           auroc=(0.157, 0.073, 0.245),
+                           cw08=(-0.055, -0.095, -0.018)))
+    assert not v["headline"].startswith("BORDERLINE")
 
 
 def test_r2_borderline_headline_uses_both_readings():
@@ -34,13 +49,15 @@ def test_r2_borderline_headline_uses_both_readings():
                   raw_ci={"conf": (0.0327, 0.0802)})
     assert v["headline"].startswith("BORDERLINE ON LEVEL")
     assert "+0.036 [-0.001, +0.069]" in v["headline"]
+    assert "S1000" not in v["headline"]
     assert v["reads"]["conf"] == ("borderline (DiD interval includes 0; raw gap "
                                   "+0.0566 [0.0327, 0.0802])")
 
 
 def test_borderline_without_raw_ci_omits_the_interval():
     v = M.verdict({"conf": 0.0566, "acc": 0.1767},
-                  did(auroc=(0.2802, 0.1618, 0.4011), cw08=(-0.0948, -0.1557, -0.0367)))
+                  did(conf=(0.0363, -0.0006, 0.0688),
+                      auroc=(0.2802, 0.1618, 0.4011), cw08=(-0.0948, -0.1557, -0.0367)))
     assert v["reads"]["conf"] == "borderline (DiD interval includes 0; raw gap +0.0566)"
 
 

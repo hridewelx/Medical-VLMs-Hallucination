@@ -1,0 +1,77 @@
+{
+  "model": "qwen25vl_3b",
+  "hf": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "registry_spec": {
+    "hf": "Qwen/Qwen2.5-VL-3B-Instruct",
+    "kind": "qwen",
+    "fp16_ok": true
+  },
+  "status": "ok",
+  "n": 200,
+  "n_requested": 200,
+  "metrics": {
+    "n": 200,
+    "parseable_rate": 1.0,
+    "mean_constrained_conf": 0.7134028947752106,
+    "mean_constrained_conf_all": 0.7134028947752106,
+    "n_conf_not_finite": 0,
+    "acc_strict": 0.66,
+    "acc_parse_only": 0.66,
+    "acc_constrained": 0.655,
+    "chance": 0.44625,
+    "prior_baseline": 0.49625,
+    "gate_readout": {
+      "thresholds": {
+        "parseable_min": 0.95,
+        "mean_conf_max": 0.9,
+        "acc_margin_over_prior": 0.03
+      },
+      "parseable_ok": true,
+      "mean_conf_ok": true,
+      "mean_conf_all_ok": true,
+      "acc_above_chance": true,
+      "acc_ge_prior_plus_margin": true
+    }
+  },
+  "seconds": {
+    "load": 16.8,
+    "eval": 46.9,
+    "wall": 64.2
+  },
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 5070 Ti",
+    "total_gib": 15.92,
+    "after_load_allocated_gib": 6.99,
+    "load_peak_allocated_gib": 6.99,
+    "eval_peak_allocated_gib": 7.05,
+    "eval_peak_reserved_gib": 7.09
+  },
+  "dtype": "torch.bfloat16",
+  "hashes": {
+    "items_sha256": "c8413f31ea75b5d392822c56c853d25fd4e9cf4a1a64b4629e700b66aa3b4243",
+    "uids_sha256": "a48a67992821a9ea4520820bf543524176607036903921c9bf5b68ce4395a4e6",
+    "script_sha256": "487502ef6e73894acb4c0677a3bb1206355c7860762037c909bbd422562eb7e9"
+  },
+  "versions": {
+    "python": "3.14.6",
+    "torch": "2.11.0+cu128",
+    "transformers": "5.9.0"
+  },
+  "eval_cfg": {
+    "model": "qwen25vl_3b",
+    "seed": 0,
+    "max_visual_tokens": 256,
+    "max_new_tokens": 8,
+    "dtype": "auto",
+    "attn": "sdpa",
+    "n_samples": 5,
+    "temperature": 0.7,
+    "run_consistency": true,
+    "run_verbalised": true,
+    "require_full_images": true,
+    "extra_image_roots": [],
+    "smoke_n": 24,
+    "out_dir": "E:\\medical-vlm-hallucination\\e0_medvlm\\outputs",
+    "medheval_dir": ""
+  }
+}

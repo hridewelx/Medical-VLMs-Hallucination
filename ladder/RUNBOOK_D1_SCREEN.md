@@ -1,6 +1,6 @@
 # D1 screen runbook (lab PC)
 
-Everything below runs on the lab PC with `py`. Nothing here trains an adapter or touches committed outputs. Each command is a
+Everything below runs on the lab PC with `py`. Nothing here saves an adapter or changes committed outputs. Each command is a
 fresh process, so a failed run leaves no GPU memory behind. The harness is `ladder/screen_d1.py`, the LoRA check is
 `ladder/smoke_lora_d1.py`, and the decision is made in `ladder/D1_DECISION.md` after the numbers are pasted back.
 
@@ -8,7 +8,7 @@ This file lives in `ladder/` and not in `docs/` because `docs/` is in `.gitignor
 
 ## 1. Get the branch
 
-The screen ran on a `d1-screen` branch that has since been merged into `main` and deleted, so the checkout is `main`.
+The screen ran on a `d1-screen` branch that has since been rebased into `main`; the branch is no longer on the remote, so the checkout is `main`.
 
 ```powershell
 cd E:\medical-vlm-hallucination
@@ -71,7 +71,7 @@ py screen_d1.py --model qwen3vl_2b
 
 Qwen2.5-VL-7B and its NF4 entry stay in the registry but are not part of this screen order; they are a scale probe, not a
 second family. The bf16 key is expected to exhaust this card: about 8.29 billion parameters at 2 bytes is about 15.4 GiB of
-weights against roughly 15.9 GiB available, so run it by key only to confirm that. An out-of-memory run still writes a
+weights against about 16 GiB total on the RTX 5070 Ti, so run it by key only to confirm that. An out-of-memory run still writes a
 `summary.json` with `status` naming the stage.
 
 ## 6. LoRA smoke test (20 steps, batch 1, gradient checkpointing)
@@ -96,7 +96,7 @@ the model: `pilot/src/common.py` and `ladder/config.py` are Qwen-3B-only, so the
 
 Paste, per model, the `PASTE:` and `gate readout:` console lines from step 4 and 5 and the `PASTE:` line from step 6. The full
 files are in `ladder\outputs\screen_d1\<model>_200_seed0\` (`summary.json`, `per_item.csv`) and
-`ladder\outputs\screen_d1\smoke_<model>.json`. They are untracked; do not commit them unless you want to.
+`ladder\outputs\screen_d1\smoke_<model>.json`. They are committed under `ladder/outputs/screen_d1/`.
 
 ```
 model            | status | parseable | mean conf (parse / all) | acc_strict | acc_constr | prior | chance | smoke: peak GiB / loss first -> last / LM-only
@@ -109,7 +109,7 @@ qwen3vl_2b       |        |           |                         |            |  
 
 | What you see | What it means | What to do |
 |---|---|---|
-| an ImportError for `num2words` (SmolVLM2 only) | That processor needs a package that is not in `requirements-lock.txt` | Stop. It is a new dependency and the user's call; paste the traceback |
+| an ImportError for `num2words` (SmolVLM2 only) | That processor needs a package that is not in `requirements-lock.txt` | Stop. It is a new dependency and the author's call; paste the traceback |
 | unexpected keyword `crop_to_patches`, `size` or `do_image_splitting` | The tiling flag has a different name in transformers 5.9 | Paste the traceback; the flag lives in `call_kw` in `e0_medvlm/e0/config.py` |
 | `answer label has no token id` | The tokenizer splits yes/no differently | Paste the printed `answer-token ids` |
 | `generation prompt is not a prefix` (smoke) | Chat template differs between prompt-only and prompt-plus-answer | Paste both strings from the assertion |

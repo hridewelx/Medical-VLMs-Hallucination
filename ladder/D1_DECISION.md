@@ -1,23 +1,26 @@
 # D1 decision memo: which second base model
 
-Status: sections 1-8 are the plan, written before any screen number existed. Section 9 records the outcome, which
-selects InternVL3.5-2B.
+Status: sections 1-8 were the plan when written; section 1 was revised in place on 2026-12-06, after
+section 9 already carried the outcome. Section 10 records what changed and when. Section 9 selects InternVL3.5-2B.
 
 ## 1. What the choice has to serve
 
 D2 exists to show that the calibration effect is not a Qwen quirk. The claim to replicate has narrowed since the plan was
 written. From the committed `report_overall.csv` files (constrained instrument, cw@0.8, five seeds where run): plain LoRA at 500
-items (R2) is 10.33% (SD 1.63), the KL anchor (DIST500) 4.84% (SD 0.50), label smoothing at the anchor's cap (LSA) 2.57% (SD 0.73),
+items (R2) is 10.33% (SD 1.63), the KL anchor (DIST500) 4.84% (SD 0.50), label smoothing with a nominal cap (LSA) 2.57% (SD 0.73),
 and the matched-steps control (C) is the largest shift. So the second family should reproduce two things: the matched-steps
 control inflates cw@0.8 by at least 5 points over its own base in each of three seeds, and a fixed-cap regulariser lowers cw@0.8
 by at least 2 points against plain LoRA. D2 arms should therefore be R0, R2, C and LSA (DIST500 if budget allows) at seeds 0 to 2.
 This changes the plan's D2 arm set, which named DIST500: LSA replaces DIST500 because LSA is the binding baseline in the Qwen
 results, DIST500 is run only if budget allows, and the substitution is declared here, before the runs rather than in the results.
-The LSA cap of 0.7755 comes from the Qwen base model's mean probability on the gold answer for its training items, so it belongs
-to that model; the smoothing token sets are likewise tokenizer-specific. It was also a provisional proxy even on Qwen (the
-registered T3-0 on 500 training items was not run, and the realised LSA confidence ended below the anchor's), so "matched cap" is
-nominal there. Before LSA is trained on the new model, the cap must be re-derived by the T3-0 procedure (the base model's raw
-gold-token probability on the 500 training items, on that tokenizer) and reported, or the arm is arbitrary.
+The LSA cap of 0.7755 is the lambda = 1 value of c = (1 + lambda * p_bar) / (1 + lambda), with p_bar = 0.551 from the
+232-item T3-0 measurement (the base model's raw gold-token probability; `analysis_code/RESULTS_step0_A1_A12.md`), not a
+directly measured cap. It belongs to the Qwen tokenizer; the smoothing token sets are likewise tokenizer-specific. The
+registered 500-item T3-0 check was not run, and realised strength is not matched: the five-seed LSA mean confidence is 0.697
+against DIST500's 0.733 and the base's 0.728, so "matched cap" is nominal on Qwen too. Before LSA is trained on the new model,
+the cap must be re-derived by the T3-0 procedure (the base model's raw gold-token probability on the 500 training items, on
+that tokenizer), then c = (1 + lambda * p_bar) / (1 + lambda) with lambda = 1, and both p_bar and c reported; otherwise the arm
+is arbitrary.
 
 ## 2. What the repository says
 
@@ -134,3 +137,18 @@ range, so the harness is wired. The dry runs printed 296 prompt tokens at 7.0 Gi
 InternVL3.5-2B, and 285 at 3.97 GiB for Qwen3-VL-2B, and every answer label mapped for all three. Every point estimate landed
 inside its predicted range in section 8. InternVL3.5-2B's chat template omits the system block the control uses; the screen
 rendered each model's own template, and D2 training should do the same.
+
+## 10. Revision, 2026-12-06
+
+`8f978dc` rewrote sections 1-8 in the same commit that added section 9 (the outcome), and `f98c014` then edited the cap
+sentence in section 1 again. Both edits are recorded here because the plan was not supposed to change after the outcome
+existed.
+
+- Candidate set: moved from {SmolVLM2-2.2B, InternVL3-2B, Qwen2.5-VL-7B/NF4} to {InternVL3.5-2B, Qwen3-VL-2B}.
+- D2 arms: moved from DIST500 to LSA, with DIST500 only if budget allows; section 8's predictions were rewritten for the new
+  candidates.
+- What was known when: section 9's screen numbers existed before the section 1 cap correction. Nothing in section 9 was
+  recomputed.
+- Cap provenance: 0.7755 = (1 + p_bar) / 2 with p_bar = 0.551 from the 232-item T3-0 measurement; the registered 500-item
+  check was not run; the realised five-seed LSA mean confidence is 0.697, below DIST500's 0.733 and the base's 0.728.
+
