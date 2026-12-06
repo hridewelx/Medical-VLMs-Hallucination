@@ -1,0 +1,12 @@
+{
+  "tag": "DIST500off_base",
+  "rung": "DIST500",
+  "split": "train",
+  "adapter_off": true,
+  "n": 232,
+  "adapter": null,
+  "dtype": "torch.bfloat16",
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "acc": 0.6983,
+  "conf": 0.7494
+}

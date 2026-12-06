@@ -1,0 +1,12 @@
+{
+  "tag": "DIST500anch",
+  "rung": "DIST500",
+  "split": "train",
+  "adapter_off": false,
+  "n": 232,
+  "adapter": "C:\\Users\\Hridoy_\\.local\\share\\opencode\\worktree\\ee7a4a\\proud-comet\\ladder\\outputs\\ladder\\qwen25vl_3b\\DIST500\\adapter",
+  "dtype": "torch.bfloat16",
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "acc": 0.931,
+  "conf": 0.7767
+}
