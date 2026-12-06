@@ -25,6 +25,10 @@ MODEL_REGISTRY = {
     "qwen25vl_7b": dict(hf="Qwen/Qwen2.5-VL-7B-Instruct", kind="qwen", fp16_ok=True),
     # same weights in 4-bit NF4 through bitsandbytes (pinned in requirements-lock.txt); the bf16 weights alone are about 15.4 GiB
     "qwen25vl_7b_nf4": dict(hf="Qwen/Qwen2.5-VL-7B-Instruct", kind="qwen", fp16_ok=True, quant="nf4"),
+    # D1 tier A: pinned environment, no new packages.
+    "internvl35_2b": dict(hf="OpenGVLab/InternVL3_5-2B-HF", kind="auto", fp16_ok=False, call_kw=dict(crop_to_patches=False)),
+    "qwen3vl_2b": dict(hf="Qwen/Qwen3-VL-2B-Instruct", kind="auto", fp16_ok=False,
+                       call_kw=dict(size=dict(shortest_edge=65536, longest_edge=262144))),
 }
 
 
