@@ -8,18 +8,18 @@ This file lives in `ladder/` and not in `docs/` because `docs/` is in `.gitignor
 
 ## 1. Get the branch
 
+The screen ran on a `d1-screen` branch that has since been merged into `main` and deleted, so the checkout is `main`.
+
 ```powershell
 cd E:\medical-vlm-hallucination
 git status -sb
-git fetch gitlab
-git switch -c d1-screen --track gitlab/d1-screen   # first checkout only
-git switch d1-screen && git pull --ff-only         # later checkouts
+git switch main
+git pull --ff-only
 git log --oneline -4
 py -m pytest ladder\tests\test_screen_d1.py -q
 ```
 
 Expect a clean tree apart from your known untracked scratch files, and `5 passed` from pytest (the helpers only, no GPU).
-To go back: `git switch main`.
 
 ## 2. Download the two candidates
 
@@ -44,10 +44,11 @@ py screen_d1.py --model qwen3vl_2b --dry-run
 ```
 
 Read these lines for each model: `answer-token ids` (every label must have ids), `rendered prompt`, `processor output shapes`,
-`prompt tokens incl. image tokens`, and `DRY RUN OK ... GiB allocated`. The control printed 296 tokens; on this machine
-InternVL3.5-2B printed 286 and Qwen3-VL-2B 285. A candidate several times above the control means the `call_kw` tiling flag in
-the registry did not take effect. InternVL3.5-2B's template has no system block, so its rendered prompt starts at
-`<|im_start|>user`; that is expected, not an error.
+`prompt tokens incl. image tokens`, and `DRY RUN OK ... GiB allocated`. The ids are vocabulary-specific: these Qwen-style
+tokenizers may print the same ids as the control, but a difference is not a failure, while a label with no ids is. The control
+printed 296 tokens; on this machine InternVL3.5-2B printed 286 and Qwen3-VL-2B 285. A candidate several times above the control
+means the `call_kw` tiling flag in the registry did not take effect. InternVL3.5-2B's template has no system block, so its
+rendered prompt starts at `<|im_start|>user`; that is expected, not an error.
 
 ## 4. Control: Qwen2.5-VL-3B on the same 200 items
 
@@ -69,7 +70,9 @@ py screen_d1.py --model qwen3vl_2b
 ```
 
 Qwen2.5-VL-7B and its NF4 entry stay in the registry but are not part of this screen order; they are a scale probe, not a
-second family. An out-of-memory run still writes a `summary.json` with `status` naming the stage.
+second family. The bf16 key is expected to exhaust this card: about 8.29 billion parameters at 2 bytes is about 15.4 GiB of
+weights against roughly 15.9 GiB available, so run it by key only to confirm that. An out-of-memory run still writes a
+`summary.json` with `status` naming the stage.
 
 ## 6. LoRA smoke test (20 steps, batch 1, gradient checkpointing)
 

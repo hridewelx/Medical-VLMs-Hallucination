@@ -13,8 +13,11 @@ control inflates cw@0.8 by at least 5 points over its own base in each of three 
 by at least 2 points against plain LoRA. D2 arms should therefore be R0, R2, C and LSA (DIST500 if budget allows) at seeds 0 to 2.
 This changes the plan's D2 arm set, which named DIST500: LSA replaces DIST500 because LSA is the binding baseline in the Qwen
 results, DIST500 is run only if budget allows, and the substitution is declared here, before the runs rather than in the results.
-The LSA cap 0.7755 was derived on Qwen's answer-token mass and is tokenizer-specific; before LSA is trained on the new model the
-cap is re-derived by the T3-0 procedure on that tokenizer and reported, otherwise the arm is arbitrary.
+The LSA cap of 0.7755 comes from the Qwen base model's mean probability on the gold answer for its training items, so it belongs
+to that model; the smoothing token sets are likewise tokenizer-specific. It was also a provisional proxy even on Qwen (the
+registered T3-0 on 500 training items was not run, and the realised LSA confidence ended below the anchor's), so "matched cap" is
+nominal there. Before LSA is trained on the new model, the cap must be re-derived by the T3-0 procedure (the base model's raw
+gold-token probability on the 500 training items, on that tokenizer) and reported, or the arm is arbitrary.
 
 ## 2. What the repository says
 
