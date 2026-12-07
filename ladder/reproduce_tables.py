@@ -40,6 +40,8 @@ EXTRA_RUNGS = ["S500", "S500s1", "S500s2", "S1000", "S1000s1", "S1000s2",
                "LRA500", "LRA500s1", "LRA500s2", "LRB500", "LRB500s1", "LRB500s2",
                "DIST500", "DIST500s1", "DIST500s2",
                "DIST2000", "DIST2000s1", "DIST2000s2",
+               # seeds 3-4 extension (Rafe, 30 Nov to 1 Dec): five-seed intervals for the distillation arms and R3
+               "R3s3", "R3s4", "DIST500s3", "DIST500s4", "DIST2000s3", "DIST2000s4",
                "MIX500", "MIX500s1", "MIX500s2", "PATH500", "PATH500s1", "PATH500s2"]
 
 # (label, path relative to the repo root, command without the interpreter)

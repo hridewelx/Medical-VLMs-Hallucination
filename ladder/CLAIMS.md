@@ -5,7 +5,9 @@ PREREG_R3_R4.md before the runs. Estimation = reported with intervals, no test. 
 tables named in each line; if a table and this file ever disagree, the table wins and this file is wrong.
 
 Instrument: constrained answer-letter confidence on the frozen 3,471-item battery, greedy decoding; hallucination =
-wrong and confident (cw@0.8). Seed intervals are t-intervals with 2 degrees of freedom (3 seeds); they are wide.
+wrong and confident (cw@0.8). Seed intervals are t-intervals at the arm's own degrees of freedom: df=2 (3 seeds)
+for R1, S1000, S500, the RAD, LR and mix arms, and df=4 (5 seeds) for R2, C, R3 and the distillation arms since
+the seeds 3-4 extension. They are wide either way.
 
 ## Estimation claims
 1. Almost all of the hallucination rise after LoRA is confidence inflation, not accuracy loss.
@@ -14,11 +16,12 @@ wrong and confident (cw@0.8). Seed intervals are t-intervals with 2 degrees of f
    three seeds; LRB500's per-run shares are 0.96 to 1.01 but its arm-level rise interval crosses zero;
    DIST2000's rise is negative (-0.49 points), so its share is undefined. Runs: seeds 0/1/2 of each arm.
 2. The rise does not keep growing from 500 to 10,000 items at two revisits per item.
-   primary_table.csv, transplant_arms.csv: cw@0.8 9.5% (R3) and 10.8% (R4) against 10.4% (R2); R0 is 4.0%.
-   R4 has a very wide seed spread. The prereg had no below-band case for R3 and no band for R4; both readings are
-   stated in the dated notes.
+   primary_table.csv, transplant_arms.csv: cw@0.8 10.2% (R3, five seeds) and 10.8% (R4, three seeds) against
+   10.3% (R2, five seeds); R0 is 4.0%. R3 and R2 are therefore in parity (one tenth of a point apart, intervals
+   overlapping), not ordered: the rise is flat from 500 to 2,000 items. R4 has a very wide seed spread.
+   The prereg had no below-band case for R3 and no band for R4; both readings are stated in the dated notes.
 3. One temperature scalar removes most, not all, of the raw rise.
-   temperature_xfit_table.csv: R2 scaled cw@0.8 2.46% (mean of three seeds) against 1.63% for the scaled base, so about
+   temperature_xfit_table.csv: R2 scaled cw@0.8 2.46% (mean of five seeds) against 1.63% for the scaled base, so about
    0.8 points remain; R4 scaled 2.25%. Scaled cw is not a clean damage measure at high damage (LRB500 falls below the
    base because its fitted T is large).
 4. The calibration damage measured on the battery predicts the MedVH rise in both categories.

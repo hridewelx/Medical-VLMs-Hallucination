@@ -189,12 +189,13 @@ band, so the rule required seeds 1–2 for both arms. All six runs are committed
 
 ### Arm results
 
-Five arms are compared on the same frozen battery: R1, S1000, S500, R2 and C, three seeds each. They
-are reported separately from the primary table. `arms_table.csv` has one row per composition/scale
-run; `arms_seed_summary.csv` has, for every arm, both the `seed0` value and the `arm_mean` (three
-seeds, training-seed t-interval df=2, t=4.303). No cell mixes the two. The ambiguity is real: R1's
-`cw@0.8` is 4.44% at seed 0 and 5.01% as the arm mean; C's ΔAUROC is −0.0190 at seed 0 and −0.0375
-as the arm mean.
+Five arms are compared on the same frozen battery: R1, S1000, S500, R2 and C. R1, S1000 and S500 have
+three seeds; R2 and C have five since the seeds 3-4 extension. They are reported separately from the
+primary table. `arms_table.csv` has one row per composition/scale run; `arms_seed_summary.csv` has,
+for every arm, both the `seed0` value and the `arm_mean` with a training-seed t-interval at the arm's
+own df (df=2, t=4.303 for three seeds; df=4, t=2.776 for five). No cell mixes the two. The ambiguity
+is real: R1's `cw@0.8` is 4.44% at seed 0 and 5.01% as the arm mean; C's ΔAUROC is −0.0190 at seed 0
+and −0.0375 as the arm mean.
 
 **Per-arm AUROC difference against R0** (`auroc_diff_*` columns, arm mean):
 
@@ -464,7 +465,7 @@ Paired risk@50% and cw@0.8 differences against R0, same image bootstrap (`paired
 | R2s2 | -0.0150 | [-0.029, +0.001] | +0.0608 | [+0.052, +0.070] |
 | C2 | +0.0127 | [-0.006, +0.035] | +0.2066 | [+0.192, +0.221] |
 
-Per-arm training-seed t-interval (three seeds each; `arms_seed_summary.csv`):
+Per-arm training-seed t-interval (three seeds for R1/S1000/S500, five for R2 and C; `arms_seed_summary.csv`):
 
 | arm | ΔAUROC | seed t | Δaccuracy | seed t |
 |---|---|---|---|---|

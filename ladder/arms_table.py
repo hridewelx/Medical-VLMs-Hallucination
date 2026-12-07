@@ -1,8 +1,9 @@
 """Per-arm summaries for the five arms, plus the composition/scale per-run table.
 
-The five arms are R1, S1000, S500, R2 and C (three seeds each). `arms_seed_summary.csv` reports,
-for every arm, the seed-0 value and the three-seed mean with a training-seed t-interval
-(df=2, t=4.303) and its lower bound, so a cell can never be mistaken for the other. `arms_table.csv`
+The five arms are R1, S1000, S500, R2 and C. R1, S1000 and S500 have three seeds, R2 and C have
+five since the seeds 3-4 extension. `arms_seed_summary.csv` reports, for every arm, the seed-0 value
+and the arm mean with a training-seed t-interval at the arm's own df (n_runs - 1) and its lower
+bound, so a cell can never be mistaken for the other. `arms_table.csv`
 is the per-run constrained-instrument table for the six composition/scale runs, with the confident-
 wrong rate split by error type and by eval source.
 
@@ -36,13 +37,14 @@ ARMS = {
     "R1": ["R1", "R1s1", "R1s2"],
     "S1000": ["S1000", "S1000s1", "S1000s2"],
     "S500": ["S500", "S500s1", "S500s2"],
-    "R2": ["R2", "R2s1", "R2s2"],
-    "C": ["C", "C1", "C2"],
+    "R2": ["R2", "R2s1", "R2s2", "R2s3", "R2s4"],
+    "C": ["C", "C1", "C2", "C3", "C4"],
 }
 # The six composition/scale runs get one row each in `arms_table.csv`.
 PER_RUN = ["S500", "S500s1", "S500s2", "S1000", "S1000s1", "S1000s2"]
 
-T_DF2 = 4.303  # two-sided 95%, df=2
+# Two-sided 95% Student-t, keyed on df = n_runs - 1. Seeds 3 and 4 widened the arms to five runs (df=4).
+T95 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776}
 
 # Endpoints carried into the seed summary. `*_lo` is the lower t-bound (1.3 needs it).
 SUMMARY_METRICS = ["cw08", "cw08_scaled", "cw08_slake", "cw08_vqarad", "cw_false_yes",
@@ -86,15 +88,16 @@ def _ols(x, y):
 
 
 def _stat_block(arm: str, stat: str, runs: str, sub: pd.DataFrame, metrics) -> dict:
+    df = len(sub) - 1
     rec = {"arm": arm, "stat": stat, "runs": runs, "n_runs": len(sub),
-           "noise": "none (single run)" if stat == "seed0" else "training_seed_t (df=2, t=4.303)"}
+           "noise": "none (single run)" if stat == "seed0" else f"training_seed_t (df={df}, t={T95[df]})"}
     for m in metrics:
         v = sub[m].values.astype(float)
         mean = float(v.mean())
         if stat == "seed0" or len(v) < 2:
             lo = hi = float("nan")
         else:
-            half = T_DF2 * v.std(ddof=1) / np.sqrt(len(v))
+            half = T95[df] * v.std(ddof=1) / np.sqrt(len(v))
             lo, hi = mean - half, mean + half
         rec[f"{m}_mean"] = round(mean, 6)
         rec[f"{m}_t_ci"] = "" if stat == "seed0" else "[%+.4f, %+.4f]" % (lo, hi)
@@ -182,7 +185,8 @@ def build(paths):
         for stat in ("seed0", "arm_mean"):
             rec = _stat_block(arm, stat, ARMS[arm][0] if stat == "seed0" else ",".join(ARMS[arm]),
                               g.iloc[[0]] if stat == "seed0" else g, COMPOSITION_COLUMNS)
-            rec["noise"] = "none (single run)" if stat == "seed0" else "training_seed_t (df=2, t=4.303)"
+            df = len(ARMS[arm]) - 1
+            rec["noise"] = "none (single run)" if stat == "seed0" else f"training_seed_t (df={df}, t={T95[df]})"
             comp_rows.append(rec)
     comp = pd.DataFrame(comp_rows)
 

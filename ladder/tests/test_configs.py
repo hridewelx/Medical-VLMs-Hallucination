@@ -53,8 +53,11 @@ def test_arm_order_covers_the_ladder_and_the_arms():
     from arms_table import ARM_ORDER, ARMS
     assert ARM_ORDER == ["R1", "S1000", "S500", "R2", "C"]
     ladder = load_config(ROOT / "configs" / "ladder_all.json")
-    assert set(ARMS["R1"]) | set(ARMS["R2"]) | set(ARMS["C"]) == set(ladder.rungs)
-    assert len({n for arm in ARM_ORDER for n in ARMS[arm]}) == 15
+    # The config declares seeds 0-2. Seeds 3-4 were run outside it by the seeds 3-4 extension, and each of
+    # those runs has its own output folder, so the arms must carry them without the config declaring them.
+    declared = {n for arm in ARM_ORDER for n in ARMS[arm] if n in ladder.rungs}
+    assert declared == set(ladder.rungs)
+    assert len({n for arm in ARM_ORDER for n in ARMS[arm]}) == 19
 
 
 def test_slake_only_draw_is_all_slake():

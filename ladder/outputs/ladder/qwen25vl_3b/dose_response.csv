@@ -1,4 +1,4 @@
 scope,n,slope,intercept,r2,note
-arm_mean,5,-0.024176,0.005015,0.979565,descriptive; T and AUROC both respond to the same underlying degradation
-arm_mean_without_C,4,-0.029985,0.008252,0.907441,leave-one-out leverage check; C has the largest T and the largest AUROC loss
-per_run,15,-0.026617,0.006909,0.757905,robustness check; three runs per arm are not independent
+arm_mean,5,-0.030192,0.00887,0.98933,descriptive; T and AUROC both respond to the same underlying degradation
+arm_mean_without_C,4,-0.024534,0.005724,0.886631,leave-one-out leverage check; C has the largest T and the largest AUROC loss
+per_run,19,-0.032628,0.011065,0.782607,robustness check; three runs per arm are not independent
