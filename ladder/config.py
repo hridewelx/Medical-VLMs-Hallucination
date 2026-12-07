@@ -28,7 +28,7 @@ def r2_reference_steps() -> int:
 
 @dataclass
 class LadderConfig:
-    model: str = "qwen25vl_3b"          # Qwen-only stage
+    model: str = "qwen25vl_3b"          # a key of e0_medvlm/e0/config.py MODEL_REGISTRY; outputs go to outputs/ladder/<model>/
     seed: int = 0                       # one seed in this stage
     rungs: dict = field(default_factory=lambda: {"R1": 100, "R2": 500})
     # optimizer settings: the pilot's, identical for every rung (only the number of examples changes)
@@ -70,7 +70,8 @@ class LadderConfig:
     out_dir: str = "outputs"
 
     def validate(self):
-        assert self.model == "qwen25vl_3b", "ladder stage is Qwen-only"
+        # No model check here: the model key is validated where it is used (e0's Config.validate against MODEL_REGISTRY,
+        # and pilot/src/common.py resolve_model).
         assert self.seed in SUPPORTED_SEEDS, f"seeds are {SUPPORTED_SEEDS} only"
         assert all(isinstance(v, int) and v > 0 for v in self.rungs.values()), "rung sizes must be positive ints"
         if self.seeds is not None:

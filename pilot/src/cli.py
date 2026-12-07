@@ -1,9 +1,16 @@
 import argparse, csv, math, os, random, time
 import torch
 import torch.nn.functional as F
-from .common import (SEEDS, seed_everything, env_report, peak_gb, save_json, load_base,
-                     load_vqarad, build_inputs, lm_lora_targets, pick_dtype, MODEL_ID)
+from .common import (SEEDS, seed_everything, env_report, peak_gb, save_json, load_base, DEFAULT_MODEL, resolve_model,
+                     load_vqarad, build_inputs, lm_lora_targets, pick_dtype)
 from .metrics import first_word, summarize
+
+
+def _load_base(a):
+    """load_base for the model the command line (or ladder/train_wrap.py) names. The default model keeps the original
+    one-argument call, so anything that replaces load_base with a one-argument function still works."""
+    model = getattr(a, "model", DEFAULT_MODEL)
+    return load_base(a.max_visual_tokens) if model == DEFAULT_MODEL else load_base(a.max_visual_tokens, model=model)
 
 
 def wrap_lora(model, rank):
@@ -22,7 +29,7 @@ def wrap_lora(model, rank):
 @torch.no_grad()
 def cmd_eval(a):
     seed_everything(a.seed)
-    model, proc, _ = load_base(a.max_visual_tokens)
+    model, proc, _ = _load_base(a)
     if a.adapter != "none":
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, a.adapter)     # unmerged: same path for R0 and fine-tuned
@@ -51,7 +58,8 @@ def cmd_eval(a):
             "mass_yesno_first": float(sum(lps[0].exp()[yn_ids]).item()),   # harness check: is the answer format being followed?
             "n_tokens": n_ans,
         })
-    res = {"tag": a.tag, "adapter": a.adapter, "seed": a.seed, "model": MODEL_ID, "n": len(rows),
+    res = {"tag": a.tag, "adapter": a.adapter, "seed": a.seed, "model": resolve_model(getattr(a, "model", DEFAULT_MODEL))["hf"],
+           "n": len(rows),
            "eval_seconds": round(time.time() - t0, 1), **peak_gb(),
            "format_ok_rate": float(sum(r["mass_yesno_first"] > 0.5 for r in rows) / len(rows)),
            "first_token": summarize(rows, "conf_first"), "sequence": summarize(rows, "conf_seq")}
@@ -68,7 +76,7 @@ def make_scaler_ctx(dtype):
 
 def cmd_train(a):
     seed_everything(a.seed)
-    model, proc, dtype = load_base(a.max_visual_tokens)
+    model, proc, dtype = _load_base(a)
     model = wrap_lora(model, a.rank)
     train, _ = load_vqarad(a.n_train, 1, a.seed)
     params = [p for p in model.parameters() if p.requires_grad]
@@ -121,13 +129,19 @@ def cmd_distill(a):
     adapter_off : teacher = the same model with the LoRA adapter disabled (no second copy in memory).
     second_copy : teacher = a separately loaded frozen base (what a naive implementation does)."""
     seed_everything(a.seed)
-    model, proc, dtype = load_base(a.max_visual_tokens)
+    model, proc, dtype = _load_base(a)
     teacher = None
     if a.mode == "second_copy":
-        from transformers import Qwen2_5_VLForConditionalGeneration
+        spec = resolve_model(getattr(a, "model", DEFAULT_MODEL))
         try:
-            teacher = Qwen2_5_VLForConditionalGeneration.from_pretrained(
-                MODEL_ID, torch_dtype=dtype, attn_implementation="sdpa", device_map={"": 0}).eval()
+            if spec["kind"] == "qwen":
+                from transformers import Qwen2_5_VLForConditionalGeneration
+                teacher = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+                    spec["hf"], torch_dtype=dtype, attn_implementation="sdpa", device_map={"": 0}).eval()
+            else:
+                from transformers import AutoModelForImageTextToText
+                teacher = AutoModelForImageTextToText.from_pretrained(
+                    spec["hf"], dtype=dtype, attn_implementation="sdpa", device_map={"": 0}).eval()
         except torch.cuda.OutOfMemoryError:
             save_json({"mode": a.mode, "result": "OOM while loading the second copy", **peak_gb()},
                       "results/pilot/distill_second_copy.json"); return
@@ -171,6 +185,7 @@ def main():
     def common(sp):
         sp.add_argument("--seed", type=int, default=0, choices=SEEDS)
         sp.add_argument("--max_visual_tokens", type=int, default=256)
+        sp.add_argument("--model", default=DEFAULT_MODEL, help="a key of e0_medvlm/e0/config.py MODEL_REGISTRY")
     sp = sub.add_parser("env"); sp.set_defaults(fn=lambda a: save_json(env_report(), "results/pilot/env.json") or print(env_report()))
     sp = sub.add_parser("eval"); common(sp)
     sp.add_argument("--adapter", default="none"); sp.add_argument("--tag", required=True)

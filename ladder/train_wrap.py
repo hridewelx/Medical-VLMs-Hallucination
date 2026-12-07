@@ -40,7 +40,7 @@ def train_rung(cfg, rows, pool_dir, work_dir, adapter_dir, pilot_dir):
     from src import cli as pilot_cli
     ds = PoolDataset(rows, pool_dir)
     args = Namespace(seed=cfg.seed, max_visual_tokens=cfg.max_visual_tokens, n_train=len(ds), epochs=cfg.epochs,
-                     accum=cfg.accum, lr=cfg.lr, rank=cfg.rank)
+                     accum=cfg.accum, lr=cfg.lr, rank=cfg.rank, model=cfg.model)
     work_dir = Path(work_dir).resolve(); work_dir.mkdir(parents=True, exist_ok=True)
     orig_loader, cwd = pilot_cli.load_vqarad, os.getcwd()
     pilot_cli.load_vqarad = lambda n_train, n_eval, seed: (ds, None)
