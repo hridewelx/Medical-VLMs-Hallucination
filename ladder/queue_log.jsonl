@@ -48,3 +48,5 @@
 {"time": "2026-12-01 15:54:16", "job": {"kind": "distill", "config": "configs/seeds34_distill2000.json", "rung": "DIST2000s4", "seed": 4}, "rc": 0, "minutes": 61.3, "greedy_only": true, "eval_only": false}
 {"time": "2026-12-01 16:47:53", "job": {"config": "configs/seeds34_scale_r3.json", "rung": "R3s3", "seed": 3}, "rc": 0, "minutes": 53.2, "greedy_only": true, "eval_only": false}
 {"time": "2026-12-01 17:40:45", "job": {"config": "configs/seeds34_scale_r3.json", "rung": "R3s4", "seed": 4}, "rc": 0, "minutes": 52.6, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-08 16:36:20", "job": {"config": "configs/T1_distc.json", "rung": "DISTC", "seed": 0, "kind": "distill"}, "rc": 0, "minutes": 29.0, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-08 17:05:53", "job": {"config": "configs/T1_distc.json", "rung": "DISTCs1", "seed": 1, "kind": "distill"}, "rc": 0, "minutes": 29.5, "greedy_only": true, "eval_only": false}
