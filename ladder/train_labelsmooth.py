@@ -1,5 +1,9 @@
-"""T3-LS: matched-cap label smoothing. Copy to ladder/ next to train_distill.py. GPU. NOT RUN: written without access to the GPU,
-to torch, or to the pilot's tokenizer settings. Run the wiring check below before any real run.
+"""T3-LS: matched-cap label smoothing, model-aware version. GPU for training; cap/tokenizer resolution and the smoothing
+math are pure Python, unit-tested on CPU in ladder/tests/test_d2_wiring.py.
+
+Status: the committed Qwen LSA arms (outputs/ladder/qwen25vl_3b/LSA*) were trained with analysis_code/train_labelsmooth.py,
+the Qwen-only original of this script; a test keeps the two copies' target_masses in agreement. This ladder copy adds
+per-model cap/tokenizer resolution for D2 and has not yet produced a training run itself.
 
 Same structure as train_distill.py: it patches the pilot's wrap_lora so the returned model, while training, replaces the
 supervised-token cross-entropy by one whose ANSWER position (the first supervised token) has a soft target:
@@ -7,16 +11,23 @@ gold token gets mass c, the remaining 1 - c is shared equally by the other valid
 (for example the end-of-turn token) keep the ordinary one-hot target. That is the label-smoothing analogue of the anchor,
 with the same cap at every item instead of a cap set by what the base model believed.
 
-  py train_labelsmooth.py --config configs/T3_LSA.json --rung LSA --seed 0        # cap and tokenizer from the config's model
-  py train_labelsmooth.py --config configs/T3_LSA.json --rung LSA --seed 0 --cap 0.79  # explicit override, Qwen only
+  py train_labelsmooth.py --config configs/T3_LSA.json --rung LSA --seed 0        # Qwen: cap and tokenizer from MODEL_CAPS
+  py train_labelsmooth.py --config configs/d2_internvl35_lsa.json --rung LSA --seed 0 --cap <derived>  # D2: --cap is mandatory until InternVL's cap is derived
   py train_labelsmooth.py --config configs/distill_smoke.json --rung LSSMOKE --seed 0 --set epochs=1 --skip-eval --cap 0.8   # wiring check
 
+D2 ORDERING (internvl35_2b): R0 eval of the base model -> analysis_code/t3_cap_check.py derives the cap from the base mean
+gold probability p_bar, c = (1 + lambda * p_bar) / (1 + lambda) -> run LSA with that --cap. MODEL_CAPS[internvl35_2b] stays
+None until the derived number exists; Qwen's 0.7755 must not be borrowed.
+
 WIRE-UP CHECKS before trusting a run:
-  1. The valid answer tokens must match the ones the evaluation uses for conf_norm. The default builds them from the tokenizer:
-     yes/no (with and without leading space, both cases) and the letters in --mc-letters. If eval_rung.py defines them differently,
-     edit build_valid_sets() to import that definition instead. A mismatch silently puts the leftover mass on the wrong tokens.
-  2. train.json gets a `label_smoothing` block with n_answer_rows. If it is 0 the soft target never ran and the script exits.
-  3. After training, check on the training items that the mean gold probability is close to --cap.
+  1. The valid answer tokens should match the ones the evaluation uses for conf_norm. E0 builds them with
+     Runner._label_ids(["yes", "no", "A", "B", "C", "D", "E", "F"]) (case variants, optional leading space, decode-checked);
+     build_valid_sets here keeps single-token yes/no variants and the letters in --mc-letters (default ABCD, which preserves
+     the committed Qwen runs). Compare the printed token ids per model before running; a mismatch silently puts the leftover
+     mass on the wrong tokens.
+  2. train.json gets a `label_smoothing` block with the RESOLVED cap and tokenizer (not the raw CLI values) and answer_rows.
+     If answer_rows is 0 the soft target never ran and the script exits.
+  3. After training, check on the training items that the mean gold probability is close to the cap.
 """
 from __future__ import annotations
 
@@ -41,7 +52,31 @@ MODEL_CAPS = {
     "internvl35_2b": dict(hf="OpenGVLab/InternVL3_5-2B-HF", cap=None),
     "qwen3vl_2b": dict(hf="Qwen/Qwen3-VL-2B-Instruct", cap=None),
 }
-CAPS = {k: v["cap"] for k, v in MODEL_CAPS.items()}
+
+
+def resolve_smoothing(model, cap=None, tokenizer=None):
+    """Effective cap and tokenizer for one run. Pure (no torch, no IO) so the wiring is testable without a GPU.
+
+    `cap`/`tokenizer` are the raw CLI values; the registry supplies the per-model defaults. An unregistered model is
+    allowed only with an explicit cap AND tokenizer. Returns dict(cap, cap_source, tokenizer, tokenizer_source, model_hf);
+    the sources say whether each value came from the CLI or the registry, for train.json provenance."""
+    entry = MODEL_CAPS.get(model)
+    model_hf = entry["hf"] if entry else None
+    cap_value = cap if cap is not None else (entry["cap"] if entry else None)
+    if cap_value is None:
+        if entry is None:
+            raise ValueError(f"no cap registered for model {model!r}; known: {sorted(MODEL_CAPS)}. "
+                             "For an unregistered model pass both --cap and --tokenizer.")
+        raise ValueError(f"no --cap given and none registered for model {model!r}: the cap is derived from that model's base "
+                         "mean gold probability (analysis_code/t3_cap_check.py), so it is per model. Derive it from the R0 run "
+                         "and pass --cap; do not reuse another model's cap.")
+    if not 0 < cap_value < 1:
+        raise ValueError(f"--cap must be between 0 and 1, got {cap_value}")
+    tok_name = tokenizer or model_hf
+    if tok_name is None:
+        raise ValueError(f"model {model!r} is not in MODEL_CAPS, so its tokenizer is unknown; pass --tokenizer <hf id or path>")
+    return dict(cap=cap_value, cap_source="cli" if cap is not None else "registry",
+                tokenizer=tok_name, tokenizer_source="cli" if tokenizer else "registry", model_hf=model_hf)
 
 
 def target_masses(gold_id, yes_ids, no_ids, letter_ids, c):
@@ -136,13 +171,16 @@ def install_smoothing(pilot_dir, cap, tokenizer_name, mc_letters):
 def main():
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("--cap", type=float, default=None,
-                    help="gold-token target mass at the answer position (0 < cap < 1). Default: CAPS[hf id] of the config's model")
-    ap.add_argument("--tokenizer", default=None, help="default: the config's model's own tokenizer (registry hf id)")
-    ap.add_argument("--mc-letters", default="ABCD")
+                    help="gold-token target mass at the answer position (0 < cap < 1). Default: the registered cap for the "
+                         "config's model key in MODEL_CAPS; mandatory for models whose registered cap is still None")
+    ap.add_argument("--tokenizer", default=None,
+                    help="HF id or path. Default: the config's model's own tokenizer (its registry hf id). An unregistered "
+                         "model needs both --cap and --tokenizer")
+    ap.add_argument("--mc-letters", default="ABCD",
+                    help="letters whose single-token ids share the leftover mass. E0's conf_norm labels run A-F; the ABCD "
+                         "default preserves the committed Qwen runs, so check the battery options and tokenizer per model")
     ap.add_argument("--skip-eval", action="store_true")
     own, rest = ap.parse_known_args()
-    if own.cap is not None:
-        assert 0 < own.cap < 1, "--cap must be between 0 and 1"
     from config import setup, SUPPORTED_SEEDS
 
     def extra(p):
@@ -153,26 +191,28 @@ def main():
     sys.argv = [sys.argv[0], *rest]
     cfg, paths, args = setup("Matched-cap label smoothing arm", extra)
     if args.seed is not None:
-        if cfg.seeds is not None:
-            assert args.seed in cfg.seeds
-        assert args.seed in SUPPORTED_SEEDS
+        if cfg.seeds is not None and args.seed not in cfg.seeds:
+            raise SystemExit(f"--seed {args.seed} is not in the config's seeds {cfg.seeds}")
+        if args.seed not in SUPPORTED_SEEDS:
+            raise SystemExit(f"--seed must be one of {SUPPORTED_SEEDS}")
         cfg.seed = args.seed
     # per-model defaults: the cap is matched to a base model's mean gold probability, so it cannot be shared across models
-    hf = MODEL_CAPS.get(cfg.model)
-    assert hf is not None, f"no cap registered for model {cfg.model!r}; known: {sorted(MODEL_CAPS)}. Add one, or pass --cap."
-    cap_value = own.cap if own.cap is not None else CAPS.get(cfg.model)
-    assert cap_value is not None, (f"no --cap given and none registered for model {cfg.model!r}: the cap is derived from that"
-                                  f" model's base mean gold probability (see t3_cap_check.py), so it is per model")
-    assert 0 < cap_value < 1, "--cap must be between 0 and 1"
-    tok_name = own.tokenizer or hf
-    stats = install_smoothing(paths.pilot, cap_value, tok_name, own.mc_letters)
-    print(f"label smoothing: model {cfg.model} ({hf}), tokenizer {tok_name}, cap {cap_value}, remaining mass shared by the other valid answers")
+    try:
+        sm = resolve_smoothing(cfg.model, own.cap, own.tokenizer)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    stats = install_smoothing(paths.pilot, sm["cap"], sm["tokenizer"], own.mc_letters)
+    print(f"label smoothing: model {cfg.model} ({sm['model_hf'] or 'unregistered'}), tokenizer {sm['tokenizer']} "
+          f"({sm['tokenizer_source']}), cap {sm['cap']} ({sm['cap_source']}), remaining mass shared by the other valid answers")
     sys.argv = [str(ROOT / "train_rung.py"), *rest]
     runpy.run_path(str(ROOT / "train_rung.py"), run_name="__main__")
 
     tj = Path(paths.rung(args.rung)[0]) / "train.json"
     res = json.load(open(tj))
-    res["label_smoothing"] = {"cap": own.cap, "answer_rows": stats["answer_rows"], "tokenizer": own.tokenizer,
+    res["label_smoothing"] = {"cap": sm["cap"], "cap_source": sm["cap_source"],
+                              "tokenizer": sm["tokenizer"], "tokenizer_source": sm["tokenizer_source"],
+                              "model": cfg.model, "model_hf": sm["model_hf"], "mc_letters": own.mc_letters,
+                              "answer_rows": stats["answer_rows"],
                               "script_sha256": hashlib.sha256(open(__file__, "rb").read()).hexdigest()[:16]}
     json.dump(res, open(tj, "w"), indent=2)
     print(f"answer rows smoothed: {stats['answer_rows']} -> recorded in {tj}")

@@ -2,11 +2,15 @@
 
   py smoke_lora_d1.py --model smolvlm2_2b [--steps 20] [--items 4] [--budget-gib 10.5]
 
-What it checks: the model loads with the production loader, LoRA attaches to the language tower only, a forward and
-backward pass runs at batch 1, peak memory stays inside the budget, and the loss on a handful of items goes down.
-What it does not check: that a full training pipeline exists for the model. pilot/src/common.py (MODEL_ID, build_inputs,
-load_base) and ladder/config.py (LadderConfig.validate) are Qwen-3B-only, so every candidate needs integration work.
-The adapter is never saved. The items are battery items; nothing is evaluated here.
+What it checks: the model loads with E0's model-aware Runner loader (screen_d1.make_screen_runner), LoRA attaches to the
+language tower only (the pilot's real wrap_lora / lm_lora_targets), a forward and backward pass runs at batch 1, peak
+memory stays inside the budget, and the loss on a handful of cycled items goes down (memorization of those few items,
+not evidence of learning).
+What it does NOT check: the production training path. Batches come from build_batch below, not from the pilot's
+build_inputs/_template_inputs, and the loop below is not cmd_train (no accumulation or GradScaler); unlike production it
+also keeps the template's trailing newline in the supervised span. Production masking is unit-tested offline in
+ladder/tests/test_d2_wiring.py, and the pilot's non-Qwen load_base still needs one GPU dry run (d2_kind, image-token
+count) before D2 training. The adapter is never saved. The items are battery items; nothing is evaluated here.
 """
 from __future__ import annotations
 

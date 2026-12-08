@@ -58,6 +58,10 @@ class Runner:
     # loading
     def load(self):
         cfg, spec = self.cfg, self.spec
+        if spec.get("quant"):
+            raise NotImplementedError(f"{cfg.model} requests quantization {spec['quant']!r}, which Runner.load does not "
+                                      "implement; loading anyway would silently use full-precision weights. Use a "
+                                      "non-quantized registry key or add an explicit bitsandbytes path.")
         free_gpu()
         assert torch.cuda.is_available(), "Turn on a GPU"
         used = torch.cuda.memory_allocated() / 2**30
@@ -113,7 +117,7 @@ class Runner:
     def prep(self, messages, img):
         text = self.proc.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
         enc = self.proc(text=[text], images=[img], return_tensors="pt", add_special_tokens=False,
-                            **self.spec.get("call_kw", {})).to(self.model.device)
+                        **self.spec.get("call_kw", {})).to(self.model.device)
         if "pixel_values" in enc: enc["pixel_values"] = enc["pixel_values"].to(self.dtype)
         return enc
 

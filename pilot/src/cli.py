@@ -114,8 +114,11 @@ def cmd_train(a):
     out_dir = f"runs/pilot_s{a.seed}"
     model.save_pretrained(f"{out_dir}/adapter")
     total = sum(times)
+    model_key = getattr(a, "model", DEFAULT_MODEL)
     res = {"seed": a.seed, "n_train": a.n_train, "epochs": a.epochs, "accum": a.accum, "lr": a.lr, "rank": a.rank,
-           "max_visual_tokens": a.max_visual_tokens, "dtype": str(dtype), "micro_steps": micro,
+           "model": model_key, "max_visual_tokens": a.max_visual_tokens,
+           # the pixel budget is only wired into the Qwen2.5-VL loader; other models use their registry call_kw instead
+           "max_visual_tokens_applied": resolve_model(model_key)["kind"] == "qwen", "dtype": str(dtype), "micro_steps": micro,
            "sec_per_example": round(total / micro, 2), "examples_per_sec": round(micro / total, 3),
            "tokens_per_sec": round(tokens / total, 1), "mean_seq_len": round(tokens / micro, 1),
            "first_epoch_loss": round(sum(losses[:len(train)]) / len(train), 4),

@@ -70,8 +70,13 @@ class LadderConfig:
     out_dir: str = "outputs"
 
     def validate(self):
-        # No model check here: the model key is validated where it is used (e0's Config.validate against MODEL_REGISTRY,
-        # and pilot/src/common.py resolve_model).
+        # Fail on a mistyped model key at config load, not hours later at model load. e0/config.py imports no torch, so this
+        # is cheap; the path is the same one add_import_paths sets up later (setup() calls validate before add_import_paths).
+        e0_dir = _res(self.e0_dir)
+        assert e0_dir.exists(), f"{e0_dir} not found; set e0_dir in the config"
+        if str(e0_dir) not in sys.path: sys.path.insert(0, str(e0_dir))
+        from e0.config import MODEL_REGISTRY
+        assert self.model in MODEL_REGISTRY, f"unknown model {self.model!r}; known: {sorted(MODEL_REGISTRY)}"
         assert self.seed in SUPPORTED_SEEDS, f"seeds are {SUPPORTED_SEEDS} only"
         assert all(isinstance(v, int) and v > 0 for v in self.rungs.values()), "rung sizes must be positive ints"
         if self.seeds is not None:

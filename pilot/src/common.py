@@ -81,8 +81,12 @@ def load_base(max_visual_tokens: int, model: str = DEFAULT_MODEL):
     """-> (network, processor, dtype). `model` is a key of e0's MODEL_REGISTRY. kind="qwen" keeps the original Qwen2.5-VL
     loader and its min/max pixel budget; every other kind loads through AutoModelForImageTextToText, and the registry's
     call_kw (for example crop_to_patches=False, one 448 tile per image for InternVL) is kept on the processor for build_inputs."""
-    from transformers import AutoProcessor
     spec = resolve_model(model)
+    if spec.get("quant"):
+        raise NotImplementedError(f"{model} requests quantization {spec['quant']!r}, which this loader does not implement; "
+                                  "loading anyway would silently use full-precision weights. Use a non-quantized registry "
+                                  "key or add an explicit bitsandbytes path.")
+    from transformers import AutoProcessor
     dtype = pick_dtype()
     if spec["kind"] == "qwen":
         from transformers import Qwen2_5_VLForConditionalGeneration
@@ -98,6 +102,9 @@ def load_base(max_visual_tokens: int, model: str = DEFAULT_MODEL):
     if model != DEFAULT_MODEL:
         processor.d2_kind = spec["kind"]
         processor.d2_call_kw = dict(spec.get("call_kw", {}))
+        if spec["kind"] != "qwen":
+            print(f"[load_base] {model}: max_visual_tokens={max_visual_tokens} is Qwen-only and is NOT applied here; "
+                  f"image sizing comes from the registry call_kw {spec.get('call_kw', {})}")
     return net, processor, dtype
 
 
@@ -117,9 +124,11 @@ def load_vqarad(n_train: int, n_eval: int, seed: int):
 
 
 def _template_inputs(processor, user, prompt_text, img, answer):
-    """Models other than Qwen: the model's own chat template renders the conversation, so the prompt is exactly what E0's Runner
-    feeds that model. Prompt tokens are masked; the supervised span is the answer plus the end-of-turn token, the same span the
-    Qwen path trains on (templates close the turn with the end token and a newline; the newline is dropped)."""
+    """Models other than Qwen2.5-VL: the model's own chat template renders the conversation. For binary-style questions the
+    prompt is the same string E0's Runner feeds that model (pilot PROMPT == E0 PROMPT_BINARY; E0's multiple-choice prompt
+    differs and is not what the pilot trains on). Prompt tokens are masked; the supervised span is the answer plus the
+    end-of-turn token, the same span the Qwen path trains on (templates close the turn with the end token and a newline;
+    the newline is dropped)."""
     kw = dict(return_tensors="pt", add_special_tokens=False, **getattr(processor, "d2_call_kw", {}))
     enc = processor(text=[prompt_text], images=[img], **kw)
     if answer is None:
@@ -128,13 +137,29 @@ def _template_inputs(processor, user, prompt_text, img, answer):
     full_text = processor.apply_chat_template([user, assistant], tokenize=False, add_generation_prompt=False)
     assert full_text.startswith(prompt_text), \
         "chat template: the generation prompt is not a prefix of the rendered conversation, so prompt tokens cannot be masked"
-    full = processor(text=[prompt_text + full_text[len(prompt_text):].rstrip()], images=[img], **kw)
+    tail_text = full_text[len(prompt_text):].rstrip()
+    assert tail_text.startswith(str(answer)), (
+        f"chat template: the supervised text {tail_text[:40]!r} does not start with the answer {str(answer)!r}; the template "
+        "inserts something between the generation prompt and the answer, so the answer would not be the first supervised token")
+    full = processor(text=[prompt_text + tail_text], images=[img], **kw)
     n_prompt = enc["input_ids"].shape[1]
     assert full["input_ids"].shape[1] > n_prompt, "no answer tokens after the prompt"
+    assert full["input_ids"][0, :n_prompt].equal(enc["input_ids"][0]), (
+        "chat template: re-tokenizing prompt+answer changed the prompt tokens (a tokenizer merge across the prompt/answer "
+        "boundary?), so position-based prompt masking would mask the wrong tokens")
     first = processor.tokenizer.decode([int(full["input_ids"][0, n_prompt])]).strip().lower()
     if "\ufffd" not in first:               # a first token that is a partial UTF-8 sequence cannot be compared as text
         assert first and str(answer).strip().lower().startswith(first), (
             f"first supervised token {first!r} does not start the answer {str(answer)!r}: check the template and the prompt masking")
+    tok = processor.tokenizer
+    end_ids = set(getattr(tok, "all_special_ids", []) or [])
+    end_ids |= set(getattr(tok, "added_tokens_decoder", {}) or {})
+    if getattr(tok, "eos_token_id", None) is not None:
+        end_ids.add(tok.eos_token_id)
+    last = int(full["input_ids"][0, -1])
+    assert last in end_ids, (
+        f"chat template: the last supervised token {tok.decode([last])!r} is not a special/end-of-turn token; the supervised "
+        "span should be the answer plus the turn-closing token with the trailing newline dropped. Inspect the template before training")
     labels = full["input_ids"].clone()
     labels[:, :n_prompt] = -100                                # loss on the answer only
     full["labels"] = labels
@@ -146,7 +171,17 @@ def build_inputs(processor, image, question, answer=None):
                                         {"type": "text", "text": PROMPT.format(q=question)}]}
     prompt_text = processor.apply_chat_template([user], tokenize=False, add_generation_prompt=True)
     img = image.convert("RGB")
-    if getattr(processor, "d2_kind", "qwen") != "qwen":     # set by load_base for non-default models only
+    kind = getattr(processor, "d2_kind", None)
+    if kind is None:
+        # Unmarked processor (not built by load_base): the legacy string-concatenation path below is Qwen2.5-VL-only.
+        # Accept a genuine Qwen2.5-VL processor (the original pilot path, including test fixtures); anything else must come
+        # through load_base, which sets d2_kind/d2_call_kw, rather than silently using Qwen's template and <|im_end|>.
+        if type(processor).__name__ != "Qwen2_5_VLProcessor":
+            raise TypeError(f"build_inputs: unmarked processor {type(processor).__name__!r}; load the model through "
+                            "pilot/src/common.py load_base so d2_kind and d2_call_kw are set. Only Qwen2_5_VLProcessor "
+                            "may use the legacy path without a marker.")
+        kind = "qwen"
+    if kind != "qwen":                                  # d2_kind is set by load_base for non-default models
         return _template_inputs(processor, user, prompt_text, img, answer)
     enc = processor(text=[prompt_text], images=[img], return_tensors="pt")
     if answer is None:

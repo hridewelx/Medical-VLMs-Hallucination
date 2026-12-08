@@ -70,9 +70,10 @@ py screen_d1.py --model qwen3vl_2b
 ```
 
 Qwen2.5-VL-7B and its NF4 entry stay in the registry but are not part of this screen order; they are a scale probe, not a
-second family. The bf16 key is expected to exhaust this card: about 8.29 billion parameters at 2 bytes is about 15.4 GiB of
-weights against about 16 GiB total on the RTX 5070 Ti, so run it by key only to confirm that. An out-of-memory run still writes a
-`summary.json` with `status` naming the stage.
+second family. The NF4 key is refused by both loaders (quantization is not implemented, so it would silently load
+full-precision weights). The bf16 key is expected to exhaust this card: about 8.29 billion parameters at 2 bytes is about
+15.4 GiB of weights against about 16 GiB total on the RTX 5070 Ti, so run it by key only to confirm that. An out-of-memory
+run still writes a `summary.json` with `status` naming the stage.
 
 ## 6. LoRA smoke test (20 steps, batch 1, gradient checkpointing)
 
@@ -83,14 +84,17 @@ py smoke_lora_d1.py --model internvl35_2b
 py smoke_lora_d1.py --model qwen3vl_2b
 ```
 
-The default budget is the plan's 10.5 GiB for models up to 3B. The script reuses the pilot's `wrap_lora` and swaps in a
-language-tower-only target filter at run time (the pilot's own filter only excludes names containing `visual`, so on these
-models it would also hit the vision tower). It prints how many targets were kept and fails if any trainable parameter sits
-outside the language tower. On this machine both candidates kept 196 language-model targets and excluded 72 vision-side
-modules.
+The default budget is the plan's 10.5 GiB for models up to 3B. The script reuses the pilot's `wrap_lora`; the pilot's
+`lm_lora_targets` already selects language-tower modules by prefix, and the smoke applies an extra vision-name-fragment
+filter on top. It prints how many targets were kept and fails if any trainable parameter sits outside the language tower.
+On this machine both candidates kept 196 language-model targets and excluded 72 vision-side modules.
 
-This test shows that LoRA fits and trains for a few steps. It does not show that the repository's training pipeline supports
-the model: `pilot/src/common.py` and `ladder/config.py` are Qwen-3B-only, so the chosen model still needs integration work.
+This test shows that LoRA fits and trains for a few steps on the script's own smoke batches (E0/ScreenRunner loader,
+smoke-local masking that keeps the template's trailing newline). It does not exercise the production training path.
+After the model-aware patch, `pilot/src/common.py` `load_base`/`build_inputs` support non-Qwen models and
+`ladder/config.py` validates the model key up front, but the production loader and masking still need one GPU dry run per
+model (d2_kind, image-token count, supervised span) before D2 training. Offline CPU coverage of the masking, the target
+selection, and the label-smoothing wiring is in `ladder/tests/test_d2_wiring.py`.
 
 ## 7. Paste back
 
