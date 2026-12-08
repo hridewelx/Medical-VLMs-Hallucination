@@ -56,3 +56,5 @@
 {"time": "2026-12-08 18:14:49", "job": {"config": "configs/T2_ep1.json", "rung": "EP1", "seed": 0}, "rc": 0, "minutes": 30.3, "greedy_only": true, "eval_only": false}
 {"time": "2026-12-08 18:43:56", "job": {"config": "configs/T2_ep1.json", "rung": "EP1s1", "seed": 1}, "rc": 0, "minutes": 29.1, "greedy_only": true, "eval_only": false}
 {"time": "2026-12-08 19:14:13", "job": {"config": "configs/T2_ep1.json", "rung": "EP1s2", "seed": 2}, "rc": 0, "minutes": 30.3, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-08 20:59:29", "job": {"config": "configs/T4_m1.json", "rung": "M1s1", "seed": 1, "kind": "margin", "extra": ["--margin-weight", "0.1"]}, "rc": 0, "minutes": 38.1, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-08 21:28:42", "job": {"config": "configs/T4_m1.json", "rung": "M1s2", "seed": 2, "kind": "margin", "extra": ["--margin-weight", "0.1"]}, "rc": 0, "minutes": 29.2, "greedy_only": true, "eval_only": false}

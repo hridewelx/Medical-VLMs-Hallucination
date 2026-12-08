@@ -1,0 +1,113 @@
+{
+  "seed": 2,
+  "n_train": 500,
+  "epochs": 2,
+  "accum": 16,
+  "lr": 0.0001,
+  "rank": 16,
+  "model": "qwen25vl_3b",
+  "max_visual_tokens": 256,
+  "max_visual_tokens_applied": true,
+  "dtype": "torch.bfloat16",
+  "micro_steps": 1000,
+  "sec_per_example": 0.74,
+  "examples_per_sec": 1.349,
+  "tokens_per_sec": 376.8,
+  "mean_seq_len": 279.4,
+  "first_epoch_loss": 1.4737,
+  "last_epoch_loss": 0.9543,
+  "peak_allocated_gb": 8.21,
+  "peak_reserved_gb": 12.04,
+  "rung": "M1s2",
+  "composition": {
+    "PathVQA": 449,
+    "SLAKE": 50,
+    "VQA-RAD": 1
+  },
+  "composition_requested": {
+    "SLAKE": 0.1
+  },
+  "pool_sha256": "d8d53724515c0769afa32622c2939fce97c6a2810a03a02ff01be9b9bb968fa0",
+  "pilot_src": {
+    "cli.py": "629e9f1aef2aeb5e",
+    "common.py": "8bc95f766d96c581"
+  },
+  "first_ids": [
+    "PathVQA|train-19055",
+    "PathVQA|train-18685",
+    "PathVQA|train-11267"
+  ],
+  "optimizer_steps": 63,
+  "margin": {
+    "kind": "one_sided",
+    "weight": 0.1,
+    "teacher": "adapter_off",
+    "n_answer_rows": 518,
+    "mean_penalty": 0.991044,
+    "mean_margin_gap": 0.399232,
+    "script_sha256": "08072a9cfdff3f66",
+    "margin": "class_level",
+    "normalisation": "per_supervised_token",
+    "n_first_rows": 1000,
+    "skipped": {
+      "not_single_token_answer": 408,
+      "not_in_class": 74
+    },
+    "skipped_first_tokens_top10": [
+      [
+        "oral",
+        22
+      ],
+      [
+        "heart",
+        8
+      ],
+      [
+        "brain",
+        6
+      ],
+      [
+        "1",
+        6
+      ],
+      [
+        "Liver",
+        4
+      ],
+      [
+        "skin",
+        4
+      ],
+      [
+        "Heart",
+        2
+      ],
+      [
+        "due",
+        2
+      ],
+      [
+        "other",
+        2
+      ],
+      [
+        "two",
+        2
+      ]
+    ],
+    "answer_rows_by_label": {
+      "no": 252,
+      "yes": 266
+    },
+    "class_sizes": {
+      "yes": 6,
+      "no": 6,
+      "A": 4,
+      "B": 4,
+      "C": 4,
+      "D": 4
+    },
+    "teacher_in_eval_mode": false,
+    "base_dropout_found": []
+  }
+}
