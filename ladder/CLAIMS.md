@@ -55,13 +55,26 @@ the seeds 3-4 extension. They are wide either way.
 8. H3 (category-differential mechanism) on MedVH: NOT supported. H3a difference of correlations +0.17, bootstrap
    interval [-0.05, +0.43], Holm-adjusted p 0.63; H3b visual difference interval crosses zero, Holm-adjusted p 0.63.
 9. H1 predictions: mediation share at least 0.5 MET; neither kill criterion triggered; "ECE rises monotonically with
-   scale" FAILS on the arm means (R3 below R2).
+   scale" FAILS on the arm means (R3 and R2 in parity over five seeds, 10.2% against 10.3%).
 
 ## Caveats that apply to everything
 10. About 90% of every training mix is histopathology while the battery is radiology; 492 of 493 battery images appear
     in public training splits.
-11. One model (Qwen2.5-VL-3B-Instruct), LoRA rank 16, three seeds, one recipe.
+11. One model (Qwen2.5-VL-3B-Instruct), LoRA rank 16, three seeds for most arms and five for R2, C, R3 and the
+   distillation arms, one recipe. Seed intervals at df=2 are therefore much wider than at df=4.
 
 ## Pending, not dropped
 12. LP-FT, MedGemma and LLaVA-Med replication, OOD transfer on OmniMedVQA, abstention arm, decoding-sensitivity
     control, judge audit on an open-ended subset. Each is stated with its reason in the paper, not omitted.
+
+## G1 (18 Dec)
+T3-0 cap check, run 2026-12-08 on the 232 binary training items produced by `memorization_R2`
+(`analysis_code/t3_cap_check.py`, transcript `ladder/outputs/t3_cap_check_lam1.txt`): base mean gold
+probability p_bar = 0.5510, so the lambda = 1 cap is 0.7755. The unanchored adapter (R2RT) is at 0.9260,
+so the cap binds; the anchored adapter (DIST500anch) is at 0.7114, i.e. 0.0641 below the cap, outside the
+0.05 tolerance (P1). Both directions count as misses, so P1 is not met at lambda = 1 on this adapter. The
+lambda sweep (queue_T3: DISTL025/DISTL05/DISTL2/DISTL4) is not yet trained, so there is one binding
+lambda measured; the miss is preliminary and the other lambdas might still bind. P1 also reports the
+measurement caveat: mass outside the valid answer tokens is 0.073 for DIST500anch, so the raw gold mass
+understates the gold class mass on wrong items. Under the plan's gate table this reads "fix without
+theory": AIM or JBHI first, TMLR floor.

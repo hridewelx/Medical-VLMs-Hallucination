@@ -23,6 +23,7 @@ the gold mass, so a wrong-item error matters; --no-raw (unnormalised conf_norm) 
 one error for another.
 
     py t3_cap_check.py --base R0_train.csv --plain R2RT_train.csv --anchored DIST500_train.csv --lam 1.0
+    py t3_cap_check.py --base-only --base R0_train.csv --lam 1.0     # just p_bar and the cap it implies
 
 Prints "P_BAR=<value>" on the last line: that is the --p-bar argument make_t_configs.py needs.
 """
@@ -82,15 +83,35 @@ def gold_prob(df, raw):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", required=True)
-    ap.add_argument("--plain", required=True)
-    ap.add_argument("--anchored", required=True)
+    ap.add_argument("--base")
+    ap.add_argument("--plain")
+    ap.add_argument("--anchored")
+    ap.add_argument("--base-only", action="store_true",
+                    help="only the base model's mean gold probability and the cap it implies; --plain/--anchored not needed")
     ap.add_argument("--lam", type=float, default=1.0)
     ap.add_argument("--tol", type=float, default=0.05)
     ap.add_argument("--split", default="train", help="keep rows with this split value; empty string keeps all")
     ap.add_argument("--raw", action=argparse.BooleanOptionalAction, default=True,
                     help="multiply by valid_mass to approximate the raw token probability")
     a = ap.parse_args()
+    need = ("base",) if a.base_only else ("base", "plain", "anchored")
+    missing = [k for k in need if not getattr(a, k)]
+    if missing:
+        ap.error("missing required arguments: " + ", ".join("--" + k for k in missing))
+
+    if a.base_only:
+        d = load_train_predictions(a.base, a.split)
+        pb = float(gold_prob(d, a.raw).mean())
+        print(f"binary training items: {len(d)}")
+        print(f"  base     n={len(d):4d} acc={d['correct_c'].mean():.4f} mean_conf={d['conf_norm'].mean():.4f} "
+              f"wrong_items={int((d['correct_c'] == 0).sum())}")
+        if "valid_mass" in d.columns:
+            print(f"           mass outside the valid answer tokens: {1 - d['valid_mass'].mean():.4f}")
+        print()
+        print(f"mean base gold probability p_bar : {pb:.4f}")
+        print(f"cap at lam={a.lam}: (1+lam*p_bar)/(1+lam): {float(cap(a.lam, pb)):.4f}")
+        print(f"P_BAR={pb:.6f}")
+        return
 
     dfs = {k: load_train_predictions(getattr(a, k), a.split) for k in ("base", "plain", "anchored")}
     p = {k: gold_prob(d, a.raw) for k, d in dfs.items()}

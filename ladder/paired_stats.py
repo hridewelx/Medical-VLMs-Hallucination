@@ -38,7 +38,10 @@ from metrics_primary import auroc, confident_wrong, risk_at_coverage
 REPS = 5000
 POOLED_REPS = 1000
 COLS = {"conf_norm": "correct_c", "conf_first": "correct"}
-SEEDS = {"R1": ("R1", "R1s1", "R1s2"), "C": ("C", "C1", "C2"), "R2": ("R2", "R2s1", "R2s2")}
+SEEDS = {"R1": ("R1", "R1s1", "R1s2"), "C": ("C", "C1", "C2", "C3", "C4"),
+         "R2": ("R2", "R2s1", "R2s2", "R2s3", "R2s4")}
+# Two-sided 95% Student-t by runs in the seed group. df = n - 1.
+T95 = {2: 4.303, 3: 3.182, 4: 2.776}
 # Arms that may be pooled; the two composition/scale arms are loaded via --extra-rungs.
 POOL_ARMS = dict(SEEDS, S500=("S500", "S500s1", "S500s2"),
                  S1000=("S1000", "S1000s1", "S1000s2"))
@@ -168,7 +171,7 @@ def main():
               f"acc_diff {row['acc_diff']:+.4f} {row['acc_ci']}  "
               f"risk50_diff {row['risk50_diff']:+.4f} {row['risk50_ci']}  "
               f"cw08_diff {row['cw08_diff']:+.4f} {row['cw08_ci']}")
-    print("\nper config, training-seed t-interval of the per-seed point differences (df=2, t=4.303);"
+    print("\nper config, training-seed t-interval of the per-seed point differences (df = n-1, t from T95);"
           "\nthe image bootstrap above is NOT folded in:")
     conf_rows = []
     for name, group in SEEDS.items():
@@ -179,10 +182,11 @@ def main():
         if len(a) < 3:
             print(f"  {name}: only {len(a)} seeds, skipped")
             continue
-        h = 4.303 * a.std(ddof=1) / np.sqrt(len(a))
-        g = 4.303 * s.std(ddof=1) / np.sqrt(len(s))
-        hr = 4.303 * rk.std(ddof=1) / np.sqrt(len(rk))
-        hc = 4.303 * cw.std(ddof=1) / np.sqrt(len(cw))
+        tcrit = T95[len(a) - 1]
+        h = tcrit * a.std(ddof=1) / np.sqrt(len(a))
+        g = tcrit * s.std(ddof=1) / np.sqrt(len(s))
+        hr = tcrit * rk.std(ddof=1) / np.sqrt(len(rk))
+        hc = tcrit * cw.std(ddof=1) / np.sqrt(len(cw))
         print(f"  {name}: auroc {a.mean():+.4f} [{a.mean() - h:+.4f}, {a.mean() + h:+.4f}]"
               f"  acc {s.mean():+.4f} [{s.mean() - g:+.4f}, {s.mean() + g:+.4f}]"
               f"  risk50 {rk.mean():+.4f} [{rk.mean() - hr:+.4f}, {rk.mean() + hr:+.4f}]"

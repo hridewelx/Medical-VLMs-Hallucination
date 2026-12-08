@@ -428,8 +428,9 @@ separately and never folded together:
 
 - `eval_bootstrap`: item/image sampling noise for **one fixed model**. It answers "if the battery
   were a different draw of images, how much would this run's difference move?"
-- `training_seed_t`: run-to-run noise from the three training seeds, computed from the three
-  per-seed point differences only (df=2, t=4.303). The bootstrap is not folded in.
+- `training_seed_t`: run-to-run noise from the training seeds, computed from the per-seed point
+  differences only, at the arm's own df (df=2, t=4.303 for three seeds; df=4, t=2.776 for five).
+  The bootstrap is not folded in.
 
 Per-run paired AUROC difference against R0 on the constrained instrument:
 
@@ -446,10 +447,10 @@ Per-run paired AUROC difference against R0 on the constrained instrument:
 | C2 | -0.0621 | [-0.084, -0.039] |
 
 Each control seed's image-bootstrap interval excludes zero: C at [-0.038, -0.000] (borderline),
-C1 at [-0.050, -0.013], and C2 at [-0.084, -0.039]. The three-seed t-interval includes zero only
-because df=2. The two uncertainties answer different questions: the bootstrap says the per-seed C
-point estimate is unlikely under battery-image resampling; the t-interval says three seeds cannot
-pin the arm mean.
+C1 at [-0.050, -0.013], and C2 at [-0.084, -0.039]. At three seeds the t-interval included zero only
+because df=2; with the seeds 3-4 extension it is df=4 and excludes zero (see below). The two
+uncertainties answer different questions: the bootstrap says the per-seed C point estimate is unlikely
+under battery-image resampling; the t-interval bounds the arm mean across training seeds.
 
 Paired risk@50% and cw@0.8 differences against R0, same image bootstrap (`paired_table.csv`):
 
@@ -472,17 +473,17 @@ Per-arm training-seed t-interval (three seeds for R1/S1000/S500, five for R2 and
 | R1 (13 steps) | -0.0022 | [-0.0128, +0.0084] | +0.0212 | [+0.0182, +0.0242] |
 | S1000 (63 steps, 1000 items) | -0.0080 | [-0.0221, +0.0062] | +0.0034 | [-0.0315, +0.0382] |
 | S500 (63 steps, 500 SLAKE) | -0.0091 | [-0.0214, +0.0031] | +0.0128 | [-0.0152, +0.0407] |
-| R2 (63 steps, 500 items) | -0.0175 | [-0.0413, +0.0063] | +0.0014 | [-0.0302, +0.0331] |
-| C (63 steps, 100 items) | -0.0375 | [-0.0927, +0.0176] | +0.0176 | [-0.0054, +0.0405] |
+| R2 (63 steps, 500 items) | -0.0147 | [-0.0244, -0.0049] | +0.0044 | [-0.0085, +0.0172] |
+| C (63 steps, 100 items) | -0.0462 | [-0.0748, -0.0175] | +0.0080 | [-0.0112, +0.0272] |
 
-Per-arm training-seed t-interval for the paired risk@50% and cw@0.8 differences (R1/R2/C, three
-seeds, df=2, t=4.303; `paired_table.csv`):
+Per-arm training-seed t-interval for the paired risk@50% and cw@0.8 differences (R1 three seeds,
+R2 and C five seeds since the seeds 3-4 extension; `paired_table.csv`):
 
 | config | Δrisk@50% | seed t | Δcw@0.8 | seed t |
 |---|---|---|---|---|
 | R1 | -0.0207 | [-0.037, -0.005] | +0.0101 | [-0.003, +0.023] |
-| R2 | +0.0086 | [-0.043, +0.060] | +0.0645 | [+0.054, +0.075] |
-| C | +0.0040 | [-0.029, +0.038] | +0.1861 | [+0.142, +0.231] |
+| R2 | +0.0028 | [-0.019, +0.025] | +0.0633 | [+0.043, +0.084] |
+| C | +0.0161 | [-0.011, +0.043] | +0.1949 | [+0.172, +0.218] |
 
 `pooled_table.csv` is retained as an appendix artefact (C, R2, S500 and S1000; twelve runs;
 hierarchical bootstrap). It is **exploratory** and is not quoted as a result: four arms cannot
@@ -492,13 +493,13 @@ How to read this:
 
 - **The 13-step rung reliably raises accuracy** (+2.1 points, seed interval excludes zero) with no
   detectable AUROC change. That is the one clear benefit in the study.
-- **None of the four 63-step arms raises accuracy** (C +1.8, S500 +1.3, S1000 +0.3, R2 +0.1; every
+- **None of the four 63-step arms raises accuracy** (C +0.8, S500 +1.3, S1000 +0.3, R2 +0.4; every
   seed interval includes zero) and all four point estimates for AUROC are negative. Per arm the
-  AUROC loss is not resolvable at three seeds: R1, S1000, S500 and R2 all have intervals that
-  include zero, and C's arm-level interval spans -0.093 to +0.018 — though each of C's three
-  per-seed image-bootstrap intervals excludes zero (see the paired table).
-- **The bound is arm-dependent.** C is the worst case, with a lower bound of -0.093; R2's is
-  -0.041; the other three are between -0.013 and -0.022. An arm-agnostic bound would be wrong.
+  AUROC loss is not resolvable for R1, S1000 and S500, whose seed intervals still include zero;
+  with five seeds it is resolvable for R2 ([-0.024, -0.005]) and for C ([-0.075, -0.017]).
+- **The bound is arm-dependent.** C is the worst case, with a lower bound of -0.075 over five seeds
+  (-0.093 over three); R2's is -0.024 (-0.041 over three); the other three are between -0.013 and
+  -0.022. An arm-agnostic bound would be wrong.
 - **This differs from the `conf_first` view, which was unresolved.** The constrained instrument
   removes the format component that inflated some runs' apparent confidence; under it the 63-step
   point estimates are consistently negative. That is the main reason the instrument change matters.
@@ -560,8 +561,8 @@ measurement.
 The reportable claim: fine-tuning shifts the confidence scale, the shift grows with revisits and
 optimizer steps together, and one scalar restores ECE on every run. The 13-step rung buys about two
 accuracy points with no detectable ranking change. At 63 steps there is no further accuracy gain;
-the AUROC loss is arm-dependent and not resolvable at three seeds in any single arm, with C the
-worst case. Reading raw ECE alone would have looked like a threefold degradation; it is mostly a
+the AUROC loss is arm-dependent, resolvable for the five-seed arms R2 and C and not for the
+three-seed arms, with C the worst case. Reading raw ECE alone would have looked like a threefold degradation; it is mostly
 level shift.
 
 ## Memorization check (S1000)
