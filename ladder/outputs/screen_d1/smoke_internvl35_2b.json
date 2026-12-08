@@ -1,5 +1,5 @@
 {
-  "note": "Rerun on 2026-12-07 after the model-aware pilot patch (pilot/src/common.py, pilot/src/cli.py, e0_medvlm/e0/model.py): passes all four gate flags with the ladder training path. The earlier D1 screen run reported 0.64 s/step; both runs are equivalent.",
+  "note": "Rerun on 2026-12-07 after the model-aware pilot patch (pilot/src/common.py, pilot/src/cli.py, e0_medvlm/e0/model.py): all four gate flags pass, but through this script's own smoke loop (E0/ScreenRunner loader, smoke-local batching that keeps the template's trailing newline), NOT through the pilot's production build_inputs/_template_inputs or cmd_train. Production masking is covered by offline tests in ladder/tests/test_d2_wiring.py; a non-Qwen load_base GPU dry run remains a separate prerequisite for D2. The earlier D1 screen run reported 0.64 s/step; both runs are equivalent.",
   "model": "internvl35_2b",
   "hf": "OpenGVLab/InternVL3_5-2B-HF",
   "steps_requested": 20,
