@@ -1,0 +1,21 @@
+{
+  "seed": 2,
+  "n_train": 500,
+  "epochs": 2,
+  "accum": 16,
+  "lr": 0.0001,
+  "rank": 16,
+  "model": "qwen25vl_3b",
+  "max_visual_tokens": 256,
+  "max_visual_tokens_applied": true,
+  "dtype": "torch.bfloat16",
+  "micro_steps": 1000,
+  "sec_per_example": 0.71,
+  "examples_per_sec": 1.4,
+  "tokens_per_sec": 391.2,
+  "mean_seq_len": 279.4,
+  "first_epoch_loss": 1.7675,
+  "last_epoch_loss": 1.3574,
+  "peak_allocated_gb": 8.23,
+  "peak_reserved_gb": 12.04
+}
