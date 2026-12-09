@@ -70,3 +70,10 @@
 {"time": "2026-12-09 03:37:39", "job": {"config": "configs/T3_DISTL4.json", "rung": "DISTL4", "seed": 0, "kind": "distill", "extra": ["--kl-weight", "4"]}, "rc": 0, "minutes": 27.3, "greedy_only": true, "eval_only": false}
 {"time": "2026-12-09 04:04:57", "job": {"config": "configs/T3_DISTL4.json", "rung": "DISTL4s1", "seed": 1, "kind": "distill", "extra": ["--kl-weight", "4"]}, "rc": 0, "minutes": 27.3, "greedy_only": true, "eval_only": false}
 {"time": "2026-12-09 04:32:07", "job": {"config": "configs/T3_DISTL4.json", "rung": "DISTL4s2", "seed": 2, "kind": "distill", "extra": ["--kl-weight", "4"]}, "rc": 0, "minutes": 27.2, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-09 09:39:59", "job": {"config": "configs/T2_ep10.json", "rung": "EP10", "seed": 0}, "rc": 120, "minutes": 2.1, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-09 11:34:15", "job": {"config": "configs/T2_ep10.json", "rung": "EP10", "seed": 0}, "rc": 0, "minutes": 67.3, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-09 12:04:55", "job": {"config": "configs/T2_ep10.json", "rung": "EP10s1", "seed": 1}, "rc": 120, "minutes": 30.7, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-09 13:18:28", "job": {"config": "configs/T2_ep10.json", "rung": "EP10s1", "seed": 1}, "rc": 120, "minutes": 54.7, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-09 14:03:44", "job": {"config": "configs/T2_ep10.json", "rung": "EP10s1", "seed": 1}, "rc": 120, "minutes": 31.0, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-09 18:49:57", "job": {"config": "configs/T2_ep10.json", "rung": "EP10s1", "seed": 1}, "rc": 0, "minutes": 111.4, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-09 20:19:02", "job": {"config": "configs/T2_ep10.json", "rung": "EP10s2", "seed": 2}, "rc": 0, "minutes": 89.1, "greedy_only": true, "eval_only": false}
