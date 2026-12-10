@@ -1,9 +1,12 @@
 """Stage: train one rung with the pilot's cmd_train on the first N items of the seeded pool order. GPU.
 
-  python train_rung.py --config configs/ladder.json --rung R1 [--seed 0]
+  python train_rung.py --config configs/ladder.json --rung R1 [--seed 0] [--save-epochs 1,2,5]
 
 Adapter weights are kept by default (~230 MB per run): pass `--no-keep-adapter` only when you have
 decided you will never need to re-evaluate that run.
+
+--save-epochs keeps the adapter after those epochs of THIS run under <rung>/checkpoints/ep<N>/adapter (the last epoch is the
+rung's own adapter) and lists them in train.json. They are checkpoints of the long run, not separate short runs.
 """
 import argparse
 import json
@@ -20,6 +23,17 @@ def extra(ap):
     ap.add_argument("--seed", type=int, help="override cfg.seed; must be in cfg.seeds when that is set")
     ap.add_argument("--keep-adapter", action=argparse.BooleanOptionalAction, default=True,
                     help="keep adapter weights on disk (default: keep)")
+    ap.add_argument("--save-epochs", default=None,
+                    help="comma-separated 1-based epochs to checkpoint, each between 1 and cfg.epochs (default: none)")
+
+
+def parse_save_epochs(text, epochs):
+    """'1,2,5' -> [1, 2, 5]; None or '' -> None. Checked here so a typo fails before the model is loaded."""
+    if not text:
+        return None
+    eps = sorted({int(x) for x in text.split(",") if x.strip()})
+    assert eps and all(1 <= e <= epochs for e in eps), f"--save-epochs {text!r}: every epoch must be between 1 and {epochs}"
+    return eps
 
 
 def load_pool(paths):
@@ -37,6 +51,7 @@ def main():
         assert args.seed in SUPPORTED_SEEDS, f"seeds are {SUPPORTED_SEEDS} only"
         cfg.seed = args.seed
     assert args.rung in cfg.rungs, f"unknown rung {args.rung}; config has {cfg.rungs}"
+    save_epochs = parse_save_epochs(args.save_epochs, cfg.epochs)
     add_import_paths(paths)
     pool, rep = load_pool(paths)
     from e0.config import EXPECT_ITEMS_SHA256
@@ -54,7 +69,7 @@ def main():
     print(f"{args.rung}: {len(rows)} examples from a pool of {len(pool)} | composition {comp}")
     rung_dir, work, adapter, _ = paths.rung(args.rung)
     from train_wrap import pilot_fingerprint, train_rung
-    res = train_rung(cfg, rows, paths.pool, work, adapter, paths.pilot)
+    res = train_rung(cfg, rows, paths.pool, work, adapter, paths.pilot, save_epochs=save_epochs)
     res.update(rung=args.rung, composition=comp, composition_requested=comp_requested,
                pool_sha256=rep["pool_sha256"], pilot_src=pilot_fingerprint(paths.pilot),
                first_ids=[r["pool_id"] for r in rows[:3]],

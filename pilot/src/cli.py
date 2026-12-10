@@ -94,6 +94,9 @@ def cmd_train(a):
         opt.zero_grad(set_to_none=True)
 
     from tqdm.auto import tqdm
+    # Optional per-epoch checkpoints (ladder T2). 1-based epoch numbers; empty unless a caller sets a.save_epochs, in which
+    # case nothing below runs and the training run is exactly what it was before this option existed.
+    save_epochs, saved = set(getattr(a, "save_epochs", None) or ()), []
     for ep in range(a.epochs):
         order = list(range(len(train))); random.Random(a.seed + ep).shuffle(order)
         for idx in tqdm(order, desc=f"epoch {ep}", unit="ex"):
@@ -109,6 +112,14 @@ def cmd_train(a):
             torch.cuda.synchronize(); times.append(time.time() - t0)
             tokens += batch["input_ids"].numel(); losses.append(loss.item() * a.accum)
         print(f"[epoch {ep}] mean loss {sum(losses[-len(train):])/len(train):.4f}")
+        if (ep + 1) in save_epochs and (ep + 1) < a.epochs:
+            # Weights after the optimizer steps taken so far. Micro-batches still in the accumulation buffer
+            # (micro % accum) are NOT applied here: they carry into the next epoch exactly as in an uninterrupted run.
+            # The last epoch is not saved here; it is the final adapter below, which also includes the closing partial step.
+            ck = f"runs/pilot_s{a.seed}/checkpoints/ep{ep + 1}/adapter"
+            model.save_pretrained(ck)
+            saved.append({"epoch": ep + 1, "micro_steps": micro, "optimizer_steps": micro // a.accum,
+                          "pending_microbatches": micro % a.accum, "path": ck})
     if micro % a.accum != 0:
         opt_step()
     out_dir = f"runs/pilot_s{a.seed}"
@@ -123,6 +134,8 @@ def cmd_train(a):
            "tokens_per_sec": round(tokens / total, 1), "mean_seq_len": round(tokens / micro, 1),
            "first_epoch_loss": round(sum(losses[:len(train)]) / len(train), 4),
            "last_epoch_loss": round(sum(losses[-len(train):]) / len(train), 4), **peak_gb()}
+    if saved:
+        res["checkpoints"] = saved
     print(res)
     save_json(res, f"results/pilot/train_s{a.seed}.json")
 
@@ -198,6 +211,8 @@ def main():
     sp.add_argument("--n_train", type=int, default=100); sp.add_argument("--epochs", type=int, default=2)
     sp.add_argument("--accum", type=int, default=16); sp.add_argument("--lr", type=float, default=1e-4)  # placeholder lr
     sp.add_argument("--rank", type=int, default=16)
+    sp.add_argument("--save_epochs", type=lambda s: [int(x) for x in s.split(",") if x.strip()], default=None,
+                    help="comma-separated 1-based epochs to checkpoint (before the last epoch); default: none")
     sp.set_defaults(fn=cmd_train)
     sp = sub.add_parser("distill"); common(sp)
     sp.add_argument("--mode", choices=["adapter_off", "second_copy"], required=True)

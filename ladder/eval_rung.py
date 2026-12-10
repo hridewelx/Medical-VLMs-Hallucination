@@ -1,6 +1,11 @@
 """Stage: evaluate one rung's adapter on the frozen battery with E0's instruments (and the same E0 report). GPU.
 
   python eval_rung.py --config configs/ladder.json --rung R1 [--skip-smoke]
+  python eval_rung.py --config configs/T2_ep10_ckpt.json --rung EP10K --seed 0 --checkpoint-epoch 2 --skip-smoke
+
+--checkpoint-epoch N evaluates the adapter saved after epoch N of that rung's own training run
+(<rung>/checkpoints/ep<N>/adapter, written by train_rung.py --save-epochs) and writes to <rung>/checkpoints/ep<N>/eval.
+The final epoch is the rung's own adapter: evaluate it without this flag.
 """
 import json
 import sys
@@ -14,6 +19,8 @@ from config import SUPPORTED_SEEDS, add_import_paths, setup
 def extra(ap):
     ap.add_argument("--rung", required=True); ap.add_argument("--skip-smoke", action="store_true")
     ap.add_argument("--seed", type=int, help="override cfg.seed; must be in cfg.seeds when that is set")
+    ap.add_argument("--checkpoint-epoch", type=int, default=None,
+                    help="evaluate <rung>/checkpoints/ep<N>/adapter into <rung>/checkpoints/ep<N>/eval instead of the final adapter")
 
 
 def e0_config(cfg, paths):
@@ -51,6 +58,11 @@ def main():
     import torch
     ecfg, items, subs, man, img_paths, partial = load_battery(cfg, paths)
     rung_dir, _, adapter, eval_dir = paths.rung(args.rung)
+    if args.checkpoint_epoch is not None:
+        ck = rung_dir / "checkpoints" / f"ep{args.checkpoint_epoch}"
+        adapter, eval_dir = ck / "adapter", ck / "eval"
+        assert adapter.exists(), (f"{adapter} not found. Train the rung with --save-epochs including {args.checkpoint_epoch} "
+                                  f"(the last epoch is the rung's own adapter: evaluate it without --checkpoint-epoch).")
     assert adapter.exists(), f"{adapter} not found. Run train_rung.py --rung {args.rung} first."
     eval_dir.mkdir(parents=True, exist_ok=True)
     from adapter_runner import AdapterRunner
@@ -61,7 +73,8 @@ def main():
     if not args.skip_smoke: runner.smoke_test(items, len([u for u in subs[1000] if u in uids]))
     json.dump({"rung": args.rung, "cfg": ecfg.to_dict(), "dtype": str(runner.dtype), "model": runner.spec["hf"], "adapter": str(adapter),
                "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu", "manifest_sha": man["items_sha256"],
-               "battery_n_full": man["n_items"], "battery_n_evaluated": len(items), "partial": partial},
+               "battery_n_full": man["n_items"], "battery_n_evaluated": len(items), "partial": partial,
+               **({"checkpoint_epoch": args.checkpoint_epoch} if args.checkpoint_epoch is not None else {})},
               open(eval_dir / "run_info.json", "w"), indent=2)
     p = SimpleNamespace(run=eval_dir)       # E0's passes/report only need a `.run` folder
     run_all_passes(runner, items, subs, ecfg, p)

@@ -25,7 +25,14 @@ one error for another.
     py t3_cap_check.py --base R0_train.csv --plain R2RT_train.csv --anchored DIST500_train.csv --lam 1.0
     py t3_cap_check.py --base-only --base R0_train.csv --lam 1.0     # just p_bar and the cap it implies
 
-Prints "P_BAR=<value>" on the last line: that is the --p-bar argument make_t_configs.py needs.
+--lam is the KL weight of the --anchored adapter; the default 1.0 is DIST500. For another weight pass its own file
+and its own --lam (0.25, 0.5, 2, 4 for DISTL025, DISTL05, DISTL2, DISTL4). To check all weights in one go and get the
+P2 ordering as well, give --sweep LAM=PATH pairs (each file is that lambda's adapter evaluated on the SAME training
+items as --base and --plain, i.e. the seed-0 draw), with --base and --plain as before and no --anchored:
+
+    py t3_cap_check.py --base R0_train.csv --plain R2RT_train.csv --sweep 0.25=L025_train.csv 0.5=L05_train.csv 1=DIST500_train.csv 2=L2_train.csv 4=L4_train.csv
+
+Prints "P_BAR=<value>" on the last line: that is the --p-bar argument make_t_configs.py / make_ls_queue.py need.
 """
 from __future__ import annotations
 
@@ -81,6 +88,68 @@ def gold_prob(df, raw):
     return pd.Series(p, index=df["uid"].to_numpy())
 
 
+def parse_sweep(items):
+    """['0.25=a.csv', '1=b.csv'] -> {0.25: 'a.csv', 1.0: 'b.csv'}"""
+    out = {}
+    for it in items:
+        lam_s, sep, path = it.partition("=")
+        if not sep or not path:
+            raise SystemExit(f"--sweep expects LAM=PATH, got {it!r}")
+        lam = float(lam_s)
+        if lam in out:
+            raise SystemExit(f"--sweep gives lambda {lam:g} twice")
+        out[lam] = path
+    return out
+
+
+def run_sweep(a):
+    """P1 at every lambda and P2 across lambdas, on one shared set of training items."""
+    sweep = parse_sweep(a.sweep)
+    base = load_train_predictions(a.base, a.split)
+    plain = load_train_predictions(a.plain, a.split)
+    p_base, p_plain = gold_prob(base, a.raw), gold_prob(plain, a.raw)
+    p_anch = {lam: gold_prob(load_train_predictions(path, a.split), a.raw) for lam, path in sweep.items()}
+    uids = p_base.index.intersection(p_plain.index)
+    for s in p_anch.values():
+        uids = uids.intersection(s.index)
+    if len(uids) == 0:
+        raise SystemExit("no common uids: the files do not describe the same item set")
+    pb, pp = p_base[uids], p_plain[uids]
+    print(f"binary training items in common: {len(uids)}")
+    print(f"mean base gold probability p_bar : {pb.mean():.4f}")
+    print(f"unanchored adapter mean gold prob : {pp.mean():.4f}")
+    print(f"tolerance {a.tol}\n")
+    print(f"{'lambda':>8} {'cap':>8} {'observed':>9} {'gap':>8} {'binds':>6}  P1")
+    rows = []
+    for lam in sorted(p_anch):
+        cap_mean = float(np.mean(cap(lam, pb.to_numpy())))
+        obs = float(p_anch[lam][uids].mean())
+        gap, binds = obs - cap_mean, bool(pp.mean() > cap_mean)
+        if not binds:
+            verdict = "n/a (cap does not bind)"
+        elif abs(gap) <= a.tol:
+            verdict = "holds"
+        elif gap > 0:
+            verdict = "MISS: above the cap (theory wrong for this setup)"
+        else:
+            verdict = "MISS: below the cap (binds harder than the formula, or under-fit)"
+        rows.append((lam, cap_mean, obs, gap, binds, verdict))
+        print(f"{lam:8g} {cap_mean:8.4f} {obs:9.4f} {gap:+8.4f} {str(binds):>6}  {verdict}")
+    binding = [r for r in rows if r[4]]
+    print()
+    if not binding:
+        print("P1: no lambda binds, so the cap story fails at every weight tested.")
+    elif all(r[5] == "holds" for r in binding):
+        print(f"P1 holds at every binding lambda ({', '.join(f'{r[0]:g}' for r in binding)}).")
+    else:
+        print("P1 FAILS at lambda " + ", ".join(f"{r[0]:g}" for r in binding if r[5] != "holds") + " (pre-registered rule: any miss is a fail).")
+    obs_by_lam = [r[2] for r in rows]
+    falls = all(obs_by_lam[i + 1] <= obs_by_lam[i] for i in range(len(obs_by_lam) - 1))
+    print("P2 (observed value falls as lambda rises): " + ("hit" if falls else "miss") + f"  observed = {[round(v, 4) for v in obs_by_lam]}")
+    print("(P2 and P3 are directional and do not rescue a P1 fail. P3 needs the battery cw@0.8 and accuracy per lambda: use arms_seed_summary.csv.)")
+    print(f"P_BAR={float(pb.mean()):.6f}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base")
@@ -89,15 +158,23 @@ def main():
     ap.add_argument("--base-only", action="store_true",
                     help="only the base model's mean gold probability and the cap it implies; --plain/--anchored not needed")
     ap.add_argument("--lam", type=float, default=1.0)
+    ap.add_argument("--sweep", nargs="+", metavar="LAM=PATH",
+                    help="check several lambdas at once (needs --base and --plain; replaces --anchored/--lam)")
     ap.add_argument("--tol", type=float, default=0.05)
     ap.add_argument("--split", default="train", help="keep rows with this split value; empty string keeps all")
     ap.add_argument("--raw", action=argparse.BooleanOptionalAction, default=True,
                     help="multiply by valid_mass to approximate the raw token probability")
     a = ap.parse_args()
-    need = ("base",) if a.base_only else ("base", "plain", "anchored")
+    if a.sweep and (a.base_only or a.anchored):
+        ap.error("--sweep cannot be combined with --base-only or --anchored")
+    need = ("base",) if a.base_only else (("base", "plain") if a.sweep else ("base", "plain", "anchored"))
     missing = [k for k in need if not getattr(a, k)]
     if missing:
         ap.error("missing required arguments: " + ", ".join("--" + k for k in missing))
+
+    if a.sweep:
+        run_sweep(a)
+        return
 
     if a.base_only:
         d = load_train_predictions(a.base, a.split)

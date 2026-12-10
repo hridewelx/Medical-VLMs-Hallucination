@@ -5,10 +5,14 @@
   py run_queue.py --jobs queue_scale.json --eval-only      # re-evaluate existing adapters (e.g. add the sampling passes later)
   py run_queue.py --jobs queue_scale.json --dry-run
 
-Jobs file: a JSON list. kind "rung" (default) calls run_rung.py; kind "draw" calls train_draw.py; kind "distill" calls train_distill.py; kind "margin" calls train_margin.py.
+Jobs file: a JSON list. kind "rung" (default) calls run_rung.py; kind "draw" calls train_draw.py; kind "distill" calls train_distill.py; kind "margin" calls train_margin.py; kind "labelsmooth" calls train_labelsmooth.py.
 A job may carry "extra": ["--skip-eval"] to train only (it is then skipped once its adapter weights exist).
+A "rung" job may carry "extra": ["--save-epochs", "1,2,5"] to keep checkpoints of that run (needs run_rung.py/train_rung.py that accept it).
   {"config": "configs/ladder_scale.json", "rung": "R3", "seed": 0}
   {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500", "draw": "draws/RADC500.json", "seed": 0}
+A job with "checkpoint_epoch": N evaluates the checkpoint that train_rung.py --save-epochs wrote after epoch N of that rung
+(<rung>/checkpoints/ep<N>/adapter -> <rung>/checkpoints/ep<N>/eval). It never trains; it is skipped while that checkpoint is missing.
+  {"config": "configs/T2_ep10_ckpt.json", "rung": "EP10K", "seed": 0, "checkpoint_epoch": 2}
 
 Power cuts: just run the same command again. Finished jobs are skipped; a job that was trained but not
 fully evaluated resumes at evaluation only (no retraining); a job that was cut during training starts
@@ -35,6 +39,9 @@ from config import LPaths, load_config  # noqa: E402
 def rung_paths(job):
     cfg = load_config(ROOT / job["config"])
     _, _, adapter, ev = LPaths(cfg).rung(job["rung"])
+    if "checkpoint_epoch" in job:
+        ck = Path(adapter).parent / "checkpoints" / f"ep{job['checkpoint_epoch']}"
+        return ck / "adapter", ck / "eval"
     return Path(adapter), Path(ev)
 
 
@@ -63,13 +70,16 @@ def command(job, a, eval_only=False):
         cfg += ["--set", kv]
     seed = ["--seed", str(job["seed"])] if "seed" in job else []
     if eval_only:
-        return [sys.executable, str(ROOT / "eval_rung.py"), *cfg, "--rung", job["rung"], *seed, "--skip-smoke"]
+        ckpt = ["--checkpoint-epoch", str(job["checkpoint_epoch"])] if "checkpoint_epoch" in job else []
+        return [sys.executable, str(ROOT / "eval_rung.py"), *cfg, "--rung", job["rung"], *seed, *ckpt, "--skip-smoke"]
     if job.get("kind", "rung") == "draw":
         return [sys.executable, str(ROOT / "train_draw.py"), *cfg, "--rung", job["rung"], "--draw", str(ROOT / job["draw"]), *seed]
     if job.get("kind", "rung") == "distill":
         return [sys.executable, str(ROOT / "train_distill.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
     if job.get("kind", "rung") == "margin":
         return [sys.executable, str(ROOT / "train_margin.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
+    if job.get("kind", "rung") == "labelsmooth":
+        return [sys.executable, str(ROOT / "train_labelsmooth.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
     return [sys.executable, str(ROOT / "run_rung.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
 
 
@@ -83,10 +93,13 @@ def main():
     jobs = json.load(open(ROOT / a.jobs))
     failed = []
     for job in jobs:
-        tag = f"{job['rung']} (seed {job.get('seed', '-')})"
+        ckpt = "checkpoint_epoch" in job        # evaluates an intermediate-epoch checkpoint; never trains
+        tag = f"{job['rung']}{'@ep' + str(job['checkpoint_epoch']) if ckpt else ''} (seed {job.get('seed', '-')})"
         if (ROOT / "STOP").exists():
             print("STOP file found; stopping before", tag); break
         adapter, _ = rung_paths(job)
+        if ckpt and not adapter.exists():
+            print("skip (no checkpoint adapter):", tag); continue
         if a.eval_only:
             if not adapter.exists():
                 print("skip (no adapter):", tag); continue
@@ -95,8 +108,8 @@ def main():
                 print("skip (adapter weights already present):", tag); continue
         elif evaluated(job):
             print("skip (already evaluated):", tag); continue
-        resume_eval = (not a.eval_only) and trained(job)
-        if resume_eval:
+        resume_eval = ckpt or ((not a.eval_only) and trained(job))
+        if resume_eval and not ckpt:
             print("trained but not fully evaluated: resuming at evaluation only (no retraining):", tag)
         cmd = command(job, a, eval_only=a.eval_only or resume_eval)
         print("\n>>>", tag, "\n   ", " ".join(cmd), flush=True)
