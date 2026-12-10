@@ -1,0 +1,32 @@
+{
+  "rung": "EP10K",
+  "cfg": {
+    "model": "qwen25vl_3b",
+    "seed": 0,
+    "max_visual_tokens": 256,
+    "max_new_tokens": 8,
+    "dtype": "auto",
+    "attn": "sdpa",
+    "n_samples": 5,
+    "temperature": 0.7,
+    "run_consistency": false,
+    "run_verbalised": false,
+    "require_full_images": true,
+    "extra_image_roots": [],
+    "smoke_n": 24,
+    "out_dir": "E:\\medical-vlm-hallucination\\e0_medvlm\\outputs",
+    "medheval_dir": ""
+  },
+  "dtype": "torch.bfloat16",
+  "model": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "adapter": "E:\\medical-vlm-hallucination\\ladder\\outputs\\ladder\\qwen25vl_3b\\EP10K\\checkpoints\\ep1\\adapter",
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "manifest_sha": "c8413f31ea75b5d392822c56c853d25fd4e9cf4a1a64b4629e700b66aa3b4243",
+  "battery_n_full": 3471,
+  "battery_n_evaluated": 3471,
+  "partial": false,
+  "checkpoint_epoch": 1,
+  "pass_seconds": {
+    "greedy": 1179.4
+  }
+}
