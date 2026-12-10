@@ -1,0 +1,62 @@
+[
+  {
+    "config": "configs/T3_LSA.json",
+    "rung": "LSA",
+    "seed": 0,
+    "kind": "labelsmooth",
+    "extra": [
+      "--cap",
+      "0.7755"
+    ]
+  },
+  {
+    "config": "configs/T3_LSA.json",
+    "rung": "LSAs1",
+    "seed": 1,
+    "kind": "labelsmooth",
+    "extra": [
+      "--cap",
+      "0.7755"
+    ]
+  },
+  {
+    "config": "configs/T3_LSA.json",
+    "rung": "LSAs2",
+    "seed": 2,
+    "kind": "labelsmooth",
+    "extra": [
+      "--cap",
+      "0.7755"
+    ]
+  },
+  {
+    "config": "configs/T3_LSB.json",
+    "rung": "LSB",
+    "seed": 0,
+    "kind": "labelsmooth",
+    "extra": [
+      "--cap",
+      "0.6408"
+    ]
+  },
+  {
+    "config": "configs/T3_LSB.json",
+    "rung": "LSBs1",
+    "seed": 1,
+    "kind": "labelsmooth",
+    "extra": [
+      "--cap",
+      "0.6408"
+    ]
+  },
+  {
+    "config": "configs/T3_LSB.json",
+    "rung": "LSBs2",
+    "seed": 2,
+    "kind": "labelsmooth",
+    "extra": [
+      "--cap",
+      "0.6408"
+    ]
+  }
+]
