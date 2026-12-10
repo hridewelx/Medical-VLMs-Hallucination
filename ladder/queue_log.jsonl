@@ -85,3 +85,6 @@
 {"time": "2026-12-10 19:25:31", "job": {"config": "configs/T2_ep10_ckpt.json", "rung": "EP10K", "seed": 0, "checkpoint_epoch": 5}, "rc": 0, "minutes": 20.2, "greedy_only": true, "eval_only": true}
 {"time": "2026-12-10 19:43:35", "job": {"config": "configs/T2_ep10_ckpt.json", "rung": "EP10Ks1", "seed": 1, "checkpoint_epoch": 1}, "rc": 0, "minutes": 18.1, "greedy_only": true, "eval_only": true}
 {"time": "2026-12-10 19:58:36", "job": {"config": "configs/T2_ep10_ckpt.json", "rung": "EP10Ks2", "seed": 2, "checkpoint_epoch": 1}, "rc": 0, "minutes": 15.0, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-10 20:29:30", "job": {"config": "configs/T3_LSB.json", "rung": "LSB", "seed": 0, "kind": "labelsmooth", "extra": ["--cap", "0.6408"]}, "rc": 0, "minutes": 28.6, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-10 21:09:13", "job": {"config": "configs/T3_LSB.json", "rung": "LSBs1", "seed": 1, "kind": "labelsmooth", "extra": ["--cap", "0.6408"]}, "rc": 0, "minutes": 39.7, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-10 21:47:55", "job": {"config": "configs/T3_LSB.json", "rung": "LSBs2", "seed": 2, "kind": "labelsmooth", "extra": ["--cap", "0.6408"]}, "rc": 0, "minutes": 38.7, "greedy_only": true, "eval_only": false}
