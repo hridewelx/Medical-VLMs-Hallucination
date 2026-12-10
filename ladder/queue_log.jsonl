@@ -77,3 +77,6 @@
 {"time": "2026-12-09 14:03:44", "job": {"config": "configs/T2_ep10.json", "rung": "EP10s1", "seed": 1}, "rc": 120, "minutes": 31.0, "greedy_only": true, "eval_only": false}
 {"time": "2026-12-09 18:49:57", "job": {"config": "configs/T2_ep10.json", "rung": "EP10s1", "seed": 1}, "rc": 0, "minutes": 111.4, "greedy_only": true, "eval_only": false}
 {"time": "2026-12-09 20:19:02", "job": {"config": "configs/T2_ep10.json", "rung": "EP10s2", "seed": 2}, "rc": 0, "minutes": 89.1, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-10 15:55:16", "job": {"config": "configs/T2_ep10_ckpt.json", "rung": "EP10K", "seed": 0, "extra": ["--save-epochs", "1,2,5,10"]}, "rc": 0, "minutes": 71.1, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-10 17:11:55", "job": {"config": "configs/T2_ep10_ckpt.json", "rung": "EP10Ks1", "seed": 1, "extra": ["--save-epochs", "1,10"]}, "rc": 0, "minutes": 76.7, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-10 18:24:39", "job": {"config": "configs/T2_ep10_ckpt.json", "rung": "EP10Ks2", "seed": 2, "extra": ["--save-epochs", "1,10"]}, "rc": 0, "minutes": 72.7, "greedy_only": true, "eval_only": false}
