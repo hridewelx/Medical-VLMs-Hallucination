@@ -42,7 +42,19 @@ EXTRA_RUNGS = ["S500", "S500s1", "S500s2", "S1000", "S1000s1", "S1000s2",
                "DIST2000", "DIST2000s1", "DIST2000s2",
                # seeds 3-4 extension (Rafe, 30 Nov to 1 Dec): five-seed intervals for the distillation arms and R3
                "R3s3", "R3s4", "DIST500s3", "DIST500s4", "DIST2000s3", "DIST2000s4",
-               "MIX500", "MIX500s1", "MIX500s2", "PATH500", "PATH500s1", "PATH500s2"]
+               "MIX500", "MIX500s1", "MIX500s2", "PATH500", "PATH500s1", "PATH500s2",
+               # Step T (10 Dec): the arms of PREREG_ADDENDUM_2026-12.md. Same no-config path as DIST500 above:
+               # LPaths.rung(name) locates a rung by name, so a rung that ladder_all.json does not declare is fine.
+               "DISTC", "DISTCs1", "DISTCs2",
+               "EP1", "EP1s1", "EP1s2", "EP10", "EP10s1", "EP10s2",
+               "DISTL025", "DISTL025s1", "DISTL025s2", "DISTL05", "DISTL05s1", "DISTL05s2",
+               "DISTL2", "DISTL2s1", "DISTL2s2", "DISTL4", "DISTL4s1", "DISTL4s2",
+               "M1", "M1s1", "M1s2",
+               "LSA", "LSAs1", "LSAs2", "LSB", "LSBs1", "LSBs2",
+               # R2s3 and R2s4 have predictions on disk but R2s3/s4 are not in cfg.rungs, so they were never in the
+               # table either. They are not added here because this list is not the only place that decides; see the
+               # note in the Results section of PREREG_ADDENDUM_2026-12.md before extending the seed coverage.
+               ]
 
 # (label, path relative to the repo root, command without the interpreter)
 TABLES = [
