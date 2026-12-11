@@ -209,3 +209,189 @@ mechanism. Report that and do not present M1 as the method contribution.
 - The second model family (D2), the unexposed set (E1), and the clinician ratings are outside this addendum.
 - `train_labelsmooth.py` and `train_margin.py` are written but not run; each is smoke-tested with
   `--skip-eval` and checked for a non-zero answer-row count before a real run.
+
+## Results, 10 December 2026
+
+Status: a new dated section. It reports what the runs gave under the rules above and changes none of them. Everything above this
+heading is untouched.
+
+How to read the numbers. Arm values are cw@0.8 in percent (confident-wrong: `conf_norm >= 0.8` and `correct_c == 0`) on the frozen
+3,471-item battery, greedy decoding, taken from per-arm summaries of `eval/predictions.csv`; they were not recomputed when this
+section was written. R2's per-seed values come from the committed `paired_table.csv` (0.1089, 0.1037, 0.1008). Per-seed values are
+rounded to two decimals, so a mean of them can differ from the quoted mean in the last digit (DISTC: 4.93 against 4.94).
+Intervals called "seed t-interval" were computed by arithmetic from those rounded per-seed values, paired by seed (draw seed equals
+training seed), df = 2, t = 4.303. They are not a substitute for a table regenerated from the predictions. The committed
+`paired_table.csv` holds only R1, C and R2 against R0 and has no T arm, so there is no committed paired interval to cite for the
+comparisons below.
+
+All arms use R2's budget (500-item draw, 2 epochs, 63 optimizer steps, lr 1e-4, accum 16, rank 16, 10% SLAKE, teacher adapter_off,
+seeds 0/1/2) except T1 (10 epochs on C's 100-item draw) and T2 (1 and 10 epochs). LSA exists for five seeds; only seeds 0 to 2 are
+used here, as the addendum specifies three.
+
+| arm | seed 0 | seed 1 | seed 2 | mean |
+|---|---|---|---|---|
+| base R0 | 4.00 | | | 4.00 |
+| `DISTC` (T1) | 5.21 | 4.52 | 5.07 | 4.94 |
+| `EP1` (T2) | 3.92 | 3.80 | 5.04 | 4.25 |
+| `R2` | 10.89 | 10.37 | 10.08 | 10.45 |
+| `EP10` (T2) | 25.24 | 22.79 | 23.08 | 23.70 |
+| `DISTL025` | | | | 7.73 |
+| `DISTL05` | | | | 6.10 |
+| `DIST500` (lambda 1) | 5.24 | 5.50 | 4.58 | 5.11 |
+| `DISTL2` | | | | 4.30 |
+| `DISTL4` | 3.83 | 3.89 | 4.18 | 3.97 |
+| `M1` (T4, as run) | 3.75 | 3.98 | 3.31 | 3.68 |
+| `LSA` (cap 0.7755) | 1.93 | 2.48 | 2.30 | 2.24 |
+| `LSB` (cap 0.6408) | 1.33 | 1.38 | 1.21 | 1.31 |
+
+### T1: Pass
+
+Rule: "Pass: mean <= 8.0% and mean accuracy >= 0.6518 (base 0.6618 minus 0.01)." "Fail: mean >= 15.0%."
+
+DISTC mean cw@0.8 is 4.94% (5.21, 4.52, 5.07) against the 8.0% bar, and mean accuracy is 0.6665 against the 0.6518 floor. The
+15.0% fail line is not approached. At the same draw and the same 63 steps, C reaches 22.62% (three-seed mean of C, C1, C2: 21.38,
+21.81, 24.66), so the anchored arm sits about 17.7 points below it. The reference line above lists C at 21.4%; that is C's seed 0
+value, and 22.62% is C's three-seed mean, which is the figure to compare with the DISTC mean.
+
+Undecided: nothing under this rule.
+
+### T2: Pass (revisits supported)
+
+Rule: "Pass (revisits supported): cw@0.8 rises with epochs in all three seeds and the mean gap between 1 and 10 epochs is at least 5
+points." "Not supported: the 10-epoch mean is within 1 point of the 2-epoch (R2) mean."
+
+Per seed, EP1 -> R2 -> EP10: seed 0 3.92 -> 10.89 -> 25.24; seed 1 3.80 -> 10.37 -> 22.79; seed 2 5.04 -> 10.08 -> 23.08. It
+rises in all three seeds. Means are 4.25 -> 10.45 -> 23.70. The 1-to-10 gap is 19.45 points (seed t-interval [15.26, 23.64])
+against the 5-point bar, and EP10 is 13.26 points above R2, nowhere near the 1-point line.
+
+The note in this addendum still applies and is not extended here: at fixed data, epochs and steps are tied, so this sweep shows cw
+rising with more epochs at fixed data. The reading "revisits and not steps" rests on combining it with R2 to R4.
+
+Checkpoints. The addendum asks for checkpoints of EP10 at epochs 1, 2, 5, 10 (seed 0) and 1, 10 (seeds 1, 2). EP10, EP10s1 and
+EP10s2 were trained before the option existed and have none. The checkpoints come from the replicate runs EP10K, EP10Ks1 and
+EP10Ks2: same config, new rung names, `--save-epochs 1,2,5,10` for seed 0 and `1,10` for seeds 1 and 2. cw@0.8 of the seed 0
+checkpoints is 4.18 (epoch 1), 10.77 (2), 24.20 (5), 25.24 (10). At epoch 1, seeds 1 and 2 give 3.89 and 5.21. The EP10K runs are
+replicates, not extra arms. For each seed, the committed `train.json` of the EP10 run and its EP10K run agree on first-epoch and
+last-epoch loss (seed 0: 1.5049 / 0.0075; seed 1: 1.4889 / 0.0050; seed 2: 1.4638 / 0.0165), on 5,000 micro-steps and 313
+optimizer steps, and on the first three draw ids. Final cw@0.8 is also the same (25.24% for seed 0); that comparison comes from
+the per-arm summaries, not from `train.json`.
+
+A checkpoint holds the weights after the optimizer steps completed by that epoch: floor(e * n / accum) = 31, 62 and 156 steps for
+e = 1, 2, 5 (n = 500, accum = 16), with 4, 8 and 4 micro-batches still pending in the accumulation buffer. Epoch 10 is the final
+adapter at 313 steps; it includes the closing partial step, so it is not floor(5000 / 16) = 312. The epoch-1 and epoch-2
+checkpoints are therefore one partial step short of EP1 (32 steps) and R2 (63 steps). The cw gaps are +0.26 points at epoch 1
+(4.18 against EP1 seed 0, 3.92) and -0.12 at epoch 2 (10.77 against R2 seed 0, 10.89). Both are smaller than the seed spread of
+those arms (EP1: 3.80 to 5.04; R2: 10.08 to 10.89), and they have opposite signs. The step difference is documented; it was not
+isolated as the cause of either gap.
+
+Undecided: nothing under this rule.
+
+### T3-0: Fail (P1 missed at lambda = 1); P2 undecided
+
+Rule: "P1 (two-sided): the observed training-item mean is within 0.05 of the cap at every lambda where the unanchored arm exceeds
+the cap." "Fail: more than 0.05 away at any binding lambda." "Both are misses. There is no in-between for P1."
+
+Measurement (committed in `ladder/CLAIMS.md`, G1 section; transcript `ladder/outputs/t3_cap_check_lam1.txt`, run 2026-12-08, 232
+binary training items from `memorization_R2`): base mean gold probability p_bar = 0.5510, so the lambda = 1 cap is 0.7755. The
+unanchored adapter (R2RT) is at 0.9260, so the cap binds. The anchored adapter (DIST500anch) is at 0.7114, which is 0.0641 below
+the cap and outside the 0.05 tolerance. That is a miss in the direction "the anchor binds harder than the formula says, or the run
+is under-fit". One miss at a binding lambda is a Fail under the rule. `CLAIMS.md` calls the miss preliminary because the other
+lambdas were not measured; those lambdas can add misses but cannot remove this one.
+
+Deviations from the registered input: the check ran on 232 binary items, not the registered 500 training items (the 500-item check
+was not run), and the anchored adapter has 0.073 of its mass outside the valid answer tokens, so the raw gold mass understates the
+gold class mass on its wrong items (16 of 232).
+
+Undecided: P1 at lambda 0.25, 0.5, 2 and 4 was not measured, because no per-lambda CSV of those adapters on the training items
+exists. P2 ("the observed value falls as lambda rises") needs the same files and is undecided.
+
+### T3 main: P3 hit on its cw half; P1 failed (T3-0); P2 and the accuracy half of P3 undecided
+
+Rule: "P1 is the confirmatory test. P2 and P3 are directional and reported as hits or misses; they do not rescue a P1 fail." P3:
+"cw@0.8 falls and the accuracy gain shrinks as lambda rises."
+
+Mean cw@0.8 for lambda = 0.25, 0.5, 1, 2, 4 is 7.73, 6.10, 5.11, 4.30, 3.97, a monotone fall. That is a hit on the cw half of P3.
+It does not rescue the P1 fail. The lowest mean is at lambda = 4, the largest value in the registered grid, so the sweep did not
+find an interior minimum. By the pre-registered choice (lowest mean cw@0.8) the best lambda is 4; its cap, (1 + 4 * 0.551) / 5, is
+the 0.6408 used for LSB.
+
+History: `ladder/PREREG_NOTE_M1_class_margin.md` section 7 (3 December) records T3 main as cut. The queue log records DISTL025
+through DISTL4s2 as trained on 8 and 9 December. The numbers here are for the arms as they were run.
+
+Undecided: accuracy by lambda (the second half of P3) and per-seed cw@0.8 for lambda 0.25, 0.5 and 2 were not available for this
+section; both are in the committed arm tables. P2 is undecided for the reason given under T3-0.
+
+### T3-LS: Fail
+
+Rule: "'Beats' (the anchor condition): the anchor lowers raw cw@0.8 by at least 2 points against matched-cap label smoothing, in
+the mean and in all three seeds, at both caps." "Pass: both caps are beaten." "Fail: the anchor is not lower at either cap."
+"In-between: one cap beaten and the other not -> partial, reported as such."
+
+The anchor is higher than label smoothing at both caps, not lower.
+- Cap of lambda = 1 (0.7755): DIST500 5.11 against LSA 2.24, a gap of +2.87 points for the anchor (per seed +3.31, +3.02, +2.28;
+  seed t-interval [+1.55, +4.19]).
+- Cap of lambda = 4 (0.6408): DISTL4 3.97 against LSB 1.31, a gap of +2.66 points (per seed +2.50, +2.51, +2.97; seed t-interval
+  [+1.99, +3.33]).
+The anchor is worse in all six seed comparisons. Neither cap is beaten, so this is not the in-between case.
+
+Declared deviations in the comparison, from `ladder/CLAIMS.md`, `ladder/D1_DECISION.md` and `PREREG_NOTE_M1_class_margin.md`:
+- Both caps come from p_bar = 0.551, measured on 232 items. The registered 500-item p_bar check was not run, so the caps are
+  provisional.
+- Smoothing is applied to yes/no answer rows only (LSA: 512 answer rows). The multi-token clause is not implemented. The
+  smoothing token sets are a strict subset of the evaluation's; the missing ids are variants of their own class, so class-level
+  mass is unchanged.
+- "Matched cap" is nominal. Over seeds 0 to 2 the realised mean confidence is 0.689 for LSA, 0.733 for DIST500 and 0.728 for the
+  base. LSB's realised confidence was not available for this section. Both caps (0.7755, 0.6408) are below the 0.8 threshold that
+  cw@0.8 counts.
+
+These deviations do not change the verdict, which is defined on raw cw@0.8. They limit what it shows: label smoothing at these
+caps leaves fewer confident-wrong answers than the anchor. It does not show that those arms rank answers better or are better
+calibrated; AUROC, risk at fixed coverage and cross-fitted scaled cw for the T arms were not computed for this section.
+
+### T4/M1: no gain from the modification (arm as run); the registered arm was not run
+
+Rule: "Pass: M1 lowers raw cw@0.8 by at least 2 points against both baselines, in the mean and in all three seeds (paired by seed),
+with accuracy >= 0.6518 and AUROC >= 0.7121." "Fail: M1 is not lower than either baseline, or accuracy < 0.6518, or AUROC < 0.7121."
+"In-between: at least 2 points against one baseline but not the other, or the mean passes but one seed does not -> inconclusive.
+Report "no gain from the modification" unless the mean and all three seeds pass against both baselines."
+
+What was run. The registered T4 arm is lambda = 1.0 with a token-level margin averaged over answer rows. The arm that was trained
+is the declared deviation in `PREREG_NOTE_M1_class_margin.md` (dated 2026-12-03, before any M1 run): lambda = 0.10, a class-level
+margin, and the penalty normalised by supervised tokens. That note's own erratum says: "The registered lambda = 1.0 T4 arm was
+never run, so T4 as registered is untested, not failed." This section keeps that distinction. Nothing below says the registered
+M1 failed.
+
+Baselines under the addendum's rule: the best fixed-lambda anchor is DISTL4 (3.97, lowest mean among 0.25, 0.5, 2, 4 with DIST500
+in the set), and the better label-smoothing arm is LSB (1.31).
+- Against DISTL4: M1 3.68 is lower by 0.29 points, against 2 required (per seed -0.08, +0.09, -0.87; seed t-interval [-1.56,
+  +0.99], which includes zero).
+- Against LSB: M1 is higher by 2.37 points (per seed +2.42, +2.60, +2.10; seed t-interval [+1.74, +3.00]).
+- With the fallback baselines used on 3 December (DIST500 and LSA), the picture is the same: M1 is 1.43 below DIST500 (lower in all
+  three seeds, still short of 2) and 1.44 above LSA (higher in all three seeds).
+
+M1 does not reach 2 points against either baseline, so it is not a Pass, and it is not the in-between case, which needs 2 points
+against one baseline. M1 is not lower than LSB, so the Fail clause is met on its natural reading. On the other reading of "either"
+the rule has no named category for this outcome, and the closing sentence still applies. Either way the registered wording is: no
+gain from the modification. The accuracy and AUROC floors (0.6518, 0.7121) are reported as cleared in `PREREG_NOTE_M1_class_margin.md`
+section 8; they were not rechecked here. The written prediction, as operationalised (M1 no more than 1 point above the anchor's
+mean, AUROC at least 0.7121), is met, but the pass rule is what decides. M1's 0.29-point edge over DISTL4 is not resolvable (the
+interval includes zero), so the addendum's instruction not to present M1 as the method contribution applies.
+
+Undecided: whether the registered lambda = 1.0, token-level M1 would do better. It was not run.
+
+### What follows from T3-LS
+
+The addendum's own T3-LS text says: "if the anchor does not beat label smoothing at the same cap, the lambda rule adds nothing over
+a trivial cap." That condition has occurred. In cap order, the constant, item-independent cap does better on the registered
+metric: anchors go 5.11 -> 3.97 as lambda rises, label smoothing goes 2.24 -> 1.31 as the cap falls, and label smoothing is lower
+at each matched cap. On this battery, with this metric, the lambda rule adds nothing over a trivial cap.
+
+T4 does not change that. The anchor that M1 would be kept over is itself beaten by LSB, and M1 is also 2.37 points above LSB.
+
+### Open items at the time of writing
+
+- P1 at lambda 0.25, 0.5, 2, 4 and P2: need per-lambda CSVs of the adapters evaluated on the training items.
+- Accuracy by lambda (P3, second half) and per-seed values for DISTL025, DISTL05, DISTL2: read from the committed arm tables.
+- The registered 500-item p_bar check, which would settle whether the 0.7755 and 0.6408 caps hold up.
+- The registered lambda = 1.0 M1 arm.
+- A paired table that includes the T arms, to replace the arithmetic intervals above.
