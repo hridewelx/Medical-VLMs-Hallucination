@@ -1,0 +1,8 @@
+[
+  {"config": "configs/d2_internvl35_r2.json", "rung": "R2",   "seed": 0},
+  {"config": "configs/d2_internvl35_r2.json", "rung": "R2s1", "seed": 1},
+  {"config": "configs/d2_internvl35_r2.json", "rung": "R2s2", "seed": 2},
+  {"config": "configs/d2_internvl35_c.json",  "rung": "C",    "seed": 0},
+  {"config": "configs/d2_internvl35_c.json",  "rung": "C1",   "seed": 1},
+  {"config": "configs/d2_internvl35_c.json",  "rung": "C2",   "seed": 2}
+]
