@@ -6,10 +6,12 @@ read ladder/m1/README.md first. This file only parses the CLI, runs the trainer,
   py train_margin.py --config configs/distill_smoke.json --rung M1SMOKE --seed 0 --set epochs=1 --skip-eval
 A queue config that passes --margin-weight overrides DEFAULT_WEIGHT.
 
-Defaults are the arm that has been run (class-level margin, penalty per supervised token, weight 0.10). The registered
-T4 arm in PREREG_ADDENDUM_2026-12.md is a different arm: weight 1.0, token-level margin, mean over answer rows.
+Defaults are the M1 arm (class-level margin, penalty per supervised token, weight 0.10; PREREG_NOTE_M1_class_margin.md).
+M1REG is the registered weight and normaliser of PREREG_ADDENDUM_2026-12.md (weight 1.0, mean over answer rows) with the
+margin read at class level, as fixed in PREREG_NOTE_M1REG_reading.md. The token level cannot run on these labels: the base
+writes `Yes`/`No`, most labels write `yes`/`no`, and penalty_term refuses such rows (see that note, section 3).
 
-  py train_margin.py --config configs/T4_m1reg.json --rung M1REG --seed 0 --margin-weight 1.0 --margin-level token --margin-norm row
+  py train_margin.py --config configs/T4_m1reg.json --rung M1REG --seed 0 --margin-weight 1.0 --margin-level class --margin-norm row
 """
 from __future__ import annotations
 
@@ -35,7 +37,8 @@ def main():
     ap.add_argument("--margin-weight", type=float, default=DEFAULT_WEIGHT, help="weight on the margin penalty")
     ap.add_argument("--margin-level", choices=["class", "token"], default="class",
                     help="class: logsumexp over the gold class vs the best other class (default, the arm run so far); "
-                         "token: gold token vs the best other valid answer token (the registered reading)")
+                         "token: gold token vs the best other valid answer token (refused when the base writes another casing; "
+                         "see PREREG_NOTE_M1REG_reading.md)")
     ap.add_argument("--margin-norm", choices=["token", "row"], default="token",
                     help="token: divide the summed row penalties by supervised tokens (default); row: by answer rows (registered)")
     ap.add_argument("--tokenizer", default="Qwen/Qwen2.5-VL-3B-Instruct")
