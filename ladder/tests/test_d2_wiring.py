@@ -210,9 +210,12 @@ def test_resolve_smoothing_qwen_defaults():
     assert sm["tokenizer_source"] == "registry" and sm["model_hf"] == "Qwen/Qwen2.5-VL-3B-Instruct"
 
 
-def test_resolve_smoothing_d2_cap_must_be_derived_not_borrowed():
-    with pytest.raises(ValueError, match="per model"):
-        tls.resolve_smoothing("internvl35_2b")
+def test_resolve_smoothing_d2_cap_is_the_derived_one_and_not_qwens():
+    # InternVL's cap is derived from its own base (base_gold_prob.py on 253 items, p_bar 0.6248), so the registry has it.
+    # What must stay true is that it is not Qwen's number and that a --cap still overrides the registry.
+    sm = tls.resolve_smoothing("internvl35_2b")
+    assert sm["cap"] == pytest.approx(0.8124) and sm["cap_source"] == "registry"
+    assert sm["cap"] != tls.resolve_smoothing("qwen25vl_3b")["cap"], "InternVL must not borrow Qwen's cap"
     sm = tls.resolve_smoothing("internvl35_2b", cap=0.8)
     assert sm["cap"] == 0.8 and sm["cap_source"] == "cli"
     assert sm["tokenizer"] == "OpenGVLab/InternVL3_5-2B-HF" and sm["tokenizer_source"] == "registry"
