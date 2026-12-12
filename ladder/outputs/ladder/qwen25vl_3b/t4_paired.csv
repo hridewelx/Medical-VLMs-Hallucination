@@ -1,0 +1,5 @@
+arm,baseline,diff_s0,diff_s1,diff_s2,diff_mean,diff_t_lo,diff_t_hi,lower_in_all_seeds,bar_met
+M1,DISTL4,-0.000864,0.000864,-0.008643,-0.002881,-0.015462,0.0097,False,False
+M1,LSB,0.0242,0.025929,0.021032,0.02372,0.017551,0.02989,False,False
+M1REG,DISTL4,-0.010947,-0.006627,-0.018727,-0.0121,-0.027334,0.003133,True,False
+M1REG,LSB,0.014117,0.018438,0.010948,0.014501,0.005161,0.023841,False,False

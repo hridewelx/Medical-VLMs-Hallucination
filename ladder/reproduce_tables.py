@@ -98,6 +98,11 @@ TABLES = [
      ["ladder/transplant_decomp.py"]),
     ("claims_holm", "ladder/outputs/ladder/qwen25vl_3b/claims_holm.csv",
      ["ladder/claims_holm.py"]),
+    # One invocation writes both Step T tables (per-seed summary with seed t-intervals, and the paired T4 comparison).
+    ("t_arms_summary", "ladder/outputs/ladder/qwen25vl_3b/t_arms_summary.csv",
+     ["ladder/t_arms_summary.py", "--config", CONFIG]),
+    ("t4_paired", "ladder/outputs/ladder/qwen25vl_3b/t4_paired.csv",
+     ["ladder/t_arms_summary.py", "--config", CONFIG]),
     ("format_decomposition", "e0_medvlm/outputs/e0/format_decomposition.csv",
      ["e0_medvlm/e0_paired_auroc.py"]),
     ("paired_auroc", "e0_medvlm/outputs/e0/paired_auroc_table.csv",

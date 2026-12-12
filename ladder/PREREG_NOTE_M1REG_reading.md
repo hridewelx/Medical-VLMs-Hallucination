@@ -144,3 +144,12 @@ As "M1REG (registered weight and normaliser, class-level margin; this note)". It
 arm at 0.10) under the unchanged T4 rule, against DISTL4 and LSB, with per-seed differences and seed t-intervals. It goes
 in a new dated paragraph in the addendum's Results section. The frozen text is not edited. Update `paper/main.tex` line
 484 to name the reading and cite this note.
+
+## 9. Erratum, 2026-12-12, recorded after the three M1REG runs
+
+This note is not edited in place. The status line names the pin as `4304cb2`. That commit added the note at 16:09; the
+status line was then filled in and the commit amended, and the commit on `main` (pushed to `origin`) is **`aacffc0`**,
+made at 16:41. `4304cb2` is not reachable from `main`. The two differ only in the status line (`git diff 4304cb2 aacffc0`).
+`aacffc0` is the pin. It precedes the first job, which `queue_log.jsonl` records as finishing at 17:58:46 after 76.5 minutes,
+so it started at about 16:42. The code the runs used is fixed independently by `script_sha256 fea4068b57edeb0a` in each
+`train.json`, which equals the hash of `train_margin.py` and `m1/*.py` at `aacffc0`.

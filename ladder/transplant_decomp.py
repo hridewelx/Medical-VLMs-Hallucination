@@ -87,6 +87,13 @@ def seed_interval(vals):
     return float(v.mean() - half), float(v.mean() + half)
 
 
+# The arms this table covers, seeds 0-2 (the committed transplant_runs.csv / transplant_arms.csv). Run folders are found by
+# glob, so without this list later folders join the table by accident: C3/C4 (seeds 3-4 of C, 30 Nov) parse as an arm "C3",
+# and the Step T arms (EP1, DISTL4, M1, ...) parse as arms too. Adding an arm here is a deliberate change to the table.
+TABLE_ARMS = {"R1", "R2", "R3", "R4", "C", "S500", "S1000", "RADB500", "RADC500", "LRA500", "LRB500",
+              "DIST500", "DIST2000", "MIX500", "PATH500"}
+
+
 def arm_of(rung):
     """R1/R1s1/R1s2 -> R1; C/C1/C2 -> C; S500s2 -> S500. Anything else (R2RT, SMOKE...) -> None."""
     if re.fullmatch(r"C[12]?", rung):
@@ -146,7 +153,7 @@ def main():
         info = p.parent / "run_info.json"
         if info.exists() and json.load(open(info)).get("partial"):
             continue
-        if arm_of(name) is None or (a.runs and name not in a.runs):
+        if arm_of(name) not in TABLE_ARMS or (a.runs and name not in a.runs):
             continue
         runs.append((name, p))
     assert runs, f"no runs found under {a.model_dir}"

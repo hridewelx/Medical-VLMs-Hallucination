@@ -60,3 +60,10 @@ def test_orderings_agree_when_accuracy_flat():
     f0 = np.full(n, 0.7); f1 = np.full(n, 0.7); f1[:30] = 0.95
     d = decompose(totals(c, f0), totals(c, f1), 0)
     assert np.isclose(d["frac"], d["frac_alt"]) and np.isclose(d["interaction"], 0.0)
+
+
+def test_table_arms_exclude_seed_3_4_folders_and_the_step_t_arms():
+    from transplant_decomp import TABLE_ARMS
+    assert arm_of("C3") not in TABLE_ARMS and arm_of("C4") not in TABLE_ARMS
+    assert all(arm_of(x) not in TABLE_ARMS for x in ("EP1", "EP10", "DISTL4", "M1", "M1REG", "LSA", "DISTC"))
+    assert all(arm_of(x) in TABLE_ARMS for x in ("R1", "C1", "C2", "DIST2000s2", "PATH500s1", "S1000"))

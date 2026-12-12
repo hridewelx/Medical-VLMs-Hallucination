@@ -1,0 +1,113 @@
+{
+  "seed": 0,
+  "n_train": 500,
+  "epochs": 2,
+  "accum": 16,
+  "lr": 0.0001,
+  "rank": 16,
+  "model": "qwen25vl_3b",
+  "max_visual_tokens": 256,
+  "max_visual_tokens_applied": true,
+  "dtype": "torch.bfloat16",
+  "micro_steps": 1000,
+  "sec_per_example": 1.26,
+  "examples_per_sec": 0.795,
+  "tokens_per_sec": 223.5,
+  "mean_seq_len": 281.2,
+  "first_epoch_loss": 1.5985,
+  "last_epoch_loss": 1.126,
+  "peak_allocated_gb": 8.23,
+  "peak_reserved_gb": 10.58,
+  "rung": "M1REG",
+  "composition": {
+    "PathVQA": 449,
+    "SLAKE": 50,
+    "VQA-RAD": 1
+  },
+  "composition_requested": {
+    "SLAKE": 0.1
+  },
+  "pool_sha256": "d8d53724515c0769afa32622c2939fce97c6a2810a03a02ff01be9b9bb968fa0",
+  "pilot_src": {
+    "cli.py": "f5a31f65db5b8c8b",
+    "common.py": "8bc95f766d96c581"
+  },
+  "first_ids": [
+    "PathVQA|train-8878",
+    "PathVQA|train-19562",
+    "PathVQA|train-3914"
+  ],
+  "optimizer_steps": 63,
+  "margin": {
+    "kind": "one_sided",
+    "weight": 1.0,
+    "teacher": "adapter_off",
+    "n_answer_rows": 506,
+    "mean_penalty": 0.118808,
+    "mean_margin_gap": -0.167099,
+    "script_sha256": "fea4068b57edeb0a",
+    "margin": "class_level",
+    "normalisation": "mean_over_answer_rows",
+    "n_first_rows": 1000,
+    "skipped": {
+      "not_single_token_answer": 392,
+      "not_in_class": 102
+    },
+    "skipped_first_tokens_top10": [
+      [
+        "lung",
+        14
+      ],
+      [
+        "oral",
+        12
+      ],
+      [
+        "skin",
+        12
+      ],
+      [
+        "brain",
+        12
+      ],
+      [
+        "Black",
+        8
+      ],
+      [
+        "Liver",
+        6
+      ],
+      [
+        "Heart",
+        6
+      ],
+      [
+        "heart",
+        6
+      ],
+      [
+        "bone",
+        2
+      ],
+      [
+        "2",
+        2
+      ]
+    ],
+    "answer_rows_by_label": {
+      "no": 220,
+      "yes": 286
+    },
+    "class_sizes": {
+      "yes": 6,
+      "no": 6,
+      "A": 4,
+      "B": 4,
+      "C": 4,
+      "D": 4
+    },
+    "teacher_in_eval_mode": false,
+    "base_dropout_found": []
+  }
+}

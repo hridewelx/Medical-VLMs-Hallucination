@@ -395,3 +395,38 @@ T4 does not change that. The anchor that M1 would be kept over is itself beaten 
 - The registered 500-item p_bar check, which would settle whether the 0.7755 and 0.6408 caps hold up.
 - The registered lambda = 1.0 M1 arm.
 - A paired table that includes the T arms, to replace the arithmetic intervals above.
+
+### T4/M1REG, 12 December 2026: the registered weight and normaliser, with a class-level margin
+
+Added after the run. Nothing above this line was edited. The arm and its reading were fixed in
+`PREREG_NOTE_M1REG_reading.md`, committed as `aacffc0` (12 December, 16:41) before the first job started (16:42 by
+`queue_log.jsonl`). M1REG is lambda = 1.0 and the mean over answer rows, as registered, with the margin read at class level
+because the token level cannot be computed on these labels (that note, section 3). Draw, schedule and seeds are R2's; every
+`train.json` records `margin: class_level`, `normalisation: mean_over_answer_rows`, weight 1.0, 506 / 556 / 518 answer rows of
+1,000 sequences (yes/no only), and `script_sha256 fea4068b57edeb0a`. All three evaluations are complete (3,471 items,
+`partial: false`). Numbers from `outputs/ladder/qwen25vl_3b/t_arms_summary.csv` and `t4_paired.csv` (`t_arms_summary.py`).
+
+| run | cw@0.8 % | acc | AUROC |
+|---|---|---|---|
+| M1REG (seed 0) | 2.74 | 0.6672 | 0.7424 |
+| M1REGs1 | 3.23 | 0.6667 | 0.7385 |
+| M1REGs2 | 2.30 | 0.6667 | 0.7355 |
+| mean [seed t-interval] | 2.76 [1.61, 3.90] | 0.6669 | 0.7388 |
+
+Against the two baselines, paired by seed (M1REG minus baseline, points):
+- DISTL4: -1.09, -0.66, -1.87; mean -1.21, t-interval [-2.73, +0.31]. Lower in all three seeds, short of 2 in every seed.
+- LSB: +1.41, +1.84, +1.09; mean +1.45, t-interval [+0.52, +2.38]. Higher in all three seeds.
+
+Verdict under the unchanged rule: **no gain from the modification.** M1REG does not reach 2 points against either baseline, and it is
+not lower than LSB, so the Fail clause is met on its natural reading, as it was for M1. The floors are cleared in every seed
+(accuracy >= 0.6518, AUROC >= 0.7121). The written prediction, as operationalised, is met (mean 1.21 points below the anchor's,
+AUROC above 0.7121). The note's section 6 recorded this verdict in advance: passing required M1REG to be about 2 points below
+LSB's 1.21-1.38%, which no error rate can reach.
+
+The open item "the registered lambda = 1.0 M1 arm" above is closed under the class reading. A reader who holds the token reading
+should read M1REG as the closest runnable arm to T4 as registered.
+
+Descriptive only, outside the rule and not tested: M1REG's AUROC is above the base's 0.7321 in all three seeds (+0.010, +0.006,
++0.003) and is the highest of any T arm, while LSB's mean AUROC is 0.7163. Its mean confidence, 0.712, is below the base's 0.728.
+At the registered weight the margin penalty lowers confident errors without the ranking loss that the label-smoothing arms show
+in the mean. No interval or paired test supports that contrast, so it is a lead for later work, not a finding.
