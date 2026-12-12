@@ -1,4 +1,4 @@
-# Runbook: D2, the InternVL3.5-2B replication
+# Runbook: D2, the InternVL3.5-2B and Qwen3-VL-2B replication
 
 Written 2026-12-12. Run every command yourself in the VS Code terminal, in this order. Each step says how long it should take
 (estimates) and what to check before going on. Nothing here retrains a Qwen arm.
@@ -12,6 +12,9 @@ Arms, seeds 0-2: **R0** (base, once), **R2** (500 items, 2 epochs), **C** (100 i
 (label smoothing at InternVL's own cap). DIST500 runs only if there is time. All training uses the same draws as the Qwen arms;
 this was checked on CPU: same `first_ids`, composition and pool hash. Outputs go to `outputs/ladder/internvl35_2b/`, and R0 goes
 to `e0_medvlm/outputs/e0/internvl35_2b/`.
+
+Qwen3-VL-2B was added on 12 December as the second D2 model ("same vendor, newer generation"), with the same arms and rules
+(`D2_QWEN3VL_NOTE.md`). Part 2 below has its commands. G2 is still decided by InternVL alone.
 
 Pass rules (D1_DECISION section 1; master plan D2, gate G2 on 15 January):
 - **The effect replicates** if C minus R0 cw@0.8 is at least 5.0 points in 3 of 3 seeds.
@@ -68,8 +71,9 @@ commit both before LSA trains.
 
 ## Step 2 result, 12 December
 
-`token_prob_constrained`, n 3471: accuracy 0.7041, mean confidence 0.8165, cw@0.8 **9.97%**. That is 7.2 points above Qwen's
-base (2.77%), so C has room to fail by 5 points, but the headroom clause in the last section is close to its 0.90 line. InternVL
+`token_prob_constrained`, n 3471: accuracy 0.7041, mean confidence 0.8165, cw@0.8 **9.97%**. That is 6.0 points above Qwen's
+base on the same instrument (4.00%; corrected 12 December from "2.77%", which matches no committed table). So InternVL's C
+must reach at least 14.97% in every seed to replicate. Mean confidence is 0.08 below the 0.90 headroom line. InternVL
 also answers multi-choice at 0.716 strict but 0.430 MedHEval-style, so the two scorings disagree on half the MCQ items.
 
 ## Step 4. R2 and C, six training runs (GPU, roughly 6 to 9 hours in all)
@@ -92,6 +96,10 @@ After step 3:
 py run_queue.py --jobs queue_d2_lsa.json
 ```
 
+The jobs carry `"kind": "labelsmooth"` (fixed in `25b4eba`). Without it they went to `run_rung.py`, which rejects `--cap`.
+`tests/test_queue_files.py` now catches that. In each `train.json`, check that `label_smoothing.cap` is 0.8124 and
+`answer_rows` is non-zero.
+
 ## Step 6. Analysis (CPU, I do this)
 
 When the runs are done, tell me. I will compute C minus R0 and LSA minus R2 per seed against the pass rules, add D2 rows to
@@ -102,5 +110,56 @@ the tables, write a dated result section, and commit.
 - An out-of-memory error during training: send me the traceback. Do not lower the batch size or switch to 4-bit; the plan
   forbids both.
 - Loss not falling, or NaN: stop the queue (create `STOP`) and send me the last lines.
-- R0 confidence above 0.90 on the full battery: InternVL fails the headroom clause after all. D1_DECISION section 6 says
-  to switch to Qwen3-VL-2B and report D2 as open. Do not retry with another prompt.
+- R0 confidence above 0.90 on the full battery: that model fails the headroom clause and is reported as failed. Do not retry
+  with another prompt. For InternVL this means G2 fails, whatever Qwen3-VL shows (`D2_QWEN3VL_NOTE.md` section 3).
+
+---
+
+# Part 2. Qwen3-VL-2B (same steps, after or between the InternVL jobs)
+
+The GPU runs one job at a time, so start these when an InternVL queue is not running. Outputs go to
+`outputs/ladder/qwen3vl_2b/`, and R0 to `e0_medvlm/outputs/e0/qwen3vl_2b/`. The draws match the Qwen2.5-VL arms (checked on
+CPU).
+
+## Q1. Dry run (GPU, about 2 minutes)
+
+```powershell
+cd E:\medical-vlm-hallucination\ladder
+py dry_run_d2.py --model qwen3vl_2b --items 2
+```
+
+Check: all four `gate_readout` flags `true`; `supervised_text` is the answer plus the end-of-turn token; peak well under 10.5 GiB;
+about 256 image tokens per image. If it is about 1,000 or more, the `size` limit was dropped: **stop**.
+
+## Q2. R0 on the full battery (GPU, roughly 1 to 2 hours)
+
+```powershell
+cd E:\medical-vlm-hallucination\e0_medvlm
+py scripts\05_run_passes.py --config configs\qwen3vl_2b.json
+py scripts\06_report.py --config configs\qwen3vl_2b.json
+```
+
+Check `outputs\e0\qwen3vl_2b\report_overall.csv`, row `token_prob_constrained`: n = 3471, and mean confidence at most 0.90
+(the screen gave 0.848 on 200 items). Above 0.90, Qwen3-VL fails on headroom: stop its part and tell me.
+
+## Q3. The LSA cap (GPU, about 5 minutes)
+
+```powershell
+cd E:\medical-vlm-hallucination\ladder
+py base_gold_prob.py --config configs\d2_qwen3vl_lsa.json --rung LSA --seed 0 --compare-eval-labels
+```
+
+Send me the printed cap. I will register it in `MODEL_CAPS` and write `queue_d2_qwen3vl_lsa.json`. The token sets were already
+checked on CPU: they match E0's label ids in the same way as the other two models.
+
+## Q4. R2 and C (GPU, roughly 6 to 9 hours)
+
+```powershell
+py run_queue.py --jobs queue_d2_qwen3vl.json
+```
+
+## Q5. LSA (GPU, about 3 hours, after Q3)
+
+```powershell
+py run_queue.py --jobs queue_d2_qwen3vl_lsa.json
+```
