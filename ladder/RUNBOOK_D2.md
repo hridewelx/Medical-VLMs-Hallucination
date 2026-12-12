@@ -76,6 +76,15 @@ base on the same instrument (4.00%; corrected 12 December from "2.77%", which ma
 must reach at least 14.97% in every seed to replicate. Mean confidence is 0.08 below the 0.90 headroom line. InternVL
 also answers multi-choice at 0.716 strict but 0.430 MedHEval-style, so the two scorings disagree on half the MCQ items.
 
+Why the two MC scorings disagree (checked 12 December): this is a parser artifact, not an InternVL problem. The models answer a
+letter (`B`). `parse_mc_medheval` (`e0_medvlm/e0/parsers.py:44`) fuzzy-matches each option's text against that one letter and
+takes the best ratio, so it often picks a wrong option. Qwen2.5-VL's base shows the same gap: MC 0.674 constrained against 0.426
+MedHEval-style. The primary metric uses `correct_c` (constrained) and is unaffected: on MC items, InternVL's base cw@0.8 is 8.58%
+on `correct_c` and 33.67% on `correct_mhe`. Report the MedHEval-style column only with this explanation.
+
+The tag `d2-removed-2026-12-07` points at `732e745`, a revert of `9f44c31`. Neither is on `main`. The loader commits D2 uses
+(`958eb61`, `61245f1`) are on `main`.
+
 ## Step 4. R2 and C, six training runs (GPU, roughly 6 to 9 hours in all)
 
 ```powershell
