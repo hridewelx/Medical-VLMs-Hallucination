@@ -1,0 +1,23 @@
+[
+  {
+    "kind": "margin",
+    "config": "configs/T4_m1reg.json",
+    "rung": "M1REG",
+    "seed": 0,
+    "extra": ["--margin-weight", "1.0", "--margin-level", "token", "--margin-norm", "row"]
+  },
+  {
+    "kind": "margin",
+    "config": "configs/T4_m1reg.json",
+    "rung": "M1REGs1",
+    "seed": 1,
+    "extra": ["--margin-weight", "1.0", "--margin-level", "token", "--margin-norm", "row"]
+  },
+  {
+    "kind": "margin",
+    "config": "configs/T4_m1reg.json",
+    "rung": "M1REGs2",
+    "seed": 2,
+    "extra": ["--margin-weight", "1.0", "--margin-level", "token", "--margin-norm", "row"]
+  }
+]

@@ -27,11 +27,19 @@ Order of work (CPU = no GPU):
          --set run_consistency=false --set run_verbalised=false
      python memorization_r2.py verify --config configs/ladder_all.json
 
+Extra evaluations (T3-0 at the other lambdas). `eval --run <rung>` also accepts any rung that has saved adapter weights
+(for example DISTL025). It evaluates that adapter on the same items.csv and writes greedy_<rung>.jsonl,
+predictions_<rung>.csv and run_info_<rung>.json next to the existing files; it never overwrites R0, R2RT or the two
+files written by memorization_train_eval.py (DIST500anch, DIST500off_base). `table` still reads only R0 and R2RT.
+The items are the R2 draw (seed 0), so only seed-0 adapters of arms trained on R2's draw (R2, DIST*, DISTL*) are checked
+against their own training items.
+
 PRE-DECLARED RULES. These constants are fixed before any R2RT prediction exists. Change them
 now, or not at all.
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -49,6 +57,7 @@ RETRAIN = "R2RT"              # the rung the retrained adapter lives in
 MODELS = ["R0", RETRAIN]
 OUT = "memorization_R2"
 SAMPLE_SEED = 0
+PROTECTED = ("DIST500anch", "DIST500off_base")    # tags written by memorization_train_eval.py; not rung names
 
 # Gate A: the retrain must reproduce the committed R2 seed-0 run.
 EXACT_KEYS = ["n_train", "epochs", "optimizer_steps", "first_ids", "composition", "pool_sha256"]
@@ -67,7 +76,17 @@ METRIC_LABEL = {"auroc": "AUROC", "cw08": "cw@0.8"}
 
 def extra(ap):
     ap.add_argument("step", choices=["build", "verify", "eval", "table"])
-    ap.add_argument("--run", choices=MODELS, help="eval only: R0 = stock model, R2RT = retrained adapter")
+    ap.add_argument("--run", help="eval only: R0 = stock model, R2RT = retrained adapter, or any rung with saved adapter "
+                                  "weights (e.g. DISTL025)")
+
+
+def run_adapter(paths, run):
+    """The adapter folder for an `eval --run` name: R2RT, or any rung with a saved adapter. R0 has none (it is the stock
+    model) and the two tags written by memorization_train_eval.py are refused so their committed files are never overwritten."""
+    assert run and re.fullmatch(r"[A-Za-z0-9_]+", run), f"--run {run!r} is not a rung name"
+    assert run != "R0", "R0 is the stock model and has no adapter"
+    assert run not in PROTECTED, f"{run} is written by memorization_train_eval.py; use the rung name of the adapter instead"
+    return paths.rung(run)[2]
 
 
 # ---------------------------------------------------------------- build (CPU)
@@ -132,7 +151,7 @@ def cmd_verify(paths):
 
 # ---------------------------------------------------------------- eval (GPU)
 def cmd_eval(cfg, paths, args):
-    assert args.run, "--run R0 or --run R2RT is required for eval"
+    assert args.run, "--run R0, --run R2RT or --run <rung with a saved adapter> is required for eval"
     add_import_paths(paths)
     import torch
     from e0.model import Runner
@@ -154,7 +173,7 @@ def cmd_eval(cfg, paths, args):
         runner = Runner(ecfg, img_paths)
     else:
         from adapter_runner import AdapterRunner
-        adapter = paths.rung(RETRAIN)[2]
+        adapter = run_adapter(paths, args.run)
         assert (adapter / "adapter_model.safetensors").exists(), f"{adapter} has no weights; retrain with weights kept"
         runner = AdapterRunner(ecfg, img_paths, adapter)
     runner.load()

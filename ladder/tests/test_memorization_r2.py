@@ -1,4 +1,8 @@
 """CPU tests for the R2 memorization verdict rule. No data, no GPU."""
+import argparse
+
+import pytest
+
 import memorization_r2 as M
 
 
@@ -71,3 +75,34 @@ def test_raw_work_order_rule_is_reported_but_does_not_decide():
     v = M.verdict({"conf": 0.12, "acc": 0.11}, did())
     assert v["work_order_raw_rule_memorization"] is True
     assert v["headline"].startswith("NULL")
+
+
+# ---- `eval --run <rung>`: which adapter a run name resolves to (no model is loaded)
+class FakePaths:
+    def rung(self, name):
+        return (f"/m/{name}", f"/m/{name}/pilot_work", f"/m/{name}/adapter", f"/m/{name}/eval")
+
+
+def test_eval_run_accepts_any_rung_name_and_the_steps_are_unchanged():
+    ap = argparse.ArgumentParser()
+    M.extra(ap)
+    assert ap.parse_args(["eval", "--run", "DISTL025"]).run == "DISTL025"
+    assert ap.parse_args(["eval", "--run", "R0"]).run == "R0"
+    with pytest.raises(SystemExit):
+        ap.parse_args(["not_a_step"])
+
+
+def test_run_adapter_resolves_r2rt_as_before_and_other_rungs_by_name():
+    p = FakePaths()
+    assert M.run_adapter(p, "R2RT") == p.rung("R2RT")[2]
+    assert M.run_adapter(p, "DISTL025") == p.rung("DISTL025")[2]
+
+
+@pytest.mark.parametrize("bad", ["R0", "DIST500anch", "DIST500off_base", "../R2", "a b", ""])
+def test_run_adapter_refuses_the_stock_model_protected_tags_and_odd_names(bad):
+    with pytest.raises(AssertionError):
+        M.run_adapter(FakePaths(), bad)
+
+
+def test_table_still_reads_only_r0_and_r2rt():
+    assert M.MODELS == ["R0", "R2RT"]

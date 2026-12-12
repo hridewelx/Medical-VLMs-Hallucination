@@ -70,7 +70,7 @@ def record(stats, info, space):
     stats["gap_sum"] += info["gap_sum"]
 
 
-def make_forward(pm, fwd, weight, space, stats, eval_teacher=False):
+def make_forward(pm, fwd, weight, space, stats, eval_teacher=False, level="class", norm="token"):
     """Wrap a PeftModel forward: in training mode with labels, loss = CE + weight * penalty."""
 
     def forward(*args, **kw):
@@ -81,7 +81,7 @@ def make_forward(pm, fwd, weight, space, stats, eval_teacher=False):
         teacher_kw = {k: v for k, v in kw.items() if k != "labels"}
         with torch.no_grad(), pm.disable_adapter(), teacher_mode(pm, eval_teacher):
             t_logits = fwd(*args, **teacher_kw).logits
-        pen, info = penalty_term(out.logits, t_logits, labels, space)
+        pen, info = penalty_term(out.logits, t_logits, labels, space, level=level, norm=norm)
         record(stats, info, space)
         if pen is not None:
             out.loss = out.loss + weight * pen
@@ -90,8 +90,9 @@ def make_forward(pm, fwd, weight, space, stats, eval_teacher=False):
     return forward
 
 
-def install_margin(pilot_dir, weight, tokenizer_name, mc_letters):
-    """Patch the pilot's wrap_lora so the returned model adds the margin penalty while training. Returns the stats dict."""
+def install_margin(pilot_dir, weight, tokenizer_name, mc_letters, level="class", norm="token"):
+    """Patch the pilot's wrap_lora so the returned model adds the margin penalty while training. Returns the stats dict.
+    level ("class" | "token") and norm ("token" | "row") select the margin and its normaliser; see margin.py."""
     from transformers import AutoTokenizer
     sys.path.insert(0, str(pilot_dir))
     from src import cli as pilot_cli
@@ -106,7 +107,7 @@ def install_margin(pilot_dir, weight, tokenizer_name, mc_letters):
         stats["teacher_dropout"] = found = active_base_dropout(pm)
         if found:
             print(f"WARNING: dropout is live in the base path {found}; the teacher pass will run in eval mode.")
-        pm.forward = make_forward(pm, pm.forward, weight, space, stats, eval_teacher=bool(found))
+        pm.forward = make_forward(pm, pm.forward, weight, space, stats, eval_teacher=bool(found), level=level, norm=norm)
         return pm
 
     pilot_cli.wrap_lora = wrap

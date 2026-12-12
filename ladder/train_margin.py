@@ -1,10 +1,15 @@
-"""T4/M1 entry point: one-sided, class-level margin penalty at the answer position. GPU. NOT RUN yet.
+"""T4/M1 entry point: one-sided margin penalty at the answer position. GPU. NOT RUN yet.
 Canonical location: ladder/train_margin.py (delete analysis_code/train_margin.py). The logic lives in ladder/m1/;
 read ladder/m1/README.md first. This file only parses the CLI, runs the trainer, and writes the result.
 
   py train_margin.py --config configs/T4_m1.json --rung M1 --seed 0
   py train_margin.py --config configs/distill_smoke.json --rung M1SMOKE --seed 0 --set epochs=1 --skip-eval
 A queue config that passes --margin-weight overrides DEFAULT_WEIGHT.
+
+Defaults are the arm that has been run (class-level margin, penalty per supervised token, weight 0.10). The registered
+T4 arm in PREREG_ADDENDUM_2026-12.md is a different arm: weight 1.0, token-level margin, mean over answer rows.
+
+  py train_margin.py --config configs/T4_m1reg.json --rung M1REG --seed 0 --margin-weight 1.0 --margin-level token --margin-norm row
 """
 from __future__ import annotations
 
@@ -28,6 +33,11 @@ DEFAULT_WEIGHT = 0.10   # matched-mean-confidence weight, pinned in the dated pr
 def main():
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("--margin-weight", type=float, default=DEFAULT_WEIGHT, help="weight on the margin penalty")
+    ap.add_argument("--margin-level", choices=["class", "token"], default="class",
+                    help="class: logsumexp over the gold class vs the best other class (default, the arm run so far); "
+                         "token: gold token vs the best other valid answer token (the registered reading)")
+    ap.add_argument("--margin-norm", choices=["token", "row"], default="token",
+                    help="token: divide the summed row penalties by supervised tokens (default); row: by answer rows (registered)")
     ap.add_argument("--tokenizer", default="Qwen/Qwen2.5-VL-3B-Instruct")
     ap.add_argument("--mc-letters", default="ABCD")
     ap.add_argument("--skip-eval", action="store_true")
@@ -47,14 +57,16 @@ def main():
             assert args.seed in cfg.seeds
         assert args.seed in SUPPORTED_SEEDS
         cfg.seed = args.seed
-    stats = install_margin(paths.pilot, own.margin_weight, own.tokenizer, own.mc_letters)
-    print(f"margin penalty: weight {own.margin_weight}, class level, teacher = adapter off, per supervised token")
+    stats = install_margin(paths.pilot, own.margin_weight, own.tokenizer, own.mc_letters,
+                           level=own.margin_level, norm=own.margin_norm)
+    print(f"margin penalty: weight {own.margin_weight}, {own.margin_level} level, teacher = adapter off, "
+          f"per {'supervised token' if own.margin_norm == 'token' else 'answer row'}")
     sys.argv = [str(ROOT / "train_rung.py"), *rest]
     runpy.run_path(str(ROOT / "train_rung.py"), run_name="__main__")
 
     tj = Path(paths.rung(args.rung)[0]) / "train.json"
     res = json.load(open(tj))
-    res["margin"] = blk = margin_block(stats, own.margin_weight, __file__)
+    res["margin"] = blk = margin_block(stats, own.margin_weight, __file__, own.margin_level, own.margin_norm)
     json.dump(res, open(tj, "w"), indent=2)
     print(f"margin rows: {blk['n_answer_rows']} of {blk['n_first_rows']} sequences, by label {blk['answer_rows_by_label']}, "
           f"mean penalty {blk['mean_penalty']:.5f}, mean gap {blk['mean_margin_gap']:.5f} -> {tj}")

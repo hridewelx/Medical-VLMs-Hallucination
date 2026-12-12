@@ -21,7 +21,9 @@ def source_hash(script_file):
     return h.hexdigest()[:16]
 
 
-def margin_block(stats, weight, script_file):
+def margin_block(stats, weight, script_file, level="class", norm="token"):
+    """level and norm describe the arm that ran. They are recorded as given, because literals here would label a
+    token-level run as class_level and defeat the point of recording it."""
     n = max(stats["answer_rows"], 1)
     return {
         "kind": "one_sided",
@@ -31,8 +33,8 @@ def margin_block(stats, weight, script_file):
         "mean_penalty": round(stats["penalty_sum"] / n, 6),
         "mean_margin_gap": round(stats["gap_sum"] / n, 6),
         "script_sha256": source_hash(script_file),
-        "margin": "class_level",
-        "normalisation": "per_supervised_token",
+        "margin": f"{level}_level",
+        "normalisation": "per_supervised_token" if norm == "token" else "mean_over_answer_rows",
         "n_first_rows": stats["first_rows"],
         "skipped": dict(stats["skipped"]),
         "skipped_first_tokens_top10": stats["skipped_tokens"].most_common(10),
