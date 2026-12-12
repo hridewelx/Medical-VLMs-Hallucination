@@ -50,11 +50,17 @@ EXTRA_RUNGS = ["S500", "S500s1", "S500s2", "S1000", "S1000s1", "S1000s2",
                "DISTL025", "DISTL025s1", "DISTL025s2", "DISTL05", "DISTL05s1", "DISTL05s2",
                "DISTL2", "DISTL2s1", "DISTL2s2", "DISTL4", "DISTL4s1", "DISTL4s2",
                "M1", "M1s1", "M1s2",
+               # 12 Dec: the registered T4 weight and normaliser, class-level margin (PREREG_NOTE_M1REG_reading.md)
+               "M1REG", "M1REGs1", "M1REGs2",
                "LSA", "LSAs1", "LSAs2", "LSB", "LSBs1", "LSBs2",
                # R2s3 and R2s4 have predictions on disk but R2s3/s4 are not in cfg.rungs, so they were never in the
                # table either. They are not added here because this list is not the only place that decides; see the
                # note in the Results section of PREREG_ADDENDUM_2026-12.md before extending the seed coverage.
                ]
+
+# paired_stats.py's SEEDS carry seeds 3-4 of C and R2 (d4a5757, 8 Dec: five-seed pair tables). Those runs are not in
+# EXTRA_RUNGS, which also feeds temperature_xfit (whose committed table keeps them out), so only the pair tables get them.
+PAIRED_RUNGS = EXTRA_RUNGS + ["C3", "C4", "R2s3", "R2s4"]
 
 # (label, path relative to the repo root, command without the interpreter)
 TABLES = [
@@ -76,10 +82,10 @@ TABLES = [
      ["ladder/temperature_xfit.py", "--config", CONFIG, "--extra-rungs", *EXTRA_RUNGS]),
     # One invocation writes both tables; the per-run table still covers only the ladder runs.
     ("paired", "ladder/outputs/ladder/qwen25vl_3b/paired_table.csv",
-     ["ladder/paired_stats.py", "--config", CONFIG, "--extra-rungs", *EXTRA_RUNGS,
+     ["ladder/paired_stats.py", "--config", CONFIG, "--extra-rungs", *PAIRED_RUNGS,
       "--arms", "C", "R2", "S500", "S1000"]),
     ("pooled", "ladder/outputs/ladder/qwen25vl_3b/pooled_table.csv",
-     ["ladder/paired_stats.py", "--config", CONFIG, "--extra-rungs", *EXTRA_RUNGS,
+     ["ladder/paired_stats.py", "--config", CONFIG, "--extra-rungs", *PAIRED_RUNGS,
       "--arms", "C", "R2", "S500", "S1000"]),
     ("compositions", "ladder/outputs/ladder/qwen25vl_3b/compositions.csv",
      ["ladder/composition_check.py"]),
