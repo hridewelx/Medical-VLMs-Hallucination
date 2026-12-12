@@ -1,5 +1,5 @@
 [
-  {"config": "configs/d2_internvl35_lsa.json", "rung": "LSA",  "seed": 0, "extra": ["--cap", "0.8124"]},
-  {"config": "configs/d2_internvl35_lsa.json", "rung": "LSAs1", "seed": 1, "extra": ["--cap", "0.8124"]},
-  {"config": "configs/d2_internvl35_lsa.json", "rung": "LSAs2", "seed": 2, "extra": ["--cap", "0.8124"]}
+  {"kind": "labelsmooth", "config": "configs/d2_internvl35_lsa.json", "rung": "LSA",   "seed": 0, "extra": ["--cap", "0.8124"]},
+  {"kind": "labelsmooth", "config": "configs/d2_internvl35_lsa.json", "rung": "LSAs1", "seed": 1, "extra": ["--cap", "0.8124"]},
+  {"kind": "labelsmooth", "config": "configs/d2_internvl35_lsa.json", "rung": "LSAs2", "seed": 2, "extra": ["--cap", "0.8124"]}
 ]
