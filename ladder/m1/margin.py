@@ -9,18 +9,23 @@ Imported by: hook.py (training loss), t3.py (exact cap statistics).
 n_supervised_tokens is the denominator of the HF cross-entropy and of the anchor's KL (batchmean), so `weight` is the
 same per-token weight as in train_distill.py. The log-softmax normaliser cancels in m, so raw logits are enough.
 
+For a binary row the evaluation's confidence is conf_norm = mass[pred] / (mass[yes] + mass[no]) with mass[label] the summed
+probability of every id in the label's class (e0_medvlm/e0/model.py, greedy_item). So class_margin IS logit(conf_norm) on a
+correctly predicted binary row. That is the scale cw@0.8 is measured on.
+
 Two options, both off by default (the default is the arm that has been run so far, class level / per supervised token):
 
-    level="token"  m = z[gold token] - max over the ids of the competing classes of z[id]          (token_margin)
     norm="row"     loss = CE + weight * mean_over_answer_rows max(0, m_student - m_base)^2
+    level="token"  m = z[gold token] - max over the ids of the competing classes of z[id]          (token_margin)
 
-level="token", norm="row" is the reading of the registered T4 arm in PREREG_ADDENDUM_2026-12.md
-("m = log p(gold) - max_{other valid answer} log p(other)", "mean_over_answers"). The addendum does not define "valid answer"
-or "answer row"; this code takes both from the evaluation's own definitions (classes.py, find_answer_rows).
+level="token" is casing-SENSITIVE, and that is a property, not a detail. A class bundles every casing of the answer, so the
+only casing-insensitive token margin is class_margin. A casing-sensitive one scores one id, and it measures the model's
+preference for that casing as much as its confidence. The training labels here write lower-case `yes`/`no` while the base
+model writes `Yes`/`No` (the `text` column of the committed predictions), so a student trained on the labels raises
+z[`yes`] by a casing shift the base never made. penalty_term therefore refuses a token-level row when the base puts less
+than MIN_BASE_SHARE of its class mass on the id being scored. It also refuses MC letters, which it was never validated for.
 """
 from __future__ import annotations
-
-import sys
 
 import numpy as np
 import torch
@@ -28,7 +33,8 @@ import torch
 IGNORE = -100
 LEVELS = ("class", "token")
 NORMS = ("token", "row")
-stats_warned: dict = {}          # one warning per process for a guess this code cannot settle (see penalty_term)
+TOKEN_LEVEL_LABELS = ("yes", "no")      # the only families level="token" is defined for
+MIN_BASE_SHARE = 0.10                    # base mass on the scored id / base mass on its whole class, per answer row
 
 
 def margin_penalty(m_student, m_base):
@@ -45,58 +51,22 @@ def class_margin(z, space, label):
     return gold - torch.stack(others).max()
 
 
-def token_margin(z, space, label, gold_id):
-    """log p(gold token) - max over the other valid answer tokens of log p(token), from one row of raw logits.
-
-    The other valid answer tokens are the ids of the classes that compete with `label` (yes vs no; one MC letter vs the
-    other letters), taken from the AnswerSpace. The gold class's own other casing variants are not in the set. Unlike
-    class_margin, nothing is summed over variants: a student that moves mass from the gold token to a casing variant of
-    it loses margin here and not in class_margin."""
-    others = torch.cat([z[space.ids_tensor(l, z.device)] for l in space.others(label)])
-    return z[int(gold_id)] - others.max()
-
-
-KNOWN_CASE_VARIANTS = {"yes", "no"}     # one-case-per-class families: a casing slip is not a different answer
-
-
-def canonical_labels(label, space):
-    """Ids of `label` that carry its one written form, in preference order.
-
-    Every class in classes.py bundles the casings together (yes: 'Yes','Yes','yes',' yes','YES',' YES'), so the id the
-    training labels carry is whichever form the draw used. Scoring p(gold id) is therefore not scoring the answer. This
-    returns the ids whose text is the family's canonical form, and for yes/no that canonical form MUST be lower-case:
-    the battery never predicts 'Yes' (269,861 constrained predictions, all 'yes'/'no'/'A'-'D'). The first id is the one to
-    score; the rest are its leading-space twins and are measured, not assumed, to be negligible before they are merged in.
-
-    For an MC letter there is no such evidence, so this returns every casing of the letter and the caller reports that
-    the choice is open rather than silently picking one."""
-    decode = getattr(space, "decode", None)
-    ids = list(space.classes.get(label, []))
-    if decode is None:
-        return ids
-    def text(i):
-        try:
-            return decode(int(i)).strip()
-        except Exception:                                    # noqa: BLE001
-            return ""
-    if label in KNOWN_CASE_VARIANTS:
-        want = label.lower()
-        exact = [i for i in ids if text(i) == want]
-        return exact or [i for i in ids if text(i).lower() == want]
-    return ids
-
-
 def token_margin(z, space, label, gold_id, merge_ids=None):
     """log p(gold token) - max over the other valid answer tokens of log p(token), from one row of raw logits.
 
-    `gold_id` is the canonical id (see canonical_labels); `merge_ids` are further ids of the same written answer whose
-    mass is added to it before the comparison. The competing tokens are the ids of the classes that compete with `label`
-    (yes vs no; one MC letter vs the other letters). The gold class's own casing variants are never competitors."""
-    gold = z[int(gold_id)]
-    for i in list(merge_ids or ()):
-        gold = gold + z[int(i)]
+    The competing tokens are the ids of the classes that compete with `label` (yes vs no; one MC letter vs the other
+    letters). The gold class's own other casings are never competitors. `merge_ids` are further ids whose PROBABILITY MASS
+    is added to the gold id's: log(p_gold + p_merge) = logsumexp of the logits. Adding the logits instead of taking
+    logsumexp would not be a probability and would depend on the log-softmax normaliser."""
+    ids = [int(gold_id)] + [int(i) for i in (merge_ids or ())]
+    gold = torch.logsumexp(z[torch.as_tensor(ids, dtype=torch.long, device=z.device)], dim=0)
     others = torch.cat([z[space.ids_tensor(l, z.device)] for l in space.others(label)])
     return gold - others.max()
+
+
+def base_share(z, space, label, token_id):
+    """Share of the class's probability mass that sits on one id: p(id) / sum of p over the class. Raw logits in."""
+    return float(torch.exp(z[int(token_id)] - torch.logsumexp(z[space.ids_tensor(label, z.device)], dim=0)))
 
 
 def find_answer_rows(labels, space):
@@ -124,38 +94,35 @@ def find_answer_rows(labels, space):
 def penalty_term(student_logits, teacher_logits, labels, space, level="class", norm="token"):
     """-> (penalty tensor or None, info). Penalty = sum of row penalties / supervised tokens in the micro-batch
     (norm="token", the default) or / answer rows in the micro-batch (norm="row").
-    info: n_sup, labels (one per answer row), skipped, pen_sum, gap_sum (raw, before weight and normalisation)."""
+    info: n_sup, labels (one per answer row), skipped, pen_sum, gap_sum (raw, before weight and normalisation),
+    base_gold_share (level="token" only: the base's class-mass share on each scored id)."""
     assert level in LEVELS, f"level must be one of {LEVELS}, got {level!r}"
     assert norm in NORMS, f"norm must be one of {NORMS}, got {norm!r}"
     rows, skipped, n_sup = find_answer_rows(labels, space)
-    pens, gaps = [], []
-    merged_labels = set()
+    pens, gaps, shares = [], [], []
     for b, t, label in rows:
         if level == "class":
             ms = class_margin(student_logits[b, t].float(), space, label)
             mt = class_margin(teacher_logits[b, t].float(), space, label)
         else:
-            used = int(labels[b, t + 1])        # logits[b, t] produced labels[b, t + 1] (the shift in find_answer_rows)
-            canon = canonical_labels(label, space)
-            gold, merge = canon[0], [i for i in canon if i != canon[0]]
-            if gold != used:
-                merged_labels.add(label)        # the draw wrote a casing other than the canonical one; its mass is added
-            ms = token_margin(student_logits[b, t].float(), space, label, gold, merge)
-            mt = token_margin(teacher_logits[b, t].float(), space, label, gold, merge)
+            if label not in TOKEN_LEVEL_LABELS:
+                raise ValueError(f"level='token' is defined for {TOKEN_LEVEL_LABELS} only, got an answer row labelled {label!r}. "
+                                 "Use level='class', or draw yes/no items only.")
+            gold = int(labels[b, t + 1])        # the id the training label wrote; logits[b, t] produced labels[b, t + 1]
+            zt = teacher_logits[b, t].float()
+            share = base_share(zt, space, label, gold)
+            if share < MIN_BASE_SHARE:
+                raise ValueError(f"level='token': the base puts {share:.4f} of its {label!r} class mass on id {gold} "
+                                 f"({space.text(gold)!r}), below {MIN_BASE_SHARE}. The base writes a different casing of this answer, so "
+                                 "a token-level margin would measure the casing shift the training labels teach, not confidence. "
+                                 "Use level='class' (the scale of conf_norm).")
+            shares.append(share)
+            ms = token_margin(student_logits[b, t].float(), space, label, gold)
+            mt = token_margin(zt, space, label, gold)
         pens.append(margin_penalty(ms, mt))
         gaps.append((ms - mt).detach())
-    if level == "token":
-        # Recorded, not guessed: which answer families have more than one written form, so a reader knows the gold token
-        # was chosen by rule (canonical_gold_ids) and how much else could have been scored. MC letters stay open.
-        multi = sorted({label for b, t, label in rows if len(space.classes.get(label, ())) > 1})
-        if multi and not stats_warned.setdefault("multi", False):
-            stats_warned["multi"] = True
-            open_ = [l for l in multi if l not in KNOWN_CASE_VARIANTS]
-            print(f"note: token-level margin scores the canonical id of {multi}"
-                  + (f"; for {open_} every casing is still a candidate, so the choice is reported, not hidden" if open_ else ""),
-                  file=sys.stderr)
     info = {"n_sup": n_sup, "labels": [r[2] for r in rows], "skipped": skipped, "pen_sum": 0.0, "gap_sum": 0.0,
-            "merged_labels": sorted(merged_labels)}
+            "base_gold_share": shares}
     if not pens:
         return None, info
     total = torch.stack(pens).sum()

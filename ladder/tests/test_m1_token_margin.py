@@ -1,6 +1,7 @@
 """CPU tests for the token-level margin and the per-row normaliser (ladder/m1/margin.py). Tensors only, no model.
 
 The default call of penalty_term must stay what it was: class-level margin, penalty divided by supervised tokens."""
+import math
 import sys
 from pathlib import Path
 
@@ -39,6 +40,15 @@ def test_token_margin_is_gold_logit_minus_best_competing_token_and_ignores_gold_
     assert float(class_margin(z, space(), "yes")) > 90.0     # whereas the class margin does see it
 
 
+def test_merging_adds_probability_mass_not_logits():
+    z = torch.zeros(V)
+    z[10], z[11], z[20], z[21] = 0.0, 0.0, -1.0, -1.0
+    assert float(token_margin(z, space(), "yes", 10, merge_ids=[11])) == pytest.approx(math.log(2) + 1.0)   # log(p+p) - log(p_other)
+    z2 = z + 7.0                                             # the log-softmax normaliser: a constant on every logit
+    assert float(token_margin(z2, space(), "yes", 10, merge_ids=[11])) == pytest.approx(math.log(2) + 1.0)
+    assert float(token_margin(z2, space(), "yes", 10)) == pytest.approx(float(token_margin(z, space(), "yes", 10)))
+
+
 def test_default_call_is_class_level_per_supervised_token():
     s, t, labels = batch()
     default, info = penalty_term(s, t, labels, space())
@@ -56,12 +66,31 @@ def test_token_level_matches_the_hand_computation():
     # row 0: (3 - 0) - (1 - 0) = 2 -> 4.0; row 1: no gap -> 0; 6 supervised tokens
     assert float(pen_token) == pytest.approx(4.0 / 6)
     assert info["pen_sum"] == pytest.approx(4.0) and info["gap_sum"] == pytest.approx(2.0)
+    assert info["base_gold_share"] == pytest.approx([math.e / (math.e + 1), math.exp(2) / (math.exp(2) + 1)])
 
 
 def test_row_norm_divides_by_answer_rows_not_supervised_tokens():
     s, t, labels = batch()
     pen_row, _ = penalty_term(s, t, labels, space(), level="token", norm="row")
     assert float(pen_row) == pytest.approx(4.0 / 2)
+
+
+def test_token_level_refuses_a_base_that_writes_the_other_casing():
+    s, t, labels = batch()
+    t[0, 1, 11] = 6.0                                        # the base's mass is on id 11, not on the labelled id 10
+    with pytest.raises(ValueError, match="casing"):
+        penalty_term(s, t, labels, space(), level="token")
+    pen, _ = penalty_term(s, t, labels, space(), level="class")     # the class margin has no such problem
+    assert pen is not None
+
+
+def test_token_level_refuses_mc_letters():
+    sp = AnswerSpace({"A": [30], "B": [31]}, [["A", "B"]], end_id=END, answer_len=2)
+    labels = torch.tensor([[IGNORE, IGNORE, 30, END]])
+    z = torch.zeros(1, 4, V)
+    with pytest.raises(ValueError, match="yes/no|only"):
+        penalty_term(z, z.clone(), labels, sp, level="token")
+    assert penalty_term(z, z.clone(), labels, sp, level="class")[0] is not None
 
 
 def test_no_answer_rows_gives_no_penalty_for_either_option():
