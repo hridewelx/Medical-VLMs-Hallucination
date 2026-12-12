@@ -63,6 +63,15 @@ label ids agree. A mismatch puts the leftover mass on the wrong tokens.
 Send me the printed cap and the comparison block. I will put the cap into `MODEL_CAPS`, write the LSA queue with it, and
 commit both before LSA trains.
 
+**Done, 12 December.** p_bar 0.6248 over 253 binary training items, cap at lambda 1 = **0.8124**. It is in `MODEL_CAPS`, and
+`queue_d2_lsa.json` runs the three seeds at it (`cff2712`). The pool hash matches the Qwen arms'.
+
+## Step 2 result, 12 December
+
+`token_prob_constrained`, n 3471: accuracy 0.7041, mean confidence 0.8165, cw@0.8 **9.97%**. That is 7.2 points above Qwen's
+base (2.77%), so C has room to fail by 5 points, but the headroom clause in the last section is close to its 0.90 line. InternVL
+also answers multi-choice at 0.716 strict but 0.430 MedHEval-style, so the two scorings disagree on half the MCQ items.
+
 ## Step 4. R2 and C, six training runs (GPU, roughly 6 to 9 hours in all)
 
 ```powershell
