@@ -1,0 +1,4 @@
+[
+  {"kind": "distill", "config": "configs/seeds34_distl4.json", "rung": "DISTL4s3", "seed": 3, "extra": ["--kl-weight", "4"]},
+  {"kind": "distill", "config": "configs/seeds34_distl4.json", "rung": "DISTL4s4", "seed": 4, "extra": ["--kl-weight", "4"]}
+]

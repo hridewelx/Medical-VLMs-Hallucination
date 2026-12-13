@@ -17,7 +17,7 @@ import common as C  # noqa: E402
 from a2_update_norm import lora_update_norm  # noqa: E402
 from a6_decomposition import decompose  # noqa: E402
 from cap import cap, lam_for_cap  # noqa: E402
-from make_interpolated_adapters import scale_lora_B  # noqa: E402
+from make_interpolated_adapters import interp_train_json, job_order, scale_lora_B, tag_of  # noqa: E402
 from synth import make_root  # noqa: E402
 from train_labelsmooth import target_masses  # noqa: E402
 from train_margin import margin_penalty, other_answers  # noqa: E402
@@ -118,6 +118,21 @@ def test_scale_lora_B_scales_product_exactly():
     s = scale_lora_B(t, 0.5)
     assert np.allclose(s["x.lora_B.weight"] @ s["x.lora_A.weight"], 0.5 * (t["x.lora_B.weight"] @ t["x.lora_A.weight"]))
     assert np.array_equal(s["x.lora_A.weight"], t["x.lora_A.weight"])
+
+
+def test_interpolation_queue_is_alpha_major_with_half_first():
+    jobs = job_order(["R2RT", "CRT", "DIST500"], [0.5, 0.25, 0.75])
+    assert [t for _, _, t in jobs[:3]] == ["R2RT_a050", "CRT_a050", "DIST500_a050"]
+    assert [al for _, al, _ in jobs] == [0.5] * 3 + [0.25] * 3 + [0.75] * 3
+    assert tag_of("DIST500s1", 0.75) == "DIST500s1_a075" and tag_of("C1RT", 0.25) == "C1RT_a025"
+
+
+def test_interp_train_json_marks_scaled_not_trained():
+    src = {"rung": "R2RT", "n_train": 500, "first_ids": ["a", "b"]}
+    out = interp_train_json(src, "R2RT", 0.25, "abc")
+    assert out["interpolation"] == {"source_run": "R2RT", "alpha": 0.25, "method": "lora_B scaled by alpha (W + alpha * B A)",
+                                    "source_weights_sha256": "abc"}
+    assert {k: out[k] for k in src} == src and "interpolation" not in src
 
 
 def test_cluster_bootstrap_contains_point():

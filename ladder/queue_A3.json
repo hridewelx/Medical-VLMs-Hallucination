@@ -1,0 +1,110 @@
+[
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "R2RT_a050"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "R2s1RT_a050"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "R2s2RT_a050"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "CRT_a050"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "C1RT_a050"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "C2RT_a050"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "DIST500_a050"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "DIST500s1_a050"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "DIST500s2_a050"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "R2RT_a025"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "R2s1RT_a025"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "R2s2RT_a025"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "CRT_a025"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "C1RT_a025"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "C2RT_a025"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "DIST500_a025"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "DIST500s1_a025"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "DIST500s2_a025"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "R2RT_a075"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "R2s1RT_a075"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "R2s2RT_a075"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "CRT_a075"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "C1RT_a075"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "C2RT_a075"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "DIST500_a075"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "DIST500s1_a075"
+  },
+  {
+    "config": "configs/A3_interp.json",
+    "rung": "DIST500s2_a075"
+  }
+]
