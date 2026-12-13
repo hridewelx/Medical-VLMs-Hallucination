@@ -29,3 +29,42 @@ drop. Mean confidence rises from 0.817 to 0.954.
 **What LSA must do.** The fixed-cap rule asks for LSA at least 2 points below R2 in every seed, so at most 8.77, 8.31 and 9.47.
 All three are below the base's 9.97. Because R2 barely inflates InternVL, LSA has to push confident errors below the
 untrained model to pass. The cap (0.8124) also sits above the 0.8 threshold. Both facts are recorded here before LSA trains.
+
+## InternVL3.5-2B: LSA, 13 December 2026
+
+Three runs, `rc 0`, finished 14:41. Each: `partial: false`, 3,471 items, model `OpenGVLab/InternVL3_5-2B-HF`, 63 optimizer
+steps, `label_smoothing.cap` 0.8124 (`cap_source: cli`), answer rows 512 / 558 / 526, and the script hash `ed97374c4b665db6`
+(`train_labelsmooth.py` as committed in `cff2712`). Each run's draw is R2's for the same seed (same `first_ids` and pool hash).
+
+| run | cw@0.8 | acc | AUROC | mean conf | ECE |
+|---|---|---|---|---|---|
+| R2 / R2s1 / R2s2 | 10.77 / 10.31 / 11.47 | 0.7100 (mean) | 0.7267 (mean) | 0.8241 (mean) | 0.115 (mean) |
+| LSA / LSAs1 / LSAs2 | 3.17 / 3.00 / 3.72 | 0.7092 (mean) | 0.7136 (mean) | 0.7277 (mean) | 0.023 (mean) |
+
+**The fixed-cap fix replicates.** LSA minus R2 is -7.60, -7.31 and -7.75 points: at least 2 below in all three seeds, mean
+-7.55 [-8.11, -7.00]. On Qwen2.5-VL-3B, LSA (cap 0.7755) reached 2.24; InternVL's 3.30 [2.36, 4.23] is close.
+
+The concern recorded in the section above did not hold. LSA had to go below the untrained base, and it does: LSA minus R0 is
+-6.67 [-7.61, -5.74]. Mean confidence falls to 0.728, below the 0.8124 cap, so few answers reach 0.8.
+
+Accuracy is unchanged (0.709 against 0.710). AUROC is lower than R2's in all three seeds (-0.023, -0.010, -0.007, mean -0.013),
+so smoothing removes overconfidence at a small cost to ranking. This is descriptive; no rule was set for AUROC.
+
+With C (above) and LSA both replicating, InternVL meets both D2 pass rules.
+
+## Qwen3-VL-2B: dry run and R0, 13 December 2026
+
+**Q1, dry run.** All four `gate_readout` flags are true. Both items supervise `yes<|im_end|>` (2 tokens), with 256 image
+tokens each, finite loss (1.415, 0.826), and a peak of 4.41 GiB.
+
+**Q2, R0 on the full battery.** `token_prob_constrained`, n 3,471: accuracy 0.6609, mean confidence 0.8642, cw@0.8
+**18.73%**, AUROC 0.7089, ECE 0.203. Format failures are 0.086%. The label mass averages 0.999.
+
+- **Headroom passes.** Mean confidence 0.864 is at most 0.90 (the screen gave 0.848 on 200 items).
+- **What C must reach.** The base already has 18.73% confident-wrong: 8.8 points above InternVL's 9.97% and 14.7 above
+  Qwen2.5-VL's 4.00%. C must reach at least 23.73% in every seed to replicate.
+- **Yes-bias.** Qwen3-VL predicts "yes" on 56.8% of binary items, against 41.0% gold. Accuracy is 0.573 on gold-"no" items and
+  0.773 on gold-"yes" items.
+- **Two confidence readings.** The first-token probability averages 0.745, against 0.864 constrained. With label mass at 0.999,
+  the gap means Qwen3-VL splits each answer's probability across case or spacing variants of the same word. The constrained
+  instrument sums those variants, as it does for every model, and it is the registered one.

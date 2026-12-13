@@ -1,0 +1,57 @@
+{
+  "model": "qwen3vl_2b",
+  "hf": "Qwen/Qwen3-VL-2B-Instruct",
+  "kind": "auto",
+  "call_kw": {
+    "size": {
+      "shortest_edge": 65536,
+      "longest_edge": 262144
+    }
+  },
+  "max_visual_tokens": 256,
+  "status": "ok",
+  "dtype": "torch.bfloat16",
+  "d2_kind": "auto",
+  "d2_call_kw": {
+    "size": {
+      "shortest_edge": 65536,
+      "longest_edge": 262144
+    }
+  },
+  "after_load_gib": 3.96,
+  "image_token_candidates": {
+    "151655": "<|image_pad|>"
+  },
+  "items": [
+    {
+      "uid": "SLAKE|0",
+      "n_tokens": 286,
+      "n_prompt": 284,
+      "n_supervised": 2,
+      "supervised_text": "yes<|im_end|>",
+      "image_token_counts": {
+        "151655": 256
+      },
+      "loss": 1.415205478668213
+    },
+    {
+      "uid": "SLAKE|1",
+      "n_tokens": 286,
+      "n_prompt": 284,
+      "n_supervised": 2,
+      "supervised_text": "yes<|im_end|>",
+      "image_token_counts": {
+        "151655": 256
+      },
+      "loss": 0.825681746006012
+    }
+  ],
+  "loss_finite": true,
+  "peak_allocated_gib": 4.41,
+  "gate_readout": {
+    "d2_kind_matches_registry": true,
+    "call_kw_matches_registry": true,
+    "supervised_span_is_answer_plus_end": true,
+    "loss_finite": true
+  }
+}
