@@ -91,3 +91,10 @@
 {"time": "2026-12-12 17:58:46", "job": {"kind": "margin", "config": "configs/T4_m1reg.json", "rung": "M1REG", "seed": 0, "extra": ["--margin-weight", "1.0", "--margin-level", "class", "--margin-norm", "row"]}, "rc": 0, "minutes": 76.5, "greedy_only": false, "eval_only": false}
 {"time": "2026-12-12 20:03:53", "job": {"kind": "margin", "config": "configs/T4_m1reg.json", "rung": "M1REGs1", "seed": 1, "extra": ["--margin-weight", "1.0", "--margin-level", "class", "--margin-norm", "row"]}, "rc": 0, "minutes": 125.1, "greedy_only": false, "eval_only": false}
 {"time": "2026-12-12 21:23:10", "job": {"kind": "margin", "config": "configs/T4_m1reg.json", "rung": "M1REGs2", "seed": 2, "extra": ["--margin-weight", "1.0", "--margin-level", "class", "--margin-norm", "row"]}, "rc": 0, "minutes": 79.3, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-12 23:41:45", "job": {"config": "configs/d2_internvl35_r2.json", "rung": "R2", "seed": 0}, "rc": 120, "minutes": 41.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 00:08:53", "job": {"config": "configs/d2_internvl35_r2.json", "rung": "R2", "seed": 0}, "rc": 0, "minutes": 11.7, "greedy_only": false, "eval_only": true}
+{"time": "2026-12-13 01:02:52", "job": {"config": "configs/d2_internvl35_r2.json", "rung": "R2s1", "seed": 1}, "rc": 0, "minutes": 54.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 01:56:34", "job": {"config": "configs/d2_internvl35_r2.json", "rung": "R2s2", "seed": 2}, "rc": 0, "minutes": 53.7, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 02:49:25", "job": {"config": "configs/d2_internvl35_c.json", "rung": "C", "seed": 0}, "rc": 0, "minutes": 52.9, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 03:42:44", "job": {"config": "configs/d2_internvl35_c.json", "rung": "C1", "seed": 1}, "rc": 0, "minutes": 53.3, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 04:36:51", "job": {"config": "configs/d2_internvl35_c.json", "rung": "C2", "seed": 2}, "rc": 0, "minutes": 54.1, "greedy_only": false, "eval_only": false}

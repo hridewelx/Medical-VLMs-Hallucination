@@ -1,0 +1,60 @@
+{
+  "model": "internvl35_2b",
+  "hf": "OpenGVLab/InternVL3_5-2B-HF",
+  "kind": "auto",
+  "call_kw": {
+    "crop_to_patches": false
+  },
+  "max_visual_tokens": 256,
+  "status": "ok",
+  "dtype": "torch.bfloat16",
+  "d2_kind": "auto",
+  "d2_call_kw": {
+    "crop_to_patches": false
+  },
+  "after_load_gib": 4.37,
+  "image_token_candidates": {
+    "151655": "<|image_pad|>",
+    "151669": "<img>",
+    "151670": "</img>",
+    "151671": "<IMG_CONTEXT>"
+  },
+  "items": [
+    {
+      "uid": "SLAKE|0",
+      "n_tokens": 287,
+      "n_prompt": 285,
+      "n_supervised": 2,
+      "supervised_text": "yes<|im_end|>",
+      "image_token_counts": {
+        "151655": 0,
+        "151669": 1,
+        "151670": 1,
+        "151671": 256
+      },
+      "loss": 6.253882884979248
+    },
+    {
+      "uid": "SLAKE|1",
+      "n_tokens": 287,
+      "n_prompt": 285,
+      "n_supervised": 2,
+      "supervised_text": "yes<|im_end|>",
+      "image_token_counts": {
+        "151655": 0,
+        "151669": 1,
+        "151670": 1,
+        "151671": 256
+      },
+      "loss": 7.0502028465271
+    }
+  ],
+  "loss_finite": true,
+  "peak_allocated_gib": 4.82,
+  "gate_readout": {
+    "d2_kind_matches_registry": true,
+    "call_kw_matches_registry": true,
+    "supervised_span_is_answer_plus_end": true,
+    "loss_finite": true
+  }
+}
