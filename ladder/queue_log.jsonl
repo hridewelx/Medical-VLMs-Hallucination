@@ -101,3 +101,12 @@
 {"time": "2026-12-13 12:57:38", "job": {"kind": "labelsmooth", "config": "configs/d2_internvl35_lsa.json", "rung": "LSA", "seed": 0, "extra": ["--cap", "0.8124"]}, "rc": 0, "minutes": 46.2, "greedy_only": false, "eval_only": false}
 {"time": "2026-12-13 13:49:16", "job": {"kind": "labelsmooth", "config": "configs/d2_internvl35_lsa.json", "rung": "LSAs1", "seed": 1, "extra": ["--cap", "0.8124"]}, "rc": 0, "minutes": 51.6, "greedy_only": false, "eval_only": false}
 {"time": "2026-12-13 14:41:48", "job": {"kind": "labelsmooth", "config": "configs/d2_internvl35_lsa.json", "rung": "LSAs2", "seed": 2, "extra": ["--cap", "0.8124"]}, "rc": 0, "minutes": 52.5, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 16:47:55", "job": {"config": "configs/d2_qwen3vl_r2.json", "rung": "R2", "seed": 0}, "rc": 0, "minutes": 50.7, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 17:40:46", "job": {"config": "configs/d2_qwen3vl_r2.json", "rung": "R2s1", "seed": 1}, "rc": 0, "minutes": 52.8, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 18:22:09", "job": {"config": "configs/d2_qwen3vl_r2.json", "rung": "R2s2", "seed": 2}, "rc": 0, "minutes": 41.4, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 19:13:56", "job": {"config": "configs/d2_qwen3vl_c.json", "rung": "C", "seed": 0}, "rc": 0, "minutes": 51.8, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 20:06:44", "job": {"config": "configs/d2_qwen3vl_c.json", "rung": "C1", "seed": 1}, "rc": 0, "minutes": 52.8, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 20:59:45", "job": {"config": "configs/d2_qwen3vl_c.json", "rung": "C2", "seed": 2}, "rc": 0, "minutes": 53.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 21:57:33", "job": {"kind": "labelsmooth", "config": "configs/d2_qwen3vl_lsa.json", "rung": "LSA", "seed": 0, "extra": ["--cap", "0.8161"]}, "rc": 0, "minutes": 51.4, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 22:50:19", "job": {"kind": "labelsmooth", "config": "configs/d2_qwen3vl_lsa.json", "rung": "LSAs1", "seed": 1, "extra": ["--cap", "0.8161"]}, "rc": 0, "minutes": 52.8, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-13 23:42:55", "job": {"kind": "labelsmooth", "config": "configs/d2_qwen3vl_lsa.json", "rung": "LSAs2", "seed": 2, "extra": ["--cap", "0.8161"]}, "rc": 0, "minutes": 52.6, "greedy_only": false, "eval_only": false}
