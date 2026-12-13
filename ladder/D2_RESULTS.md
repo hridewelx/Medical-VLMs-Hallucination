@@ -68,3 +68,8 @@ tokens each, finite loss (1.415, 0.826), and a peak of 4.41 GiB.
 - **Two confidence readings.** The first-token probability averages 0.745, against 0.864 constrained. With label mass at 0.999,
   the gap means Qwen3-VL splits each answer's probability across case or spacing variants of the same word. The constrained
   instrument sums those variants, as it does for every model, and it is the registered one.
+
+**Q3, the LSA cap.** `base_gold_prob.py` on LSA's 253 binary training items (R2's draw, pool hash as InternVL's): base
+accuracy 0.676, mean confidence 0.856, p_bar 0.6322, so the cap at lambda 1 is **0.8161**. It sits above 0.8, as InternVL's
+(0.8124) does. Registered in `MODEL_CAPS` and in `queue_d2_qwen3vl_lsa.json` before any Qwen3-VL training run. LSA passes if
+it is at least 2 points below Qwen3-VL's R2 in every seed.

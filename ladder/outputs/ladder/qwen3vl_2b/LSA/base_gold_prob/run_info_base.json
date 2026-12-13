@@ -1,0 +1,13 @@
+{
+  "tag": "base",
+  "model": "qwen3vl_2b",
+  "rung": "LSA",
+  "seed": 0,
+  "n": 253,
+  "n_dropped_non_binary": 247,
+  "adapter": null,
+  "dtype": "torch.bfloat16",
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "acc": 0.6759,
+  "conf": 0.8559
+}

@@ -161,6 +161,10 @@ py base_gold_prob.py --config configs\d2_qwen3vl_lsa.json --rung LSA --seed 0 --
 Send me the printed cap. I will register it in `MODEL_CAPS` and write `queue_d2_qwen3vl_lsa.json`. The token sets were already
 checked on CPU: they match E0's label ids in the same way as the other two models.
 
+**Done, 13 December.** p_bar 0.6322 over 253 binary training items, cap at lambda 1 = **0.8161**. It is in `MODEL_CAPS`, and
+`queue_d2_qwen3vl_lsa.json` runs the three seeds at it. The pool hash matches InternVL's and the Qwen arms'. The token sets
+match E0's label ids except ` YES` and ` NO`, the same gap as the other two models.
+
 ## Q4. R2 and C (GPU, roughly 6 to 9 hours)
 
 ```powershell

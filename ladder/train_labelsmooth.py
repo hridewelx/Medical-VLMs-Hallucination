@@ -50,7 +50,7 @@ sys.path.insert(0, str(ROOT))
 MODEL_CAPS = {
     "qwen25vl_3b": dict(hf="Qwen/Qwen2.5-VL-3B-Instruct", cap=0.7755),
     "internvl35_2b": dict(hf="OpenGVLab/InternVL3_5-2B-HF", cap=0.8124),   # base_gold_prob.py, 253 items, p_bar 0.6248
-    "qwen3vl_2b": dict(hf="Qwen/Qwen3-VL-2B-Instruct", cap=None),
+    "qwen3vl_2b": dict(hf="Qwen/Qwen3-VL-2B-Instruct", cap=0.8161),        # base_gold_prob.py, 253 items, p_bar 0.6322
 }
 
 

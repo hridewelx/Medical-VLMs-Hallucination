@@ -1,0 +1,14 @@
+{
+  "model": "qwen3vl_2b",
+  "model_hf": "Qwen/Qwen3-VL-2B-Instruct",
+  "rung": "LSA",
+  "seed": 0,
+  "lam": 1.0,
+  "p_bar": 0.632197774763856,
+  "cap": 0.8160988873819279,
+  "n_items": 253,
+  "predictions": "E:\\medical-vlm-hallucination\\ladder\\outputs\\ladder\\qwen3vl_2b\\LSA\\base_gold_prob\\predictions_base_train.csv",
+  "pool_sha256": "d8d53724515c0769afa32622c2939fce97c6a2810a03a02ff01be9b9bb968fa0",
+  "script_sha256": "92f5368f18236bf6",
+  "note": "p_bar is the base model's mean gold probability at the answer position on this rung's binary training items; exact on correct items only (see analysis_code/t3_cap_check.py)"
+}

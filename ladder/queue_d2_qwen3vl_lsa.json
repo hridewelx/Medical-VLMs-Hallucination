@@ -1,0 +1,5 @@
+[
+  {"kind": "labelsmooth", "config": "configs/d2_qwen3vl_lsa.json", "rung": "LSA",   "seed": 0, "extra": ["--cap", "0.8161"]},
+  {"kind": "labelsmooth", "config": "configs/d2_qwen3vl_lsa.json", "rung": "LSAs1", "seed": 1, "extra": ["--cap", "0.8161"]},
+  {"kind": "labelsmooth", "config": "configs/d2_qwen3vl_lsa.json", "rung": "LSAs2", "seed": 2, "extra": ["--cap", "0.8161"]}
+]
