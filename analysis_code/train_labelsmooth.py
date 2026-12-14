@@ -134,6 +134,7 @@ def main():
         p.add_argument("--rung", required=True)
         p.add_argument("--seed", type=int)
         p.add_argument("--keep-adapter", action=argparse.BooleanOptionalAction, default=True)
+        p.add_argument("--save-epochs", default=None, help="accepted here and forwarded unchanged to train_rung.py")
 
     sys.argv = [sys.argv[0], *rest]
     cfg, paths, args = setup("Matched-cap label smoothing arm", extra)

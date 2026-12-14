@@ -1,0 +1,17 @@
+{
+ "model": "qwen25vl_3b",
+ "pool_ratio": {
+  "SLAKE": 0.1
+ },
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "rungs": {
+  "EPG": 500,
+  "EPGs1": 500,
+  "EPGs2": 500
+ },
+ "epochs": 10
+}

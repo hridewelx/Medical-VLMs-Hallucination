@@ -97,6 +97,9 @@ def cmd_train(a):
     # Optional per-epoch checkpoints (ladder T2). 1-based epoch numbers; empty unless a caller sets a.save_epochs, in which
     # case nothing below runs and the training run is exactly what it was before this option existed.
     save_epochs, saved = set(getattr(a, "save_epochs", None) or ()), []
+    # Logging only (block K, 14 Dec 2026): the mean training loss of every epoch, so each checkpoint can be paired with
+    # its own epoch's loss. Nothing here feeds back into training.
+    epoch_losses = []
     for ep in range(a.epochs):
         order = list(range(len(train))); random.Random(a.seed + ep).shuffle(order)
         for idx in tqdm(order, desc=f"epoch {ep}", unit="ex"):
@@ -111,6 +114,7 @@ def cmd_train(a):
                 opt_step()
             torch.cuda.synchronize(); times.append(time.time() - t0)
             tokens += batch["input_ids"].numel(); losses.append(loss.item() * a.accum)
+        epoch_losses.append(round(sum(losses[-len(train):]) / len(train), 4))
         print(f"[epoch {ep}] mean loss {sum(losses[-len(train):])/len(train):.4f}")
         if (ep + 1) in save_epochs and (ep + 1) < a.epochs:
             # Weights after the optimizer steps taken so far. Micro-batches still in the accumulation buffer
@@ -118,7 +122,7 @@ def cmd_train(a):
             # The last epoch is not saved here; it is the final adapter below, which also includes the closing partial step.
             ck = f"runs/pilot_s{a.seed}/checkpoints/ep{ep + 1}/adapter"
             model.save_pretrained(ck)
-            saved.append({"epoch": ep + 1, "micro_steps": micro, "optimizer_steps": micro // a.accum,
+            saved.append({"epoch": ep + 1, "epoch_loss": epoch_losses[-1], "micro_steps": micro, "optimizer_steps": micro // a.accum,
                           "pending_microbatches": micro % a.accum, "path": ck})
     if micro % a.accum != 0:
         opt_step()
@@ -133,7 +137,7 @@ def cmd_train(a):
            "sec_per_example": round(total / micro, 2), "examples_per_sec": round(micro / total, 3),
            "tokens_per_sec": round(tokens / total, 1), "mean_seq_len": round(tokens / micro, 1),
            "first_epoch_loss": round(sum(losses[:len(train)]) / len(train), 4),
-           "last_epoch_loss": round(sum(losses[-len(train):]) / len(train), 4), **peak_gb()}
+           "last_epoch_loss": round(sum(losses[-len(train):]) / len(train), 4), "epoch_losses": epoch_losses, **peak_gb()}
     if saved:
         res["checkpoints"] = saved
     print(res)

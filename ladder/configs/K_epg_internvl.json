@@ -1,0 +1,13 @@
+{
+ "model": "internvl35_2b",
+ "pool_ratio": {
+  "SLAKE": 0.1
+ },
+ "seeds": [
+  0
+ ],
+ "rungs": {
+  "EPGI": 500
+ },
+ "epochs": 10
+}
