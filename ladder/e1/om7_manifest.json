@@ -1,0 +1,116 @@
+{
+  "spec": "om7-1400 v1 (PREREG_NOTE_E1_OM7.md)",
+  "items_sha256": "48a1697bc664a3e8bbc970eacb327e2727c5b299b222c910326baf732c28fff5",
+  "n_items": 1225,
+  "n_images": 1225,
+  "source": {
+    "repo": "foreverbeliever/OmniMedVQA",
+    "revision": "1ba51c28fc0773bdf7efb8396e5bcfd4227e22da",
+    "zip_sha256": "12245e0f99afbc7d6f70e4ca3c2e5a7979a01816cd8159ae34539f4aa76adee0",
+    "zip_size": 10698178715,
+    "open_access_records": 88996
+  },
+  "excluded_datasets": [
+    "Covid CT",
+    "CoronaHack",
+    "Covid19 heywhale",
+    "COVIDx CXR-4"
+  ],
+  "modalities": {
+    "CT": "CT(Computed Tomography)",
+    "MRI": "MR (Mag-netic Resonance Imaging)",
+    "X-ray": "X-Ray",
+    "ultrasound": "ultrasound",
+    "fundus": "Fundus Photography",
+    "dermoscopy": "Dermoscopy",
+    "OCT": "OCT (Optical Coherence Tomography"
+  },
+  "draw_seed": 0,
+  "n_candidates": 240,
+  "n_keep": 200,
+  "phash_max_dist": 6,
+  "clip_min_cos": 0.95,
+  "clip": {
+    "id": "openai/clip-vit-base-patch16",
+    "revision": "57c216476eefef5ab752ec549e440a49ae4ae5f3"
+  },
+  "reference": {
+    "pool": 2801,
+    "slake": 642,
+    "vqarad": 315,
+    "unique": 3555,
+    "battery_images": 493,
+    "battery_covered": 493
+  },
+  "per_modality": {
+    "CT": {
+      "pool_items": 15610,
+      "candidates": 240,
+      "failed_to_open": 0,
+      "removed_phash": 8,
+      "removed_clip": 190,
+      "removed_any": 191,
+      "kept": 49
+    },
+    "MRI": {
+      "pool_items": 31877,
+      "candidates": 240,
+      "failed_to_open": 0,
+      "removed_phash": 3,
+      "removed_clip": 22,
+      "removed_any": 24,
+      "kept": 200
+    },
+    "X-ray": {
+      "pool_items": 6057,
+      "candidates": 240,
+      "failed_to_open": 0,
+      "removed_phash": 0,
+      "removed_clip": 64,
+      "removed_any": 64,
+      "kept": 176
+    },
+    "ultrasound": {
+      "pool_items": 10991,
+      "candidates": 240,
+      "failed_to_open": 0,
+      "removed_phash": 0,
+      "removed_clip": 0,
+      "removed_any": 0,
+      "kept": 200
+    },
+    "fundus": {
+      "pool_items": 5398,
+      "candidates": 240,
+      "failed_to_open": 0,
+      "removed_phash": 0,
+      "removed_clip": 0,
+      "removed_any": 0,
+      "kept": 200
+    },
+    "dermoscopy": {
+      "pool_items": 6679,
+      "candidates": 240,
+      "failed_to_open": 0,
+      "removed_phash": 0,
+      "removed_clip": 0,
+      "removed_any": 0,
+      "kept": 200
+    },
+    "OCT": {
+      "pool_items": 4646,
+      "candidates": 240,
+      "failed_to_open": 0,
+      "removed_phash": 0,
+      "removed_clip": 0,
+      "removed_any": 0,
+      "kept": 200
+    }
+  },
+  "subsets": {
+    "1000": {
+      "n": 1000,
+      "sha256": "2682b23ec052a779fa3f1c9282c604fc3663d28d8cf1f0df11f3e5cb03cb8f42"
+    }
+  }
+}

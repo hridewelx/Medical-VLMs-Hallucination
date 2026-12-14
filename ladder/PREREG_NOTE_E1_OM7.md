@@ -151,3 +151,50 @@ py e1_analysis.py
 
 `e1_build_om7.py` draws and deduplicates; it runs on CPU, in tens of minutes. `run_e1.py` runs the 19 evaluations, each in its
 own process; it skips finished ones, so after an interruption the same command continues. `e1_analysis.py` applies section 7.
+
+## 10. Build result and frozen hash, 14 December 2026 (before any evaluation)
+
+Added after `e1_build_om7.py` ran. Nothing above this heading was edited. No model has been evaluated on these items.
+
+- **Inputs.** The zip passed the size and sha256 checks, and the open-access records number 88,996. The pool per modality after
+  the exclusions equals the section 3 table, which the script asserts.
+- **Reference set.** 3,555 unique files: 2,801 pool, 642 SLAKE and 315 VQA-RAD, after removing byte-identical copies. All 493
+  battery images are among them, which the script checks by sha256. No candidate image failed to open.
+
+| modality | candidates | removed by pHash | removed by CLIP | removed by either | kept |
+|---|---|---|---|---|---|
+| CT | 240 | 8 | 190 | 191 | **49** |
+| MRI | 240 | 3 | 22 | 24 | 200 |
+| X-ray | 240 | 0 | 64 | 64 | **176** |
+| ultrasound | 240 | 0 | 0 | 0 | 200 |
+| fundus | 240 | 0 | 0 | 0 | 200 |
+| dermoscopy | 240 | 0 | 0 | 0 | 200 |
+| OCT | 240 | 0 | 0 | 0 | 200 |
+
+**CT and X-ray fall short of 200.** As registered, all their survivors are kept and the thresholds are unchanged. OM7 therefore
+has **1,225 items** (1,225 images), not 1,400.
+
+- **Why the CLIP test removes so much.** It fires on image type, not only on copies. The median CT candidate's nearest reference
+  is at cosine 0.968, above the 0.95 line, while the median pHash distance is 14 bits against a removal line of 6.
+- **X-ray.** It removed every chest X-ray source except 5 Chest X-Ray PA items, because those images resemble the chest films
+  in SLAKE and VQA-RAD.
+- **What the shortfall does to the set.** It is conservative in the direction E1 needs: what remains is further from the
+  training images than a pHash-only rule would leave. It also changes the content. OM7's X-ray slice is mostly hand, bone-age,
+  knee and other musculoskeletal films (RUS CHN 84, Mura 58, Knee Osteoarthritis 26, Chest X-Ray PA 5, MIAS 3). Its CT slice is
+  small (RadImageNet 43, SARS-CoV-2 CT-scan 6).
+
+Every candidate's nearest reference, Hamming distance and cosine are in `ladder/e1/om7_candidates.csv`.
+
+**Composition of the 1,225 items.**
+- Options: 1,139 items have four, 84 have two and 2 have three. Mean chance is 0.267.
+- Gold letters: A 324, B 309, C 295, D 297.
+- OmniMedVQA question types: Disease Diagnosis 543, Anatomy Identification 304, Modality Recognition 207, Other Biological
+  Attributes 110, Lesion Grading 61.
+
+**Frozen.**
+- `ladder/e1/om7_items.json`: items_sha256 **`48a1697bc664a3e8bbc970eacb327e2727c5b299b222c910326baf732c28fff5`**, computed as
+  E0's battery hash.
+- The same value is in `e1_lib.EXPECT_ITEMS_SHA256`, and `eval_e1.py` refuses any other item file.
+- The C1k-style subset (`om7_subsets.json`, 1,000 items drawn by whole image with seed 0) only feeds E0's report diagnostics.
+
+**The rule in section 7 applies unchanged.** CT's 49 items count as one of the seven modalities in the sign test.
