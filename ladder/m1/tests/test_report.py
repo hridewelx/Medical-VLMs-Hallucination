@@ -50,7 +50,11 @@ def test_entry_point_reexports_old_names():
 def test_source_hash_covers_the_whole_package(tmp_path):
     import shutil
     copy = tmp_path / "ladder"
-    shutil.copytree(LADDER, copy, ignore=shutil.ignore_patterns("__pycache__", "tests", ".pytest_cache"))
+    # source_hash reads only the entry script and m1/*.py, so copy just those. Copying all of ladder/ also copied
+    # outputs/ (adapter weights, about 26 GB by December 2026) into the temp folder on every run.
+    copy.mkdir()
+    shutil.copy2(LADDER / "train_margin.py", copy / "train_margin.py")
+    shutil.copytree(LADDER / "m1", copy / "m1", ignore=shutil.ignore_patterns("__pycache__", "tests", ".pytest_cache"))
     h0 = report.source_hash(copy / "train_margin.py")
     assert h0 == report.source_hash(copy / "train_margin.py") == report.source_hash(LADDER / "train_margin.py")
     (copy / "m1" / "margin.py").write_text((copy / "m1" / "margin.py").read_text() + "\n# edited\n")
