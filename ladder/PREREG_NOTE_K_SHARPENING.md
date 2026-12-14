@@ -174,3 +174,53 @@ py run_queue.py --jobs queue_K_internvl.json --greedy-only
 
 The analysis script (`analysis_code/k_sharpening.py`, with CPU tests) follows in a separate commit, before any EPG or LSG
 result exists.
+
+## 10. Results, 14 December 2026: P4 (the label-free fix)
+
+Computed after the analysis script was committed (`d174974`). P1 to P3 wait for the EPG and LSG runs. Command, from the
+repository root: `py analysis_code/k_sharpening.py p4`. Outputs: `ladder/outputs/k/p4_runs.csv`, `p4_arms.csv` and
+`p4_summary.json`.
+
+**Verdict: P4 fails.** The removed share is 0.42 for R2 and 0.53 for C, against the 0.70 required.
+
+Qwen2.5-VL, cw@0.8 on all 3,471 items, five-seed means (%):
+
+| arm | base | fine-tuned | label-free fix | labelled temperature (out of fold) | A12 floor | removed by the fix | by labelled temperature | by the floor |
+|---|---|---|---|---|---|---|---|---|
+| R2 | 4.00 | 10.33 | 7.66 | 2.45 | 4.77 | 0.42 | 1.25 | 0.88 |
+| C | 4.00 | 23.50 | 13.20 | 2.86 | 5.85 | 0.53 | 1.06 | 0.91 |
+
+**Estimates.** k̂ is 1.18 to 1.46 for R2 and 2.47 to 3.25 for C, across seeds and folds. That agrees with A1 (1.29 and 2.76),
+so the estimate behaves as intended. The labelled temperatures fitted on the same folds are about twice as large: 1.84 to
+2.64 for R2 and 4.83 to 7.63 for C.
+
+**Where the fix falls short (diagnostic, not registered).** These are the contributions to cw@0.8 over all items, in points,
+as five-seed means:
+
+| arm | items | base | fine-tuned | fixed |
+|---|---|---|---|---|
+| C | binary (2,574) | 2.91 | 19.34 | 12.03 |
+| C | multiple choice (897) | 1.09 | 4.15 | 1.18 |
+| R2 | binary | 2.91 | 8.60 | 6.33 |
+| R2 | multiple choice | 1.09 | 1.73 | 1.33 |
+
+- **Multiple-choice items are fully corrected.** On binary items, the average slope k understates how far the most
+  confident wrong answers were pushed.
+- **A monotone map that removes about 90% exists** (the A12 floor). Dividing by the mean slope is not that map.
+- **The same scatter around Eq. 1 may matter for Eq. 3 (P2).** That is not computed yet.
+
+**Secondary 5 (descriptive).**
+- **InternVL3.5-2B.** For C, the cw@0.8 goes from 9.97 to 24.00 to 19.76: 0.30 removed. R2 has k̂ of 0.67 to 0.80, below 1.
+  Its average log-odds flatten rather than sharpen, so dividing by k̂ raises cw@0.8 (10.85 to 15.01); a share is not
+  meaningful for a rise of 0.9 points.
+- **Qwen3-VL-2B.** For C, 18.73 to 31.52 to 29.54: 0.15 removed. R2 has k̂ of 0.50 to 0.61, and its cw@0.8 is below the
+  base's (15.21 against 18.73). The fix raises it to 22.21. This is the yes-rate shift recorded in D2, not a sharpening.
+- **Across datasets, battery to OM7.** k̂ is estimated on the battery's binary items and applied to the same adapters' OM7
+  predictions.
+  - R2: 3.43 to 5.09 to 3.18 (share 1.15). C: 3.43 to 16.27 to 3.48 (share 1.00).
+  - OM7 is all multiple choice, which fits the split above.
+- **OM7 to battery** cannot run, because OM7 has no binary items for the Eq. 1 fit.
+
+**What this means (section 6).** Labelled temperature scaling stays the post-hoc option. The label-free version, dividing by
+the A1 slope, is reported as a registered negative result. The sharpening is not a single scale on binary items: the
+confident tail moves further than the average.
