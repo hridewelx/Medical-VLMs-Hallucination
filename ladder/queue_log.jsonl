@@ -110,3 +110,33 @@
 {"time": "2026-12-13 21:57:33", "job": {"kind": "labelsmooth", "config": "configs/d2_qwen3vl_lsa.json", "rung": "LSA", "seed": 0, "extra": ["--cap", "0.8161"]}, "rc": 0, "minutes": 51.4, "greedy_only": false, "eval_only": false}
 {"time": "2026-12-13 22:50:19", "job": {"kind": "labelsmooth", "config": "configs/d2_qwen3vl_lsa.json", "rung": "LSAs1", "seed": 1, "extra": ["--cap", "0.8161"]}, "rc": 0, "minutes": 52.8, "greedy_only": false, "eval_only": false}
 {"time": "2026-12-13 23:42:55", "job": {"kind": "labelsmooth", "config": "configs/d2_qwen3vl_lsa.json", "rung": "LSAs2", "seed": 2, "extra": ["--cap", "0.8161"]}, "rc": 0, "minutes": 52.6, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-14 00:10:00", "job": {"kind": "distill", "config": "configs/seeds34_distl4.json", "rung": "DISTL4s3", "seed": 3, "extra": ["--kl-weight", "4"]}, "rc": 1, "minutes": 12.6, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-14 00:38:04", "job": {"kind": "distill", "config": "configs/seeds34_distl4.json", "rung": "DISTL4s4", "seed": 4, "extra": ["--kl-weight", "4"]}, "rc": 0, "minutes": 28.1, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-14 00:56:03", "job": {"kind": "distill", "config": "configs/seeds34_distl4.json", "rung": "DISTL4s3", "seed": 3, "extra": ["--kl-weight", "4"]}, "rc": 0, "minutes": 14.8, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 01:14:44", "job": {"config": "configs/A3_interp.json", "rung": "R2RT_a050"}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 01:35:23", "job": {"config": "configs/A3_interp.json", "rung": "R2s1RT_a050"}, "rc": 0, "minutes": 20.7, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 01:56:12", "job": {"config": "configs/A3_interp.json", "rung": "R2s2RT_a050"}, "rc": 0, "minutes": 20.8, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 02:17:13", "job": {"config": "configs/A3_interp.json", "rung": "CRT_a050"}, "rc": 0, "minutes": 21.0, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 02:38:04", "job": {"config": "configs/A3_interp.json", "rung": "C1RT_a050"}, "rc": 0, "minutes": 20.8, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 02:58:42", "job": {"config": "configs/A3_interp.json", "rung": "C2RT_a050"}, "rc": 0, "minutes": 20.6, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 03:19:24", "job": {"config": "configs/A3_interp.json", "rung": "DIST500_a050"}, "rc": 0, "minutes": 20.7, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 03:40:33", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s1_a050"}, "rc": 0, "minutes": 21.1, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 03:41:05", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s2_a050"}, "rc": 1, "minutes": 0.5, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 04:02:26", "job": {"config": "configs/A3_interp.json", "rung": "R2RT_a025"}, "rc": 0, "minutes": 21.3, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 04:23:34", "job": {"config": "configs/A3_interp.json", "rung": "R2s1RT_a025"}, "rc": 0, "minutes": 21.1, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 04:44:33", "job": {"config": "configs/A3_interp.json", "rung": "R2s2RT_a025"}, "rc": 0, "minutes": 21.0, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 05:05:38", "job": {"config": "configs/A3_interp.json", "rung": "CRT_a025"}, "rc": 0, "minutes": 21.1, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 05:26:38", "job": {"config": "configs/A3_interp.json", "rung": "C1RT_a025"}, "rc": 0, "minutes": 21.0, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 05:47:22", "job": {"config": "configs/A3_interp.json", "rung": "C2RT_a025"}, "rc": 0, "minutes": 20.7, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 06:08:22", "job": {"config": "configs/A3_interp.json", "rung": "DIST500_a025"}, "rc": 0, "minutes": 21.0, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 06:23:02", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s1_a025"}, "rc": 0, "minutes": 14.7, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 06:37:31", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s2_a025"}, "rc": 0, "minutes": 14.5, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 06:51:50", "job": {"config": "configs/A3_interp.json", "rung": "R2RT_a075"}, "rc": 0, "minutes": 14.3, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 07:06:13", "job": {"config": "configs/A3_interp.json", "rung": "R2s1RT_a075"}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 07:20:44", "job": {"config": "configs/A3_interp.json", "rung": "R2s2RT_a075"}, "rc": 0, "minutes": 14.5, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 07:35:11", "job": {"config": "configs/A3_interp.json", "rung": "CRT_a075"}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 07:49:38", "job": {"config": "configs/A3_interp.json", "rung": "C1RT_a075"}, "rc": 0, "minutes": 14.5, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 08:04:04", "job": {"config": "configs/A3_interp.json", "rung": "C2RT_a075"}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 08:18:31", "job": {"config": "configs/A3_interp.json", "rung": "DIST500_a075"}, "rc": 0, "minutes": 14.5, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 08:32:56", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s1_a075"}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 08:47:20", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s2_a075"}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
