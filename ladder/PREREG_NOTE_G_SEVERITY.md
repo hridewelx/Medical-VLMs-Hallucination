@@ -136,3 +136,27 @@ py g_severity_packet.py --check
 - Returned CSVs go in `g_severity/returned/`, named `ratings_<packet>_<initials>.csv`.
 - Do not give raters access to the repository before their ratings are returned. `key.csv` and the committed predictions
   identify each card's model.
+
+## 8. Addendum, 14 December 2026: the analysis script
+
+Added before any packet was sent and before any rating exists. Sections 1 to 7 are unchanged.
+
+`g_severity_analysis.py` implements section 5, and `--fallback` implements section 6. Tests on synthetic ratings only:
+`tests/test_g_severity_analysis.py`. It fixes four details that section 5 leaves implicit.
+
+- **"Rating 3 alone"** means an item rating of exactly 3. With two raters, both must rate 3.
+- **The bootstrap** resamples items within each stratum. The harmful share among the S items that C shares is recomputed
+  inside each S resample, so the per-1,000 interval for C carries that uncertainty too.
+- **Kappa** uses the ordered categories 1, 2 and 3 with quadratic weights. A pair with X on either side is dropped.
+- **A card left blank** stops the run. With `--allow-missing`, blank cards are reported and left out. Section 5 does not cover
+  this case, so the paper says so if it happens.
+
+From `ladder/`:
+
+```powershell
+py g_severity_analysis.py
+py g_severity_analysis.py --fallback
+```
+
+Outputs go to `g_severity/results/`. The fallback tiers in the script are the ones proposed in section 6. If the supervisor
+changes them, the change gets its own dated note before any rating is seen.
