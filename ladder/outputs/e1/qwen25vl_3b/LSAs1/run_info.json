@@ -1,0 +1,31 @@
+{
+  "rung": "LSAs1",
+  "set": "OM7",
+  "items_sha256": "48a1697bc664a3e8bbc970eacb327e2727c5b299b222c910326baf732c28fff5",
+  "n_items": 1225,
+  "partial": false,
+  "cfg": {
+    "model": "qwen25vl_3b",
+    "seed": 0,
+    "max_visual_tokens": 256,
+    "max_new_tokens": 8,
+    "dtype": "auto",
+    "attn": "sdpa",
+    "n_samples": 5,
+    "temperature": 0.7,
+    "run_consistency": false,
+    "run_verbalised": false,
+    "require_full_images": true,
+    "extra_image_roots": [],
+    "smoke_n": 24,
+    "out_dir": "E:\\medical-vlm-hallucination\\e0_medvlm\\outputs",
+    "medheval_dir": ""
+  },
+  "dtype": "torch.bfloat16",
+  "model": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "adapter": "E:\\medical-vlm-hallucination\\ladder\\outputs\\ladder\\qwen25vl_3b\\LSAs1\\adapter",
+  "gpu": "NVIDIA GeForce RTX 5070 Ti",
+  "pass_seconds": {
+    "greedy": 310.4
+  }
+}

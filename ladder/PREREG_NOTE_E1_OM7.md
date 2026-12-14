@@ -198,3 +198,74 @@ Every candidate's nearest reference, Hamming distance and cosine are in `ladder/
 - The C1k-style subset (`om7_subsets.json`, 1,000 items drawn by whole image with seed 0) only feeds E0's report diagnostics.
 
 **The rule in section 7 applies unchanged.** CT's 49 items count as one of the seven modalities in the sign test.
+
+## 11. Results, 14 December 2026
+
+Added after the 19 evaluations. Nothing above this heading was edited.
+
+**Provenance.**
+- `run_e1.py` ran all 19 in one queue, 11:53 to 13:48, each in its own process. Every return code was 0
+  (`outputs/e1/qwen25vl_3b/e1_log.jsonl`).
+- Every `run_info.json` records items_sha256 `48a1697b…`, 1,225 items, partial false, and the adapter from the run's own folder
+  (R0 has none).
+- `e1_analysis.py` asserts the hash and the count for every run. It also checks that cw@0.8 recomputed from `predictions.csv`
+  equals the report.
+- Outputs: `e1_runs.csv`, `e1_contrasts.csv` and `e1_by_modality.csv` in `outputs/e1/qwen25vl_3b/`.
+
+**Verdict under section 7: PASS.**
+
+| test | result | registered threshold |
+|---|---|---|
+| pooled C minus R0, cw@0.8 | **+12.84 points** | at least 5.0 |
+| 95% item bootstrap | [+11.27, +14.48] | excludes zero |
+| modalities where C is above R0 | **7 of 7** | at least 5 |
+
+Per seed, C minus R0 is +14.29 (CRT), +11.43 (C1RT) and +12.82 (C2RT).
+
+**Arms** (constrained instrument; mean of three seeds with a t interval, df 2; R0 is one run):
+
+| arm | cw@0.8 % | accuracy % | mean confidence | ECE | AUROC |
+|---|---|---|---|---|---|
+| R0 | 3.43 | 66.20 | 0.708 | 0.053 | 0.791 |
+| C | 16.27 [12.72, 19.82] | 66.69 [63.82, 69.57] | 0.856 | 0.192 [0.144, 0.239] | 0.771 [0.744, 0.797] |
+| R2 | 5.09 [4.09, 6.09] | 66.83 | 0.743 | 0.081 | 0.788 |
+| DIST500 | 2.69 [2.49, 2.90] | 66.40 | 0.702 | 0.048 | 0.789 |
+| DISTC | 3.02 [2.21, 3.83] | 66.45 | 0.713 | 0.055 | 0.801 |
+| DISTL4 | 2.91 [2.79, 3.03] | 66.18 | 0.700 | 0.046 | 0.791 |
+| LSA | 1.77 [1.46, 2.08] | 67.29 | 0.688 | 0.038 | 0.793 |
+
+**Contrasts** (computed as section 7; points; 95% item bootstrap):
+
+| contrast | pooled | interval | modalities above zero | seed 0 / 1 / 2 |
+|---|---|---|---|---|
+| C minus R0 | +12.84 | [+11.27, +14.48] | 7 | +14.29 / +11.43 / +12.82 |
+| R2 minus R0 | +1.66 | [+0.84, +2.50] | 6 | +1.39 / +2.12 / +1.47 |
+| DIST500 minus R2 | −2.39 | [−3.16, −1.66] | 0 | −2.04 / −2.86 / −2.29 |
+| DISTC minus C | −13.25 | [−14.86, −11.70] | 0 | −14.37 / −12.16 / −13.22 |
+| DISTL4 minus R2 | −2.18 | [−3.02, −1.39] | 0 | −1.88 / −2.69 / −1.96 |
+| LSA minus R2 | −3.32 | [−4.14, −2.59] | 0 | −2.94 / −3.76 / −3.27 |
+| LSA minus DIST500 | −0.93 | [−1.52, −0.38] | 1 | −0.90 / −0.90 / −0.98 |
+
+**C minus R0 by modality** (points): CT +13.61 (49 items), MRI +11.50, X-ray +4.73, ultrasound +30.67, fundus +9.67,
+dermoscopy +10.50, OCT +8.83. Every arm's rate per modality is in `e1_by_modality.csv`.
+
+**Checked after the verdict, not registered:**
+- **Leaving one modality out.** The smallest pooled C minus R0 comes from dropping ultrasound: +9.37 [+7.80, +10.96] on 1,025
+  items. Dropping any other modality leaves +12.81 to +14.20. The pass does not rest on ultrasound, which is where R0 is
+  weakest (33.0% correct).
+- **Accuracy.** C's accuracy is within 2.5 points of R0's in every modality except ultrasound (38.0% against 33.0%). The rise
+  in confident-wrong answers therefore comes from confidence (mean 0.856 against 0.708), not from more wrong answers.
+
+**Reading.**
+- The battery's main result holds on images unexposed to the training splits and to the battery. Training on C makes the
+  model confidently wrong far more often (3.4% to 16.3% of items) without changing how often it is right.
+- The rest of the ordering also repeats. R2 is a little above R0. Both KL anchors bring R2 down, and DISTC removes almost all
+  of C's increase. Label smoothing (LSA) is lowest, below DIST500 by 0.93 points.
+- **One battery result does not repeat.** On the battery DISTL4 was below DIST500 by 0.97 [0.32, 1.63] points over five
+  seeds. Here the arm means are 2.91 and 2.69. That contrast was not registered for E1, so this is descriptive.
+- As section 8 says, absolute rates are not compared with the battery's, because the modality mix differs. Pretraining
+  exposure of these sources stays open.
+
+**What the paper may say:** on 1,225 OmniMedVQA items from seven modalities, held out from the training splits and the
+battery by pHash and CLIP deduplication, the C recipe raised cw@0.8 from 3.4% to 16.3%, +12.8 points [11.3, 14.5], in all
+seven modalities. Accuracy did not change.
