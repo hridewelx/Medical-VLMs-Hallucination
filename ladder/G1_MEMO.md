@@ -67,8 +67,10 @@ about 45% for AIM now and about 65% with D2 and E1, and about 60% now and about 
 
 AIM expects external validation and a clinical frame. Two things remain for that:
 
-- **E1**, the unexposed OmniMedVQA set. It has not started. It matters because 492 of the battery's 493 images appear in public
-  training splits.
+- **E1**, the unexposed OmniMedVQA set. *Done 14 December, after this memo was drafted: it passes.* It matters because 492 of
+  the battery's 493 images appear in public training splits. On 1,225 items from seven modalities, deduplicated against every
+  training and battery image, C raises cw@0.8 from 3.4% to 16.3% (+12.8 points [11.3, 14.5]), in all seven modalities, with
+  accuracy unchanged. Label smoothing is the lowest arm there too. Details: `PREREG_NOTE_E1_OM7.md` section 11.
 - **Clinician severity ratings.** If no clinician is available by mid-January, the fallback is harm tiers by question type,
   labelled as unvalidated.
 
