@@ -70,8 +70,9 @@ Added after the runs. Nothing above this heading was edited.
 - Seeds 3 and 4 record the same recipe as seeds 0-2: kl weight 4.0, 63 optimizer steps, pool hash `d8d53724`, and
   `script_sha256 60361480d4b8e523`.
 - A3: 26 of the 27 evaluations finished (rc 0). `DIST500s2_a050` failed 0.5 minutes in, before `run_info.json` was written,
-  so it failed while loading. Its adapter file reads back intact (504 tensors). It is pending re-evaluation and is the only
-  missing cell below.
+  so it failed while loading. Its adapter file reads back intact (504 tensors). The cause was not recovered because the
+  terminal output had scrolled away. Re-running the same queue command re-evaluated only that job: 09:25 on 14 December,
+  rc 0, 3,471 items, `partial: false`. Its cell below was filled in afterwards; no other number changed.
 - Every new evaluation covers 3,471 items with `partial: false` and items_sha `c8413f31`, and records its own folder's
   adapter.
 
@@ -117,7 +118,7 @@ cw@0.8, per seed and three-seed mean [t-interval, df 2]:
 |---|---|---|---|---|
 | R2 | 5.13 4.90 4.44; 4.82 [3.95, 5.70] | 6.86 6.45 6.11; **6.47 [5.54, 7.40]** | 8.76 8.41 8.18; 8.45 [7.73, 9.17] | 10.89 10.37 10.08; 10.45 |
 | C | 7.52 7.23 7.69; 7.48 [6.90, 8.06] | 12.22 12.39 13.68; 12.76 [10.77, 14.76] | 17.08 17.03 19.59; 17.90 [14.26, 21.54] | 21.38 21.81 24.66; 22.62 |
-| DIST500 | 3.95 4.00 3.92; 3.96 [3.85, 4.07] | 4.29 4.41 pending | 4.55 4.87 4.24; 4.55 [3.76, 5.34] | 5.24 5.50 4.58; 5.11 |
+| DIST500 | 3.95 4.00 3.92; 3.96 [3.85, 4.07] | 4.29 4.41 3.89; 4.20 [3.52, 4.87] | 4.55 4.87 4.24; 4.55 [3.76, 5.34] | 5.24 5.50 4.58; 5.11 |
 
 Accuracy %, AUROC and ECE, three-seed means:
 
@@ -132,6 +133,7 @@ Accuracy %, AUROC and ECE, three-seed means:
 | C | 0.75 | 67.7 | 0.719 | 0.197 | 0.874 |
 | C | 1 | 67.9 | 0.695 | 0.234 | 0.913 |
 | DIST500 | 0.25 | 66.3 | 0.728 | 0.065 | 0.728 |
+| DIST500 | 0.5 | 66.4 | 0.721 | 0.066 | 0.729 |
 | DIST500 | 0.75 | 66.3 | 0.717 | 0.068 | 0.731 |
 | DIST500 | 1 | 66.2 | 0.711 | 0.072 | 0.733 |
 
@@ -154,4 +156,4 @@ Descriptive only, outside the registered comparison:
   [+1.21, +3.95].
 - Shrinking R2 toward the base does not give back accuracy. R2's own accuracy is within a point of the base's, and the
   three-seed mean accuracy at every alpha is above both.
-- DIST500 changes little along its curve (3.96 to 5.11), as expected for an arm that is already near the base.
+- DIST500 changes little along its curve (3.96, 4.20, 4.55, 5.11), as expected for an arm that is already near the base.

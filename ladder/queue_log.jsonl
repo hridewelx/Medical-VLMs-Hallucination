@@ -140,3 +140,4 @@
 {"time": "2026-12-14 08:18:31", "job": {"config": "configs/A3_interp.json", "rung": "DIST500_a075"}, "rc": 0, "minutes": 14.5, "greedy_only": true, "eval_only": true}
 {"time": "2026-12-14 08:32:56", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s1_a075"}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
 {"time": "2026-12-14 08:47:20", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s2_a075"}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-14 09:25:16", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s2_a050"}, "rc": 0, "minutes": 14.3, "greedy_only": true, "eval_only": true}
