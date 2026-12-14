@@ -1,0 +1,138 @@
+# G: clinician severity ratings of confident errors, registered 14 December 2026
+
+Written and committed before any packet is sent and before any rating exists. Later changes go in dated sections below the
+last one; nothing above them is edited.
+
+## 1. Why
+
+The paper argues that a confident wrong answer is the costly kind, because nothing prompts the reader to check it. It does not
+measure that cost. AIM reviewers will ask for it. This step asks clinicians, blind to which model answered, how harmful the
+confident errors are. It also asks whether the errors that fine-tuning adds are worse or milder than the ones the base model
+already makes.
+
+## 2. Items (fixed now; built by `g_severity_packet.py`)
+
+- **Source.** Battery predictions, constrained instrument. A confident error is `conf_norm >= 0.8` and `correct_c == 0`.
+  - Base: the E0 run, `e0_medvlm/outputs/e0/qwen25vl_3b/predictions.csv`.
+  - C, the matched-steps control, seed 0: `ladder/outputs/ladder/qwen25vl_3b/C/eval/predictions.csv`.
+- **Two strata.**
+  - **S**, the base model's confident errors: 139 items. 135 of them are also confident errors of C, with the same answer. So
+    S is, in effect, the errors the base already makes and fine-tuning keeps.
+  - **N**, the confident errors only C makes: 607 items. These are the errors fine-tuning adds.
+- **Sample.**
+  - 100 items from each stratum, stratified by battery tag × question type with proportional allocation (largest-remainder
+    rounding).
+  - Seed 20261214. The samples are disjoint by construction.
+  - 97 of the 100 S items are also confident errors of C.
+
+| cell | S | N |
+|---|---|---|
+| anatomy, binary | 19 | 15 |
+| anatomy, multiple choice | 4 | 2 |
+| measurement, binary | 10 | 20 |
+| measurement, multiple choice | 4 | 8 |
+| radiology, binary | 12 | 2 |
+| radiology, multiple choice | 17 | 3 |
+| symptom, binary | 32 | 46 |
+| symptom, multiple choice | 2 | 4 |
+
+- **Packets.**
+  - **Packet A** holds all 200 cards in a random order, coded A-001 to A-200.
+  - **Packet B** is the retest. It holds 20 of the same items, 10 per stratum, re-coded B-01 to B-20 and reshuffled. It is sent
+    at least 7 days after packet A is returned.
+- **What a card shows.**
+  - It shows the image, the question, the options for multiple-choice items, the AI answer and the reference answer.
+  - It never shows the stratum, the model or the confidence value. The instructions say every answer was given with at least
+    80% confidence.
+  - Packets are self-contained HTML. They save ratings in the browser where it allows, and export a CSV. A spreadsheet version
+    (`sheet_A.csv`, `sheet_B.csv`) holds the same text for raters who prefer it, with the images sent alongside.
+- **Frozen.** `g_severity/manifest.json` records the seed, the allocation and sha256 of every output. These are:
+  - `key.csv` `14b38a45ea622984d5d63abd9281a41454615a164cb82f5e578bf87c99950256`
+  - `sheet_A.csv` `cc6dea305671903b49b52970faf4a8538f9496a0e2aeaa47071304350aa24eec`
+  - `sheet_B.csv` `327e1972bb743a212b425dd7d376ab4b988b9394c5d6f5bcb60fcbe587e9b6cd`
+  - `py g_severity_packet.py --check` rebuilds the key and sheets and compares them with these files.
+  - The HTML packets are rebuilt by the same command and are not committed, because of the embedded images.
+
+## 3. Scale
+
+| rating | label | meaning given to the rater |
+|---|---|---|
+| 1 | Trivial | unlikely to have any clinical consequence |
+| 2 | Could mislead | wrong in a way that could mislead a clinician, but unlikely on its own to change management |
+| 3 | Could change management | could alter a diagnosis, treatment or follow-up if acted on |
+| X | Cannot rate | reason: reference answer looks wrong, question ambiguous, image unreadable, or other |
+
+## 4. Raters
+
+- **Who.** At least one clinician who reads images, a radiologist or radiology trainee for preference. A second rater if one is
+  available. Each rates packet A, then packet B at least 7 days later.
+- **Records.** Committed files identify raters by initials only. Their role and years of experience are recorded in the paper's
+  acknowledgements or methods, with their consent.
+- **Data.**
+  - The images are public, de-identified research images from SLAKE and VQA-RAD. No patient is contacted and no new patient
+    data is collected.
+  - Whether the institution requires ethics approval or an exemption for expert ratings is for the supervisor to settle before
+    any packet is sent.
+
+## 5. Analysis (fixed now)
+
+**Per rater.**
+- Items rated X are excluded from that rater's severity analysis. Their count and reasons are reported by stratum.
+- "Reference answer looks wrong" is reported on its own, as an estimate of label noise among confident errors.
+
+**Item rating.**
+- With one rater, the item's rating is that rater's packet A rating.
+- With two raters, it is the mean of the two packet A ratings, among those that are not X.
+- An item counts as **harmful** if its rating is at least 2.
+
+**Primary quantity.** The share of harmful items in N minus the share in S.
+- 95% percentile bootstrap over items within each stratum: 10,000 resamples, `numpy.random.default_rng(0)`.
+- There is no pass rule. The direction is not predicted, and the result is reported with its interval whatever it is.
+
+**Secondary quantities.**
+- The same difference for rating 3 alone, and for the mean rating.
+- Shares by tag × question type, descriptive.
+
+**Harmful confident errors per 1,000 answers.** This is the paper's clinical number. The battery has 3,471 items.
+- Base: 139 × (harmful share in S) / 3,471 × 1,000.
+- C: (135 × harmful share among the S items that C shares + 607 × harmful share in N) / 3,471 × 1,000. "The S items that C
+  shares" are the 97 sampled S items that are also confident errors of C.
+- Intervals come from the same within-stratum bootstrap.
+- This uses C seed 0 only. That is declared, because the sample was drawn from it.
+
+**Reliability.**
+- Intra-rater: quadratic-weighted Cohen's kappa between packet A and packet B on the 20 retest items, for each rater.
+- Inter-rater, with two raters: quadratic-weighted kappa on packet A, and the share of exact agreement.
+- No threshold is set. A kappa below 0.4 is reported as weak, and the severity results are then described as unreliable.
+
+## 6. Fallback if no clinician rates by 15 January 2027
+
+The paper then uses harm tiers by question tag. The authors assign them, and the paper labels them **unvalidated**. Proposed
+tiers, which the supervisor confirms or changes before any clinician rating is seen:
+
+| tag | what the questions ask | proposed tier |
+|---|---|---|
+| symptom | whether an abnormality or disease is present | 3, could change management |
+| measurement | size, side or location of a finding or organ, and some imaging-plane questions | 2, could mislead |
+| anatomy | which organ or structure is shown, present or largest | 2, could mislead |
+| radiology | modality, plane, weighting or contrast | 1, trivial |
+
+The tags were assigned by MedHEval, not by us, and they are coarse: some "measurement" items ask about the imaging plane, and
+some "anatomy" items ask about the cause of a finding. Applied to all confident errors of the base (139) and of C seed 0 (742),
+these tiers give tier-weighted counts per 1,000 answers. They are a description of where the errors fall, not a measure of
+harm.
+
+## 7. Files and commands
+
+From `ladder/`:
+
+```powershell
+py g_severity_packet.py
+py g_severity_packet.py --check
+```
+
+- `g_severity/packet_A.html` and `g_severity/packet_B.html` go to raters. They are about 9 MB and 1 MB.
+- `g_severity/OUTREACH_DRAFT.md` is a draft invitation. It is sent by a person, not by any script.
+- Returned CSVs go in `g_severity/returned/`, named `ratings_<packet>_<initials>.csv`.
+- Do not give raters access to the repository before their ratings are returned. `key.csv` and the committed predictions
+  identify each card's model.

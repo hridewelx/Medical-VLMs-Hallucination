@@ -1,0 +1,45 @@
+{
+  "seed": 20261214,
+  "tau": 0.8,
+  "base_predictions": "e0_medvlm/outputs/e0/qwen25vl_3b/predictions.csv",
+  "c_predictions": "ladder/outputs/ladder/qwen25vl_3b/C/eval/predictions.csv",
+  "stratum_sizes": {
+    "S": 139,
+    "N": 607
+  },
+  "shared_with_C": 135,
+  "sampled": {
+    "S": 100,
+    "N": 100
+  },
+  "retest": 20,
+  "allocation": {
+    "S": {
+      "anatomy|binary": 19,
+      "anatomy|multi-choice": 4,
+      "measurement|binary": 10,
+      "measurement|multi-choice": 4,
+      "radiology|binary": 12,
+      "radiology|multi-choice": 17,
+      "symptom|binary": 32,
+      "symptom|multi-choice": 2
+    },
+    "N": {
+      "anatomy|binary": 15,
+      "anatomy|multi-choice": 2,
+      "measurement|binary": 20,
+      "measurement|multi-choice": 8,
+      "radiology|binary": 2,
+      "radiology|multi-choice": 3,
+      "symptom|binary": 46,
+      "symptom|multi-choice": 4
+    }
+  },
+  "sha256": {
+    "key.csv": "14b38a45ea622984d5d63abd9281a41454615a164cb82f5e578bf87c99950256",
+    "sheet_A.csv": "cc6dea305671903b49b52970faf4a8538f9496a0e2aeaa47071304350aa24eec",
+    "sheet_B.csv": "327e1972bb743a212b425dd7d376ab4b988b9394c5d6f5bcb60fcbe587e9b6cd",
+    "packet_A.html": "c2b5cd1df93c0ab67a2065a570cf31ff806e7a63aaf991c0a9c0f2e3705cea11",
+    "packet_B.html": "8e7e6c7b47edc964b059f3543d9f267b8b45f9491a3de89b36bb68800b8d5426"
+  }
+}
