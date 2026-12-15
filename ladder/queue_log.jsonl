@@ -141,3 +141,25 @@
 {"time": "2026-12-14 08:32:56", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s1_a075"}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
 {"time": "2026-12-14 08:47:20", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s2_a075"}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
 {"time": "2026-12-14 09:25:16", "job": {"config": "configs/A3_interp.json", "rung": "DIST500s2_a050"}, "rc": 0, "minutes": 14.3, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 00:15:54", "job": {"config": "configs/K_epg.json", "rung": "EPG", "seed": 0, "extra": ["--save-epochs", "1,2,3,5,7,10"]}, "rc": 0, "minutes": 78.4, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-15 00:30:18", "job": {"config": "configs/K_epg.json", "rung": "EPG", "seed": 0, "checkpoint_epoch": 1}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 00:45:55", "job": {"config": "configs/K_epg.json", "rung": "EPG", "seed": 0, "checkpoint_epoch": 2}, "rc": 0, "minutes": 15.6, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 01:04:00", "job": {"config": "configs/K_epg.json", "rung": "EPG", "seed": 0, "checkpoint_epoch": 3}, "rc": 0, "minutes": 18.1, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 01:21:29", "job": {"config": "configs/K_epg.json", "rung": "EPG", "seed": 0, "checkpoint_epoch": 5}, "rc": 0, "minutes": 17.5, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 01:36:00", "job": {"config": "configs/K_epg.json", "rung": "EPG", "seed": 0, "checkpoint_epoch": 7}, "rc": 0, "minutes": 14.5, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 02:41:54", "job": {"config": "configs/K_epg.json", "rung": "EPGs1", "seed": 1, "extra": ["--save-epochs", "1,2,3,5,7,10"]}, "rc": 0, "minutes": 65.9, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-15 02:56:47", "job": {"config": "configs/K_epg.json", "rung": "EPGs1", "seed": 1, "checkpoint_epoch": 1}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 03:11:42", "job": {"config": "configs/K_epg.json", "rung": "EPGs1", "seed": 1, "checkpoint_epoch": 2}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 03:26:38", "job": {"config": "configs/K_epg.json", "rung": "EPGs1", "seed": 1, "checkpoint_epoch": 3}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 03:41:30", "job": {"config": "configs/K_epg.json", "rung": "EPGs1", "seed": 1, "checkpoint_epoch": 5}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 03:56:24", "job": {"config": "configs/K_epg.json", "rung": "EPGs1", "seed": 1, "checkpoint_epoch": 7}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 05:02:12", "job": {"config": "configs/K_epg.json", "rung": "EPGs2", "seed": 2, "extra": ["--save-epochs", "1,2,3,5,7,10"]}, "rc": 0, "minutes": 65.8, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-15 05:17:05", "job": {"config": "configs/K_epg.json", "rung": "EPGs2", "seed": 2, "checkpoint_epoch": 1}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 05:31:58", "job": {"config": "configs/K_epg.json", "rung": "EPGs2", "seed": 2, "checkpoint_epoch": 2}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 05:46:53", "job": {"config": "configs/K_epg.json", "rung": "EPGs2", "seed": 2, "checkpoint_epoch": 3}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 06:01:46", "job": {"config": "configs/K_epg.json", "rung": "EPGs2", "seed": 2, "checkpoint_epoch": 5}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 06:16:42", "job": {"config": "configs/K_epg.json", "rung": "EPGs2", "seed": 2, "checkpoint_epoch": 7}, "rc": 0, "minutes": 14.9, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 08:00:04", "job": {"config": "configs/K_epg_internvl.json", "rung": "EPGI", "seed": 0, "extra": ["--save-epochs", "1,2,5,10"]}, "rc": 0, "minutes": 46.3, "greedy_only": true, "eval_only": false}
+{"time": "2026-12-15 08:12:12", "job": {"config": "configs/K_epg_internvl.json", "rung": "EPGI", "seed": 0, "checkpoint_epoch": 1}, "rc": 0, "minutes": 12.1, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 08:24:21", "job": {"config": "configs/K_epg_internvl.json", "rung": "EPGI", "seed": 0, "checkpoint_epoch": 2}, "rc": 0, "minutes": 12.2, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-15 08:36:45", "job": {"config": "configs/K_epg_internvl.json", "rung": "EPGI", "seed": 0, "checkpoint_epoch": 5}, "rc": 0, "minutes": 12.4, "greedy_only": true, "eval_only": true}
