@@ -319,3 +319,38 @@ Held-out arms, seed means. cw@0.8 is on binary items, in %. The oracle column us
   paper says where Eq. 3 breaks: it holds answers fixed and assumes one scale, and arms with more data, other sources or a
   higher learning rate change answers and push the confident tail further than k.
 - **P3 passes.** This is the mechanism for label smoothing: it stops the growth of the scale, and here reverses it.
+
+## 12. Correction, 15 December 2026: why P2 failed (exploratory diagnostic)
+
+Section 11 explains P2's failure by answers changing ("their answers change, not only their confidences"). An exploratory
+diagnostic on the same 12 held-out arms does not support that as the main cause. P2's verdict is unchanged; only the
+explanation is corrected.
+
+**What was computed.** Each held-out run was paired with the base on the same items, seed means were taken, and three
+predictors of the fine-tuned cw@0.8 were compared:
+- Eq. 3 with the observed k. This is the base's errors at the coverage that k implies.
+- The base's errors among its top-κ_f most confident items, where κ_f is the fine-tuned model's observed share of answers
+  with confidence ≥ 0.8. No label of the fine-tuned model is used.
+- The observed rate itself.
+
+| predictor of the fine-tuned cw@0.8 (12 arms) | MAE (points) | Spearman |
+|---|---|---|
+| Eq. 3 with k_obs, binary items | 4.03 | 0.65 |
+| Base errors at the observed fine-tuned coverage, binary items | 1.25 | 0.97 |
+| The same, all items | 0.88 | 0.97 |
+
+**The coverage that k implies is too low.** On binary items:
+
+| arm | base | implied by k | observed |
+|---|---|---|---|
+| R3 | 30.7% | 36.8% | 48.5% |
+| PATH500 | 30.7% | 38.7% | 55.5% |
+| LRB500 | 30.7% | 39.5% | 61.9% |
+
+**Reading.** The step that fails is k → coverage. One average slope under-predicts how many answers cross 0.8, because the
+confident tail stretches more than the average (as in P4). Given the observed coverage, the fine-tuned model's confident
+errors are close to the base's errors at that coverage, although 12 to 22% of answers flip. "Answers change" is not the main
+cause.
+
+**Status.** Exploratory: the 12 arms were already used for P2. The relation is registered as its own test on runs never used
+for it, in `PREREG_NOTE_CT_COVERAGE_TRANSFER.md`.
