@@ -123,3 +123,78 @@ The removed share is (cw_ft − cw_CM) / (cw_ft − cw_base), on all items at τ
 
 From the repository root, once the code is committed: `py analysis_code/cm_coverage_match.py`. Outputs go to
 `ladder/outputs/cm/`.
+
+## 9. Results, 15 December 2026
+
+Computed after the note (`d35fa00`) and the code (`94e66f8`) were pushed. Command, from the repository root:
+`py analysis_code/cm_coverage_match.py`. Outputs in `ladder/outputs/cm/`: `cm_runs.csv`, `cm_arms.csv`,
+`cm_secondary_tau.csv`, `cm_secondary_transfer.csv`, `cm_exploratory_runs.csv`, `cm_exploratory_arms.csv` and
+`cm_summary.json`.
+
+**Checks.** The eligibility check reproduced the registered table exactly. No exploratory run was missing. The decision rule
+and the logit-shift map agreed on every item of every run.
+
+| test | result | rule | verdict |
+|---|---|---|---|
+| CM1, the label-free fix | 8 of 8 set-A arms at 0.70 or above (0.82 to 1.11); set B 0.94 | ≥ 7 of 8, and set B | **pass** |
+| CM2, against the DACA-style temperature | CM higher in 0 of 8 arms: lower in 7, tied in PATH500 | ≥ 6 of 8 | **fail** |
+
+**On the CM2 count.** The script prints 1 of 8. PATH500's two shares differ by 3·10⁻¹⁶ from floating-point summation, but
+the confident-error counts are identical: 591 over three seeds for both methods. The verdict is a fail under either count.
+
+Seed means. cw@0.8 on all items, in %, then the removed share, then coverage (% of items with confidence ≥ 0.8). Set A is
+the battery; B is C on the unexposed OmniMedVQA set.
+
+| arm | base | fine-tuned | CM | floor | DACA-style | labelled T | share CM | share DACA-style | share labelled T | share k-division | coverage: base / CM / DACA-style |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| R3 | 4.00 | 10.22 | 5.12 | 5.11 | 4.75 | 2.14 | 0.82 | 0.88 | 1.30 | 0.26 | 35.2 / 35.2 / 34.0 |
+| R4 | 4.00 | 10.80 | 5.05 | 5.08 | 4.34 | 2.38 | 0.85 | 0.95 | 1.24 | 0.27 | 35.2 / 35.2 / 33.2 |
+| S500 | 4.00 | 6.75 | 3.97 | 3.98 | 3.55 | 2.14 | 1.01 | 1.16 | 1.68 | 0.67 | 35.2 / 35.3 / 33.6 |
+| MIX500 | 4.00 | 8.82 | 4.14 | 4.13 | 3.88 | 2.43 | 0.97 | 1.03 | 1.33 | 0.66 | 35.2 / 35.1 / 34.1 |
+| PATH500 | 4.00 | 13.07 | 5.68 | 5.70 | 5.68 | 2.02 | 0.82 | 0.82 | 1.22 | 0.30 | 35.2 / 35.2 / 35.1 |
+| RADB500 | 4.00 | 8.25 | 3.52 | 3.51 | 3.26 | 2.68 | 1.11 | 1.18 | 1.31 | 0.56 | 35.2 / 35.3 / 34.1 |
+| RADC500 | 4.00 | 6.90 | 3.83 | 3.85 | 3.36 | 2.30 | 1.06 | 1.22 | 1.59 | 0.75 | 35.2 / 35.2 / 33.2 |
+| LRB500 | 4.00 | 16.78 | 6.30 | 6.39 | 6.24 | 1.48 | 0.82 | 0.82 | 1.20 | 0.23 | 35.2 / 35.2 / 34.8 |
+| C, OmniMedVQA | 3.43 | 16.27 | 4.22 | 4.16 | 4.19 | 2.80 | 0.94 | 0.94 | 1.05 | — | 40.2 / 40.3 / 40.4 |
+
+**Why CM2 fails.**
+- Both maps keep the fine-tuned model's ranking of answers. By the proposition, at equal coverage they would give the same
+  confident-wrong rate. The difference is only where each puts the threshold.
+- The DACA-style temperature (1.46 to 2.72 on average) leaves 33.2 to 35.1% of battery items confident. That is below the
+  base's 35.2%, which CM restores.
+- Fewer confident answers means fewer confident errors, and also fewer confident correct answers. In R4 the DACA-style
+  temperature has 0.71 points fewer confident errors than CM, and 1.28 points fewer confident correct answers.
+- On OmniMedVQA both land at the base's coverage, and the two are equal (4.22 and 4.19%).
+- **The order depends on τ.** At τ = 0.7 it reverses in PATH500, LRB500 and OmniMedVQA's C: DACA-style shares of 0.79, 0.74
+  and 0.76, against CM's 0.82, 0.80 and 0.97. At τ = 0.9 the DACA-style temperature is higher in every arm. One temperature
+  cannot place every threshold, while CM stays within about 0.1 points of the floor at each τ.
+
+**Secondaries.**
+1. **The price of working without labels is small.** CM minus the floor runs from −0.09 to +0.06 points across sets A and B.
+   CM's coverage is within 0.15 points of the base's.
+2. **Other thresholds:** covered above.
+3. **The other fixes.**
+   - Labelled temperature removes 120 to 168% of the rise. It pushes coverage below the base's.
+   - k-division removes 23 to 75% on set A, so P4's failure repeats on new arms.
+4. **Exploratory runs** (their floors or slopes were already seen).
+   - Removed share: Qwen2.5-VL R2 0.88 and C 0.91, against 0.42 and 0.53 for k-division. EPG at epochs 2 to 10: 0.83 to
+     0.91. InternVL C: 0.99. Qwen3-VL C: 0.80.
+   - Where fine-tuning left the model less confident than its base, CM brings the base's coverage back, and with it the
+     base's rate. Qwen3-VL R2 goes from 15.2% to 20.4%, against a base of 18.7%. CM undoes fine-tuning's change of scale; it
+     cannot improve a badly calibrated base.
+   - Small rises (InternVL R2, EPGI at epoch 2, R2 on OmniMedVQA) give unstable shares.
+5. **The scalar does not transfer between datasets.**
+   - With OmniMedVQA's base coverage (40.2%) on the battery, shares fall to between 0.44 and 0.82.
+   - With the battery's (35.2%) on OmniMedVQA, CM over-corrects: share 1.05, at a coverage of 34.9% against the base's 40.2%.
+   - The base model has to be run on the target images.
+6. **ECE (%).** CM lowers ECE: R3 from 12.95 to 8.26, and OmniMedVQA's C from 19.16 to 14.32. The DACA-style temperature
+   lowers it further (6.38 and 8.43). CM was not designed for ECE.
+7. **Coverage:** see secondary 1.
+
+**What this means (section 6).**
+- **CM1 passes.** CM is the label-free post-hoc fix. It is the working form of the proposition: on arms nobody had analysed
+  this way, it reaches the floor to within 0.1 points and removes 82 to 111% of the rise.
+- **Its limits.** It needs the base model run on unlabelled target images. It cannot go below the floor. It restores the
+  base's coverage, so it inherits the base's calibration.
+- **CM2 fails.** The closest prior method, in its DACA-style form here, removes more of the rise at τ = 0.8 by making fewer
+  confident calls than the base. It does not rank better. The paper reports both, with coverage beside cw.
