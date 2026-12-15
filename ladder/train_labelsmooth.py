@@ -168,7 +168,8 @@ def install_smoothing(pilot_dir, cap, tokenizer_name, mc_letters):
     return stats
 
 
-def main():
+def split_args(argv=None):
+    """This wrapper's own flags, and the rest, which go to config.setup here and then unchanged to train_rung.py."""
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("--cap", type=float, default=None,
                     help="gold-token target mass at the answer position (0 < cap < 1). Default: the registered cap for the "
@@ -180,13 +181,13 @@ def main():
                     help="letters whose single-token ids share the leftover mass. E0's conf_norm labels run A-F; the ABCD "
                          "default preserves the committed Qwen runs, so check the battery options and tokenizer per model")
     ap.add_argument("--skip-eval", action="store_true")
-    own, rest = ap.parse_known_args()
-    from config import setup, SUPPORTED_SEEDS
+    return ap.parse_known_args(argv)
 
-    def extra(p):
-        p.add_argument("--rung", required=True)
-        p.add_argument("--seed", type=int)
-        p.add_argument("--keep-adapter", action=argparse.BooleanOptionalAction, default=True)
+
+def main():
+    own, rest = split_args()
+    from config import setup, SUPPORTED_SEEDS
+    from train_rung import extra   # train_rung.py's own flags (incl. --save-epochs), so everything in `rest` it accepts parses here too
 
     sys.argv = [sys.argv[0], *rest]
     cfg, paths, args = setup("Matched-cap label smoothing arm", extra)

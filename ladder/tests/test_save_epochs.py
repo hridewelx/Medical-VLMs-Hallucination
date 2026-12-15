@@ -97,3 +97,42 @@ def test_run_queue_checkpoint_and_labelsmooth_jobs(monkeypatch, tmp_path):
     assert ad == tmp_path / "EP10K/checkpoints/ep5/adapter" and ev == tmp_path / "EP10K/checkpoints/ep5/eval"
     ad, ev = run_queue.rung_paths({"config": "c", "rung": "EP10K"})
     assert ad == tmp_path / "EP10K/adapter" and ev == tmp_path / "EP10K/eval"
+
+
+def test_labelsmooth_wrapper_accepts_every_flag_its_queue_jobs_send(monkeypatch):
+    """K's LSG jobs failed at argument parsing (14 Dec): the wrapper's own parser did not know --save-epochs, which
+    train_rung.py accepts. Build each labelsmooth job's real command and run the wrapper up to its config.setup call."""
+    import config
+    import run_queue
+    import train_labelsmooth as tls
+
+    class A:
+        greedy_only = True
+
+    class Parsed(Exception):
+        pass
+
+    real_setup = config.setup
+
+    def stop_after_parsing(description, extra=None, argv=None):
+        raise Parsed(real_setup(description, extra, argv)[2])
+
+    monkeypatch.setattr(config, "load_config", lambda path, sets: None)
+    monkeypatch.setattr(config, "LPaths", lambda cfg: None)
+    monkeypatch.setattr(config, "setup", stop_after_parsing)
+    ladder = Path(__file__).resolve().parents[1]
+    jobs = [j for q in sorted(ladder.glob("queue*.json")) for j in json.load(open(q)) if j.get("kind") == "labelsmooth"]
+    assert any("--save-epochs" in j.get("extra", []) for j in jobs), "expected the K LSG jobs among the queues"
+    for job in jobs:
+        cmd = run_queue.command(job, A)
+        monkeypatch.setattr(sys, "argv", cmd[1:])
+        with pytest.raises(Parsed) as got:
+            tls.main()
+        args = got.value.args[0]
+        assert args.rung == job["rung"]
+        extra = job.get("extra", [])
+        if "--save-epochs" in extra:
+            assert args.save_epochs == extra[extra.index("--save-epochs") + 1]
+        own, rest = tls.split_args(cmd[2:])
+        if "--cap" in extra:
+            assert own.cap == float(extra[extra.index("--cap") + 1]) and "--cap" not in rest
