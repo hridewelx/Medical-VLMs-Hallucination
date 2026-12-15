@@ -138,3 +138,11 @@ on both sides.
 
 From the repository root, once the code is committed: `py analysis_code/ct_coverage_transfer.py`. Outputs go to
 `ladder/outputs/ct/`.
+
+## 9. Correction before any computation, 15 December 2026
+
+Baseline 2 in section 2 writes the coverage as the share of items with σ(k̂·|u_b|) ≥ τ. Eq. 3 as registered in block K uses
+σ(k·u_b), with no absolute value. The two agree on binary items, where the chosen answer's confidence is never below 0.5. On
+multiple-choice items with confidence below 0.5, the absolute value would wrongly count uncertain answers as confident.
+
+The code follows block K's definition, σ(k̂·u_b). This correction is committed before any CT number exists.
