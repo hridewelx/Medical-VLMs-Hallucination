@@ -224,3 +224,98 @@ as five-seed means:
 **What this means (section 6).** Labelled temperature scaling stays the post-hoc option. The label-free version, dividing by
 the A1 slope, is reported as a registered negative result. The sharpening is not a single scale on binary items: the
 confident tail moves further than the average.
+
+## 11. Results, 15 December 2026: P1 to P3 and the secondaries
+
+All EPG, LSG and EPGI runs were evaluated and committed before the fit: EPG and EPGI in `1131917`, LSG in `d79721f`.
+Command, from the repository root: `py analysis_code/k_sharpening.py fit`. Outputs: `ladder/outputs/k/fit_summary.json`,
+`fit_epg_points.csv`, `fit_lsg_points.csv`, `heldout_runs.csv`, `heldout_arms.csv` and `by_epoch.csv`.
+
+**Correction and rerun (rule 7).** Section 3 names the wrong file. The queue runs `ladder/train_labelsmooth.py`, and the
+`--save-epochs` flag had been added to the older `analysis_code/` copy. The first LSG attempt therefore stopped at argument
+parsing, before any training (`queue_log.jsonl`, 15 Dec 09:10). Fixed in `11926ab`: the ladder copy now takes
+`train_rung.py`'s flags, a test checks every label-smoothing queue job, and the `analysis_code/` edit was reverted, so its
+hash again matches the committed Qwen LSA runs. Each LSG run was then run once, with no other change.
+
+**Replicate check (section 3).** EPG reproduces EP10K exactly at every checkpoint both have: epochs 1, 2, 5 and 10 for seed
+0, and epochs 1 and 10 for seeds 1 and 2. Answers and confidences are identical on all 3,471 items.
+
+**β = 0.395**, fitted through the origin on the 18 EPG points. Section 8's guess from R2 alone was about 0.6.
+
+| test | result | rule | verdict |
+|---|---|---|---|
+| P1, k from the loss | 11 of 12 arms within 20%, C within (16%) | ≥ 10 of 12, and C | **pass** |
+| P2, cw from the base and the loss (binary items) | MAE 4.06 points, Spearman 0.38 | MAE ≤ 2.0 and ρ ≥ 0.80 | **fail** |
+| P2 with k_obs in place of k_pred | MAE 4.03 points, Spearman 0.65 | (reported) | would fail |
+| P3, label smoothing stops the growth | Δk: LSG −0.50, EPG +1.54 | LSG < 0.5 × EPG | **pass** |
+
+Held-out arms, seed means. cw@0.8 is on binary items, in %. The oracle column uses k_obs in Eq. 3.
+
+| arm | epochs | x | k_obs | k_pred | error | Eq. 1 R² | cw observed | cw predicted | cw oracle |
+|---|---|---|---|---|---|---|---|---|---|
+| R1 | 2 | 0.45 | 0.96 | 1.18 | 22% | 0.96 | 5.2 | 5.9 | 3.8 |
+| R3 | 2 | 0.46 | 1.17 | 1.18 | 1% | 0.80 | 11.1 | 5.9 | 6.1 |
+| R4 | 2 | 0.45 | 1.19 | 1.18 | 1% | 0.71 | 11.5 | 5.9 | 6.1 |
+| C | 10 | 5.57 | 2.76 | 3.20 | 16% | 0.67 | 26.1 | 19.5 | 17.5 |
+| S500 | 2 | 0.58 | 1.24 | 1.23 | 1% | 0.90 | 6.7 | 6.5 | 6.3 |
+| S1000 | 1 | 0.00 | 0.91 | 1.00 | 10% | 0.86 | 5.5 | 3.9 | 3.2 |
+| MIX500 | 2 | 0.54 | 1.41 | 1.22 | 14% | 0.87 | 9.4 | 6.0 | 8.5 |
+| PATH500 | 2 | 0.46 | 1.29 | 1.18 | 8% | 0.83 | 15.4 | 5.9 | 6.8 |
+| RADB500 | 2 | 0.58 | 1.33 | 1.23 | 7% | 0.84 | 8.4 | 6.3 | 7.2 |
+| RADC500 | 2 | 0.62 | 1.28 | 1.24 | 3% | 0.87 | 7.1 | 6.8 | 7.1 |
+| LRA500 | 2 | 0.40 | 1.02 | 1.16 | 14% | 0.92 | 6.0 | 5.9 | 4.2 |
+| LRB500 | 2 | 0.58 | 1.31 | 1.23 | 6% | 0.80 | 19.9 | 6.3 | 7.1 |
+
+**Why P2 fails.**
+- The two-epoch arms have nearly the same k (1.17 to 1.33) and nearly the same predicted rate (about 6%). Their observed
+  rates still run from 6.0% to 19.9%: LRB500 19.9, PATH500 15.4, R4 11.5 and R3 11.1.
+- With the observed k, the error barely changes (oracle MAE 4.03), so the gap comes from Eq. 3 and not from Eq. 2.
+- Eq. 3 holds the answers fixed. The arms it misses most have the lowest Eq. 1 fit (R² 0.71 to 0.83): their answers
+  change, not only their confidences. This is the same finding as P4. One scale describes the average sharpening but not
+  the confident-error tail.
+
+**P3 in detail.** Seed means by epoch (section 5.7):
+
+| block | epoch | k | cw@0.8, binary (%) | cw@0.8, all items (%) | x |
+|---|---|---|---|---|---|
+| EPG | 1 | 0.89 | 4.5 | 4.4 | 0.00 |
+| EPG | 2 | 1.27 | 11.7 | 10.4 | 0.49 |
+| EPG | 3 | 1.59 | 20.5 | 17.5 | 0.95 |
+| EPG | 5 | 2.05 | 23.7 | 20.9 | 2.21 |
+| EPG | 7 | 2.61 | 25.1 | 22.8 | 3.56 |
+| EPG | 10 | 2.81 | 26.1 | 23.7 | 5.16 |
+| LSG | 2 | 0.59 | 1.5 | 2.3 | 0.40 |
+| LSG | 5 | 0.35 | 0.8 | 2.8 | 1.43 |
+| LSG | 10 | 0.08 | 1.0 | 3.4 | 1.90 |
+
+- Under label smoothing, k falls instead of growing. By epoch 10 the binary log-odds hardly track the base's (k 0.08),
+  because the cap holds the confidence near 0.78.
+- Accuracy is not part of P3, but it is reported: at epoch 10 LSG's accuracy falls to 0.604, 0.651 and 0.567 (epoch 2:
+  0.684, 0.665, 0.678). EPG at epoch 10 has 0.656, 0.657 and 0.676.
+
+**Secondaries.**
+1. **Eq. 1 fit.** For EPG, R² falls from 0.89 to 0.94 at epoch 1 to 0.69 to 0.72 at epoch 10. On the held-out arms it runs
+   from 0.67 (C) to 0.96 (R1). The script reports R² only; the residual SD was not computed.
+2. **P2 on all items:** MAE 3.54 points, Spearman 0.38.
+3. **Passes-only rival:** β_E = 0.735, with 7 of 12 arms within 20%. The loss beats the epoch count, 11 to 7.
+4. **Other models.**
+   - **InternVL3.5-2B:** β_I = 0.204 from EPGI. Its k at epoch 1 is 0.42 (EPGI k by epoch: 0.42, 0.67, 1.57, 1.90).
+     - R2: k_pred 1.10 against k_obs 0.73 (51% off). Its cw is 11.4% predicted against 11.7% observed.
+     - C: k_pred 2.06 against k_obs 2.07. Its cw is 19.1% predicted against 26.1% observed.
+   - **Qwen3-VL-2B, with Qwen2.5-VL's β:** the β does not transfer.
+     - R2: k_pred 1.16 against k_obs 0.55. Its cw is 21.1% predicted against 16.1% observed.
+     - C: k_pred 2.68 against k_obs 1.59. Its cw is 28.4% predicted against 33.4% observed.
+   - **Not registered:** k after one epoch is below 1 on both models measured (Qwen2.5-VL 0.89, InternVL 0.42), while
+     Eq. 2 fixes it at 1. Under rule 7, a free intercept could only be exploratory, and none was fitted.
+5. **P4 on the other models and across datasets:** section 10.
+6. **Loss budget.** cw_hat stays within 1 point of the base's binary rate (3.92%) up to x* = 0.27. That is k = 1.11, or an
+   epoch loss of 0.76·L_1.
+   - Every EPG seed passes that point during epoch 2: at epoch 2 the loss ratio is 0.61 to 0.62, and the binary cw is
+     11.7%.
+   - Because Eq. 3 under-predicts cw (P2), the budget is optimistic. As a stopping rule it is only an upper bound.
+
+**What this means (section 6).**
+- **P1 passes and P2 fails.** k is predictable from the training loss, but the mapping to confident errors is not. The
+  paper says where Eq. 3 breaks: it holds answers fixed and assumes one scale, and arms with more data, other sources or a
+  higher learning rate change answers and push the confident tail further than k.
+- **P3 passes.** This is the mechanism for label smoothing: it stops the growth of the scale, and here reverses it.
