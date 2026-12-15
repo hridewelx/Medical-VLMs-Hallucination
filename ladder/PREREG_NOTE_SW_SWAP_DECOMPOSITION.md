@@ -240,3 +240,73 @@ not predict it.
 
 Run from the repository root. Outputs go to `ladder/outputs/sw/`. Synthetic tests:
 `analysis_code/tests/test_sw_swap_decomposition.py`.
+
+## 9. Results, 16 December 2026
+
+Run with `py analysis_code/sw_swap_decomposition.py` at commit `1c7c386`, after this note (`3f9d4de`) was pushed. Every
+registered run was found. Outputs: `ladder/outputs/sw/`. Points are points of confident-wrong; arm values are seed means.
+
+**Kill rules: both pass.**
+- SW0: the two identities hold to 7e-18 in every run. r at κ_f(0.8) matches obs − ct_in_sample of the committed CT outputs
+  in 45 of 45 arms (sets Q, O and D), to 1e-16.
+- MC0: H_f*(0.8) matches the committed CM floors in 8 of 8 arms, to 9e-17.
+
+**SW1: local reshuffle.** Medians over the 29 battery arms: abs(Δ_ans) 0.01, S_strat 0.52, abs(I) 0.27 and I +0.27 points.
+The registered sentence applies: CT holds because fine-tuning reshuffles the confident set locally and without information
+about correctness, and CT's error is a swap cost S ≥ 0, second order in turnover. The information term is positive in
+the median, at about half of the 0.5-point limit, and is reported beside the sentence.
+
+**SW2: mixed.** Neither rule holds in both arms, so the paper reports the terms and withdraws "it breaks where fine-tuning
+rewrites many answers":
+
+| arm | r | S_strat | I | Δ_ans | C |
+|---|---|---|---|---|---|
+| LSG@5 | 1.52 | 1.81 | 0.26 | −0.03 | 0.17 |
+| LSG@10 | 2.49 | 2.35 | 0.27 | 0.41 | 0.11 |
+
+**SW3: substantial.** Ten battery arms rose by at least 3 points. All ten have turnover of at least 2 points (4.1 to 11.7).
+The registered sentence applies: the confident set changes substantially, and CT holds despite it.
+
+**MC1 to MC3.** Three seeds, training-seed t-intervals (df = 2):
+
+| row | cw@0.8 | H_f*(0.8) | N = H_f* − H_b | MC1 | AURC | accuracy |
+|---|---|---|---|---|---|---|
+| base | 4.00 | 4.00 | 0 | | 0.174 | 0.662 |
+| R2 | 10.45 | 5.04 | +1.04 [−0.98, 3.05] | matches | 0.184 | 0.663 |
+| one epoch | 4.25 | 3.90 | −0.11 [−0.58, 0.37] | matches | 0.164 | 0.682 |
+| early stopping, epoch 1 | 4.43 | 4.05 | +0.05 [−0.42, 0.51] | matches | 0.165 | 0.682 |
+| lower learning rate | 5.75 | 4.01 | +0.01 [−0.48, 0.50] | matches | 0.164 | 0.683 |
+| KL anchor, λ = 1 | 5.11 | 4.74 | +0.74 [−0.10, 1.58] | matches | 0.184 | 0.662 |
+| KL anchor, λ = 4 | 3.97 | 4.22 | +0.21 [−0.25, 0.67] | matches | 0.178 | 0.666 |
+| class margin (M1REG) | 2.76 | 3.55 | −0.45 [−0.63, −0.27] | below | 0.169 | 0.667 |
+| label smoothing, cap 0.776 | 2.24 | 4.07 | +0.07 [−0.82, 0.95] | matches | 0.172 | 0.677 |
+| label smoothing, cap 0.641 | 1.31 | 4.24 | +0.23 [−1.57, 2.03] | matches | 0.179 | 0.670 |
+| interpolation, α = 0.5 | 6.47 | 4.28 | +0.28 [−0.94, 1.50] | matches | 0.174 | 0.670 |
+
+- **MC2:** one row is below zero, so the paper says that at the base's coverage the class-margin arm makes fewer confident
+  errors than the base: it improves ranking, not only coverage.
+- **MC3: no row beats early stopping.** The class margin is lower at matched coverage by 0.50 points [0.08, 0.92] but loses
+  1.54 points of accuracy, beyond the 0.5-point limit. One epoch is lower by 0.15 [−0.08, 0.38], with an interval that
+  includes zero.
+- Both label-smoothing arms, the anchors and interpolation match the base at its coverage. Their advantage at τ = 0.8 is
+  coverage.
+
+**Secondary and descriptive (no rule).**
+1. **The floor arms at κ_b(0.8), five seeds**, each not-removable part split as S − I + Δ_ans: R2 0.76 = 1.19 − 0.40 − 0.03;
+   C 1.85 = 2.70 − 0.62 − 0.24; DIST500 0.47 = 0.47 − 0.00 + 0.00; DISTL4 0.03 = 0.10 − 0.07 + 0.00; LSA 0.00 = 0.55 −
+   0.53 − 0.01. These reproduce the A12 split.
+2. **Answer changes sit outside the confident set.** Changed answers among items both models rank confident (φ_∩) are
+   0.00 points in 19 of the 29 battery arms and at most 5.2 (EP10). R2 flips 14.8% of its answers, of which 0.2 points lie
+   in both top sets and 1.6 among the entering items.
+3. **Turnover and its shape.** Median turnover is 4.2 points on the battery. The median D/μ is 3.50, between the logistic
+   (3.41) and Laplace (4.0) values and above the Gaussian 3.14. The median Ŝ₂/S_pool is 0.81.
+4. **Sets O and D** (medians). OmniMedVQA: r −0.37, S 0.36, I 0.82. InternVL3.5-2B: r −0.12, S 0.47, I 0.31, Δ_ans −0.32.
+   Qwen3-VL-2B: r 1.33, S 1.08, I 0.17, Δ_ans 0.92.
+5. **τ = 0.7 and 0.9** (battery medians): S 0.73 and 0.29; I 0.47 and 0.07.
+6. **Binary items only** (battery medians): S 0.55, I 0.26, C 0.08.
+7. **In-sample ρ̂** (battery medians): S 0.48, I 0.24.
+8. **Spearman correlation of abs(r)** over the battery arms: turnover 0.61, S_strat 0.59, global flip rate 0.57, φ_in
+   0.50, φ_∩ 0.41, C 0.29.
+9. **The long-training and control regime at the base's coverage:** EP10 +2.01, C +1.42, DISTC +0.06 and C at α = 0.5
+   −0.12. LSG@10 is +6.20 (H_f* 10.21% against 3.39% at τ = 0.8, accuracy 0.607). The cross-fitted CM rates are within 0.1
+   points of H_f* in every Part MC row.
