@@ -146,3 +146,72 @@ Baseline 2 in section 2 writes the coverage as the share of items with σ(k̂·|
 multiple-choice items with confidence below 0.5, the absolute value would wrongly count uncertain answers as confident.
 
 The code follows block K's definition, σ(k̂·u_b). This correction is committed before any CT number exists.
+
+## 10. Results, 15 December 2026
+
+Computed after the note (`c05be5f`), the correction (`3aeb4af`) and the code (`bae281f`) were pushed. Command, from the
+repository root: `py analysis_code/ct_coverage_transfer.py`. Outputs in `ladder/outputs/ct/`: `ct_runs.csv`, `ct_arms.csv`,
+`ct_arms_binary_Q.csv`, `ct_arms_tau.csv`, `ct_arms_D.csv` and `ct_summary.json`. Every registered run was present.
+
+| test | result | rule | verdict |
+|---|---|---|---|
+| CT1, set Q (29 battery arms) | MAE 0.55 points, Spearman 0.98 | MAE ≤ 2.0 and ρ ≥ 0.80 | **pass** |
+| CT1, set O (6 OmniMedVQA arms) | MAE 0.39 points, Spearman 0.94 | MAE ≤ 2.0 and ρ ≥ 0.80 | **pass** |
+| CT2, set Q | CT 0.55, against self-confidence 5.27, Eq. 3 with label-free k 2.30, no change 4.42 | lower than every baseline | **pass** |
+| CT2, set O | CT 0.39, against self-confidence 2.83, no change 2.97 (Eq. 3 not applicable) | lower than every baseline | **pass** |
+
+Cross-fitting cost nothing: the in-sample version gives 0.55 (Q) and 0.37 (O).
+
+**Arm means.** cw@0.8 on all items in %, then coverage in %:
+
+| arm | observed | CT | Eq. 3, label-free k | self-confidence | coverage: base → fine-tuned |
+|---|---|---|---|---|---|
+| R2 | 10.33 | 10.08 | 6.67 | 3.08 | 35.2 → 51.9 |
+| EP1 | 4.25 | 4.57 | 3.12 | 2.68 | 35.2 → 36.9 |
+| EP10 | 23.70 | 23.33 | 15.77 | 2.31 | 35.2 → 80.9 |
+| EPG at epoch 3 / 5 / 7 | 17.52 / 20.92 / 22.84 | 15.86 / 19.99 / 22.67 | 8.81 / 11.98 / 15.09 | 3.32 / 2.77 / 2.42 | 35.2 → 65.1 / 73.7 / 79.2 |
+| DIST500 / DIST2000 / DISTC | 4.84 / 3.36 / 4.94 | 4.42 / 3.11 / 4.88 | 4.06 / 2.38 / 4.45 | 2.51 / 2.42 / 2.63 | 35.2 → 36.4 / 32.5 / 37.9 |
+| DISTL025 / DISTL05 / DISTL2 / DISTL4 | 7.73 / 6.10 / 4.30 / 3.87 | 6.95 / 5.33 / 3.89 / 3.90 | 5.22 / 4.47 / 4.06 / 4.06 | 2.97 / 2.66 / 2.39 / 2.36 | 35.2 → 44.1 / 39.3 / 34.8 / 34.8 |
+| LSA / LSB | 2.57 / 1.31 | 2.35 / 0.99 | 1.43 / 0.65 | 2.26 / 1.58 | 35.2 → 28.7 / 18.8 |
+| M1 / M1REG | 3.68 / 2.76 | 3.35 / 2.94 | 2.64 / 2.60 | 2.22 / 2.21 | 35.2 → 33.3 / 31.6 |
+| LSG at epoch 2 / 5 / 10 | 2.27 / 2.76 / 3.39 | 1.87 / 1.24 / 0.85 | 1.29 / 0.50 / 0.00 | 2.11 / 1.59 / 1.01 | 35.2 → 26.8 / 21.7 / 18.0 |
+| R2 interpolated, α 0.25 / 0.5 / 0.75 | 4.82 / 6.47 / 8.45 | 4.87 / 6.34 / 8.22 | 4.72 / 5.32 / 6.02 | 2.52 / 2.76 / 3.03 | 35.2 → 37.9 / 42.2 / 47.2 |
+| C interpolated, α 0.25 / 0.5 / 0.75 | 7.48 / 12.76 / 17.90 | 7.98 / 13.78 / 19.46 | 6.67 / 10.00 / 13.61 | 2.94 / 3.12 / 2.69 | 35.2 → 46.6 / 60.6 / 72.5 |
+| DIST500 interpolated, α 0.25 / 0.5 / 0.75 | 3.96 / 4.20 / 4.55 | 4.04 / 4.10 / 4.14 | 4.06 / 4.06 / 4.06 | 2.36 / 2.39 / 2.41 | 35.2 → 35.2 / 35.4 / 35.6 |
+| OmniMedVQA: R2 / C | 5.09 / 16.27 | 5.62 / 16.19 | — | 2.92 / 2.91 | 40.2 → 46.7 / 70.2 |
+| OmniMedVQA: DIST500 / DISTC / DISTL4 / LSA | 2.69 / 3.02 / 2.91 / 1.77 | 3.03 / 3.71 / 2.97 / 2.40 | — | 2.63 / 2.71 / 2.59 / 2.53 | 40.2 → 38.5 / 40.8 / 38.3 / 35.8 |
+
+**Secondaries.**
+1. **Binary items, set Q:** CT MAE 0.52 points, Spearman 0.99. Eq. 3 gives 2.44 and self-confidence 5.71.
+2. **Other thresholds.** At τ = 0.7, set Q is 0.73 points (ρ 0.98) and set O 0.41 (ρ 1.00). At τ = 0.9, set Q is 0.42
+   (ρ 0.97) and set O 0.12 (ρ 1.00).
+3. **In sample:** see above.
+4. **Set D.**
+   - InternVL3.5-2B, 7 arms: MAE 0.58 points, Spearman 0.93. Eq. 3 gives 4.05; self-confidence 11.21, with ρ −0.64.
+   - Qwen3-VL-2B, 3 arms: MAE 1.46 points, Spearman 1.00. Eq. 3 gives 5.34; self-confidence 14.89.
+   - CT holds on the badly calibrated base too, while the fine-tuned model's own confidence is useless as an error estimate.
+5. **Coverage fell against coverage rose.** Where coverage fell (11 arms: label smoothing, the anchors, DIST2000), MAE is
+   0.57 points and Spearman 0.74; the range there is narrow. Where it rose (18 arms), MAE is 0.54 and Spearman 0.99.
+6. **The five largest errors.**
+
+   | arm | observed | CT | error | flip rate |
+   |---|---|---|---|---|
+   | LSG at epoch 10 | 3.39 | 0.85 | 2.54 | 39% |
+   | EPG at epoch 3 | 17.52 | 15.86 | 1.66 | 16% |
+   | C interpolated, α 0.75 | 17.90 | 19.46 | 1.56 | 16% |
+   | LSG at epoch 5 | 2.76 | 1.24 | 1.52 | 19% |
+   | C interpolated, α 0.5 | 12.76 | 13.78 | 1.02 | 12% |
+
+   The largest miss is ten epochs of label smoothing. There 39% of answers flip and accuracy falls to 0.57 to 0.65 (K,
+   section 11), and the fine-tuned model's errors at its coverage exceed the base's. The equation describes fine-tuning that
+   moves the confidence level. It is not meant for fine-tuning that rewrites a large share of the answers.
+
+**What this means (section 6).** CT1 and CT2 pass.
+- The paper states the CT equation as its quantitative form of "fine-tuning shifts the confidence level": the fine-tuned model
+  makes the base's confident errors at its own coverage.
+- This holds on 29 battery arms, the unexposed OmniMedVQA set and both other models, to about half a point.
+- It explains why CM works: restoring the base's coverage returns the base's errors. It also explains why label smoothing,
+  distillation and interpolation lower cw: they lower coverage.
+- It gives a label-free audit: a fine-tuned model's confident errors can be estimated from unlabelled images plus one
+  labelled evaluation of its base.
+- The limit to state: it fails when fine-tuning changes a large share of answers (LSG at epoch 10, 39% flips).
