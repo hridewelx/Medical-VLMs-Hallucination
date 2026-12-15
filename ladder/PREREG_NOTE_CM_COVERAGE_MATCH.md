@@ -198,3 +198,22 @@ the battery; B is C on the unexposed OmniMedVQA set.
   base's coverage, so it inherits the base's calibration.
 - **CM2 fails.** The closest prior method, in its DACA-style form here, removes more of the rise at τ = 0.8 by making fewer
   confident calls than the base. It does not rank better. The paper reports both, with coverage beside cw.
+
+## 10. Check, 15 December 2026: no code error behind CM2
+
+This check asked whether CM2 failed because of an error. It changes no registered number.
+
+- **The comparator matches DACA's objective** (Luo et al. 2025, Eq. 7), which is KL(pre-trained ‖ temperature-scaled
+  post-trained) over all answer options, on agreement samples. The comparator uses the same direction and the same
+  agreement rule.
+  - On binary items (74% of the battery) it is exact.
+  - On multiple-choice items it compares the chosen answer against the rest, as registered.
+- **It ranks exactly as CM does.** In every set-A run and fold, the DACA-style temperature's confident errors equal the
+  errors among the same number of top-ranked fine-tuned answers. The only difference is how many answers each method marks
+  confident.
+- **The answers it drops are more often wrong.** Summed over seeds, the answers the DACA-style temperature leaves out,
+  relative to CM, are 17 to 36% wrong: R3 31%, R4 36%, S500 25%, MIX500 27%, RADB500 23%, RADC500 24% and LRB500 17%.
+  PATH500 leaves out 4 answers, none wrong. Among CM's confident answers the rate is 10 to 18%.
+- **A design flaw, not a code error.** CM2 compared removed shares at whatever coverage each method reaches, and cw@0.8 falls
+  whenever fewer answers are marked confident. A comparison at equal coverage would have been a tie, by the proposition. The
+  registered verdict stands, and the paper reports coverage beside cw.
