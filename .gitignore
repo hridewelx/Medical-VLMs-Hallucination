@@ -26,3 +26,6 @@ work_tmp/
 .pytest_tmp/
 # G severity packets are rebuilt by ladder/g_severity_packet.py (about 10 MB of embedded images)
 ladder/g_severity/packet_*.html
+# FC sketches and preconditioners are large and rebuilt by ladder/fc_gradients.py
+ladder/outputs/fc/**/units_*.npz
+ladder/outputs/fc/**/preconditioner.pt
