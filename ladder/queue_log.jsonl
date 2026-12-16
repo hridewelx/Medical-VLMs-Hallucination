@@ -175,3 +175,9 @@
 {"time": "2026-12-15 13:51:11", "job": {"config": "configs/K_lsg.json", "rung": "LSGs2", "seed": 2, "kind": "labelsmooth", "extra": ["--cap", "0.7755", "--save-epochs", "2,5,10"]}, "rc": 0, "minutes": 69.8, "greedy_only": true, "eval_only": false, "split_eval": true, "train_rc": 0, "eval_rc": 0}
 {"time": "2026-12-15 14:05:37", "job": {"config": "configs/K_lsg.json", "rung": "LSGs2", "seed": 2, "checkpoint_epoch": 2}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
 {"time": "2026-12-15 14:20:01", "job": {"config": "configs/K_lsg.json", "rung": "LSGs2", "seed": 2, "checkpoint_epoch": 5}, "rc": 0, "minutes": 14.4, "greedy_only": true, "eval_only": true}
+{"time": "2026-12-16 14:03:08", "job": {"config": "configs/d3_qwen7b_r2.json", "rung": "R2", "seed": 0}, "rc": 0, "minutes": 36.1, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-16 14:33:54", "job": {"config": "configs/d3_qwen7b_r2.json", "rung": "R2s1", "seed": 1}, "rc": 0, "minutes": 30.8, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-16 15:04:33", "job": {"config": "configs/d3_qwen7b_r2.json", "rung": "R2s2", "seed": 2}, "rc": 0, "minutes": 30.6, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-16 15:41:32", "job": {"config": "configs/d3_qwen7b_c.json", "rung": "C", "seed": 0}, "rc": 0, "minutes": 37.0, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-16 16:22:48", "job": {"config": "configs/d3_qwen7b_c.json", "rung": "C1", "seed": 1}, "rc": 0, "minutes": 41.3, "greedy_only": false, "eval_only": false}
+{"time": "2026-12-16 16:56:01", "job": {"config": "configs/d3_qwen7b_c.json", "rung": "C2", "seed": 2}, "rc": 0, "minutes": 33.2, "greedy_only": false, "eval_only": false}

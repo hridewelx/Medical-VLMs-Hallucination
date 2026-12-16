@@ -120,3 +120,68 @@ Sections 1 to 10 are unchanged. R0 ran on the full battery in 0.3 h (`e0_medvlm/
 
 On the constrained instrument R0 has accuracy 0.719, AUROC 0.734, ECE 0.113 and cw@0.8 11.09%. So D3-1 asks the control
 to reach at least 16.09% in each of its three seeds. The six adapters train next.
+
+## 12. Results, 16 December 2026
+
+Sections 1 to 11 are unchanged. The six adapters trained in one queue (`ladder/queue_d3_qwen7b.json`) from 13:27 to 16:56,
+every job with return code 0 (30.6 to 41.3 minutes each). No run was restarted or retrained. Each `train.json` equals its
+Qwen2.5-VL-3B counterpart on every training field: the draw (`first_ids`, the pool hash, the composition), the learning
+rate, the epochs and the step count. The fields that differ are the model key, the source hashes, the losses, the timings,
+memory, and two fields the 3B records predate (`composition_requested`, `max_visual_tokens_applied`). The analysis was run
+once, with `py analysis_code/d3_qwen7b.py` at commit `fb9abd2`, after all six runs finished. Outputs: `ladder/outputs/d3/`.
+Rates are cw@0.8 in points; R0 is 11.09.
+
+**D3-1: pass.** C minus R0 is +10.92, +12.59 and +11.38 points in the three seeds, all at least 5.0.
+
+**D3-2: pass.** The mean absolute error of CT over the six runs is 0.96 points, under the 2.0 limit, and below every
+computable baseline: no change 6.10, Eq. 3 with a label-free slope 4.50, the model's own confidence 15.02.
+
+| run | observed | CT | abs error | own confidence | Eq. 3 | no change |
+|---|---|---|---|---|---|---|
+| R2 | 11.03 | 8.76 | 2.28 | 2.99 | 7.06 | 11.09 |
+| R2s1 | 11.61 | 11.35 | 0.26 | 2.85 | 9.60 | 11.09 |
+| R2s2 | 12.22 | 11.51 | 0.71 | 2.79 | 9.63 | 11.09 |
+| C | 22.01 | 22.26 | 0.24 | 1.29 | 17.22 | 11.09 |
+| C1 | 23.68 | 22.76 | 0.92 | 1.24 | 16.37 | 11.09 |
+| C2 | 22.47 | 21.10 | 1.37 | 1.73 | 16.15 | 11.09 |
+
+The one run above the 2.0 error limit on its own is R2 seed 0 (2.28), the run whose confident set shrank (coverage 0.560
+against R0's 0.619).
+
+**D3-3: pass, on one eligible arm.** R2's seed-mean rate rose 0.53 points, under the 2.0-point eligibility limit, so R2 is
+not eligible. C rose 11.63 points; after coverage matching it is 11.74, 0.64 above R0, so CM removes 94.5% of the rise.
+
+**SW1 on the 7B: local reshuffle.** Medians over the six runs: abs(Δ_ans) 0.46, S_strat 0.93, abs(I) 0.46 and I +0.46
+points. The answer-driven row does not apply (0.46 < 0.5), and the local-reshuffle row does (0.93 ≤ 1.0, 0.46 ≤ 0.5). Both
+medians are close to their limits, and both are larger than the 3B battery's (S_strat 0.52, I +0.27).
+
+| run | q | r | Δ_ans | S_strat | I | C | μ |
+|---|---|---|---|---|---|---|---|
+| R2 | 0.560 | 2.48 | 0.69 | 2.13 | 0.35 | −0.31 | 12.56 |
+| R2s1 | 0.627 | 0.26 | 0.06 | 0.91 | 0.71 | −0.07 | 8.44 |
+| R2s2 | 0.631 | 0.78 | 0.03 | 0.91 | 0.16 | −0.08 | 9.02 |
+| C | 0.890 | −0.23 | −0.49 | 0.94 | 0.68 | 0.06 | 6.68 |
+| C1 | 0.902 | 0.95 | 0.43 | 0.93 | 0.41 | 0.05 | 5.82 |
+| C2 | 0.863 | 1.41 | 0.84 | 1.09 | 0.51 | 0.09 | 7.81 |
+
+**Per run, and matched coverage.** R0: accuracy 0.719, AUROC 0.733, AURC 0.139.
+
+| run | accuracy | mean confidence | AUROC | AURC | H_f*(0.8) | after CM | coverage, fine-tuned | coverage, after CM |
+|---|---|---|---|---|---|---|---|---|
+| R2 | 0.687 | 0.810 | 0.716 | 0.166 | 13.51 | 13.74 | 0.560 | 0.620 |
+| R2s1 | 0.708 | 0.835 | 0.734 | 0.146 | 11.32 | 11.26 | 0.627 | 0.618 |
+| R2s2 | 0.705 | 0.838 | 0.726 | 0.151 | 11.96 | 11.87 | 0.631 | 0.618 |
+| C | 0.720 | 0.948 | 0.728 | 0.147 | 10.69 | 10.75 | 0.890 | 0.620 |
+| C1 | 0.712 | 0.953 | 0.681 | 0.178 | 12.33 | 12.39 | 0.902 | 0.622 |
+| C2 | 0.706 | 0.934 | 0.707 | 0.171 | 12.07 | 12.07 | 0.863 | 0.619 |
+
+Arm means of H_f*(0.8): R2 12.26, C 11.70, against R0's 11.09. Every fine-tuned run has a higher AURC than R0.
+
+**What this means, read against section 7.**
+- The shift replicates at 7B in 4-bit for the control arm, by more than twice the D3-1 margin in every seed.
+- It does not replicate for R2. The 3B's R2 arm rose from 4.0% to 10.4%; the 7B's R2 rose 0.53 points, and its mean
+  confidence did not rise (0.810 to 0.838 against R0's 0.832). D3-1 tests only C, so this is not a failed test, but the
+  paper cannot say the R2 shift holds at 7B. The 7B base also starts higher: 11.09% against the 3B base's 4.0%.
+- CT predicted all six runs before they existed, at a scale and precision it was never fitted on.
+- CM removed the control's rise. It was not tested on R2, and on R2 it raises the rate by 0.67 points on seed means
+  (11.62 to 12.29), mostly from seed 0, whose coverage it moves up to R0's.
