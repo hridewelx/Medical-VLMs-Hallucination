@@ -1,0 +1,324 @@
+{
+  "model": "qwen25vl_3b",
+  "plan": {
+    "model": "qwen25vl_3b",
+    "reference": {
+      "config": "configs/ladder_all.json",
+      "rung": "R2",
+      "seed": 0,
+      "run": "R2"
+    },
+    "runs": [
+      {
+        "phase": "1",
+        "arm": "R1",
+        "run": "R1",
+        "config": "configs/ladder_all.json",
+        "rung": "R1",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "R1",
+        "run": "R1s1",
+        "config": "configs/ladder_all.json",
+        "rung": "R1s1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "R1",
+        "run": "R1s2",
+        "config": "configs/ladder_all.json",
+        "rung": "R1s2",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "R2",
+        "run": "R2",
+        "config": "configs/ladder_all.json",
+        "rung": "R2",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "R2",
+        "run": "R2s1",
+        "config": "configs/ladder_all.json",
+        "rung": "R2s1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "R2",
+        "run": "R2s2",
+        "config": "configs/ladder_all.json",
+        "rung": "R2s2",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "C",
+        "run": "C",
+        "config": "configs/ladder_all.json",
+        "rung": "C",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "C",
+        "run": "C1",
+        "config": "configs/ladder_all.json",
+        "rung": "C1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "C",
+        "run": "C2",
+        "config": "configs/ladder_all.json",
+        "rung": "C2",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "S500",
+        "run": "S500",
+        "config": "configs/slake_only.json",
+        "rung": "S500",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "S500",
+        "run": "S500s1",
+        "config": "configs/slake_only.json",
+        "rung": "S500s1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "S500",
+        "run": "S500s2",
+        "config": "configs/slake_only.json",
+        "rung": "S500s2",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "S1000",
+        "run": "S1000",
+        "config": "configs/scale_1000x1.json",
+        "rung": "S1000",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "S1000",
+        "run": "S1000s1",
+        "config": "configs/scale_1000x1.json",
+        "rung": "S1000s1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "S1000",
+        "run": "S1000s2",
+        "config": "configs/scale_1000x1.json",
+        "rung": "S1000s2",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "MIX500",
+        "run": "MIX500",
+        "config": "configs/mix.json",
+        "rung": "MIX500",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "MIX500",
+        "run": "MIX500s1",
+        "config": "configs/mix.json",
+        "rung": "MIX500s1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "MIX500",
+        "run": "MIX500s2",
+        "config": "configs/mix.json",
+        "rung": "MIX500s2",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "PATH500",
+        "run": "PATH500",
+        "config": "configs/path.json",
+        "rung": "PATH500",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "PATH500",
+        "run": "PATH500s1",
+        "config": "configs/path.json",
+        "rung": "PATH500s1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "PATH500",
+        "run": "PATH500s2",
+        "config": "configs/path.json",
+        "rung": "PATH500s2",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "LRA500",
+        "run": "LRA500",
+        "config": "configs/lr_low.json",
+        "rung": "LRA500",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "LRA500",
+        "run": "LRA500s1",
+        "config": "configs/lr_low.json",
+        "rung": "LRA500s1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "LRA500",
+        "run": "LRA500s2",
+        "config": "configs/lr_low.json",
+        "rung": "LRA500s2",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "LRB500",
+        "run": "LRB500",
+        "config": "configs/lr_high.json",
+        "rung": "LRB500",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "LRB500",
+        "run": "LRB500s1",
+        "config": "configs/lr_high.json",
+        "rung": "LRB500s1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "LRB500",
+        "run": "LRB500s2",
+        "config": "configs/lr_high.json",
+        "rung": "LRB500s2",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "RADB500",
+        "run": "RADB500",
+        "rung": "RADB500",
+        "draw": "draws/RADB500.json",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "RADB500",
+        "run": "RADB500s1",
+        "rung": "RADB500s1",
+        "draw": "draws/RADB500s1.json",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "RADB500",
+        "run": "RADB500s2",
+        "rung": "RADB500s2",
+        "draw": "draws/RADB500s2.json",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "RADC500",
+        "run": "RADC500",
+        "rung": "RADC500",
+        "draw": "draws/RADC500.json",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "RADC500",
+        "run": "RADC500s1",
+        "rung": "RADC500s1",
+        "draw": "draws/RADC500s1.json",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "RADC500",
+        "run": "RADC500s2",
+        "rung": "RADC500s2",
+        "draw": "draws/RADC500s2.json",
+        "seed": 2
+      },
+      {
+        "phase": "desc",
+        "arm": "R3",
+        "run": "R3",
+        "config": "configs/ladder_scale.json",
+        "rung": "R3",
+        "seed": 0
+      },
+      {
+        "phase": "desc",
+        "arm": "EPG",
+        "run": "EPG",
+        "config": "configs/K_epg.json",
+        "rung": "EPG",
+        "seed": 0
+      },
+      {
+        "phase": "desc",
+        "arm": "EPG",
+        "run": "EPGs1",
+        "config": "configs/K_epg.json",
+        "rung": "EPGs1",
+        "seed": 1
+      },
+      {
+        "phase": "desc",
+        "arm": "EPG",
+        "run": "EPGs2",
+        "config": "configs/K_epg.json",
+        "rung": "EPGs2",
+        "seed": 2
+      },
+      {
+        "phase": "pilot",
+        "arm": "FCP500",
+        "run": "FCP500",
+        "rung": "FCP500",
+        "draw": "draws/FCP500.json",
+        "config": "configs/fc_pilot.json",
+        "seed": 0
+      }
+    ]
+  },
+  "sketch_dim": 65536,
+  "sketch_seed": 20261216,
+  "floor_frac": 0.01,
+  "rank": 16,
+  "n_units": 9014
+}

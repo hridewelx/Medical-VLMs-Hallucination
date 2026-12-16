@@ -173,3 +173,42 @@ Per run:
 - On the tiny model, the linearisation error shrinks quadratically and sketched kernels are within 0.2 to 0.8% of
   exact. Nothing about a real model.
 - The pilot run and Phase 2 have no outcome.
+
+## 13. Sketch pass and pilot forecast, 16 December 2026 (before the pilot trains)
+
+Sections 1 to 12 are unchanged. Registration commit: `a3f7ff5`.
+
+**Sketch pass (Qwen2.5-VL-3B).** `fc_gradients.py` ran once to completion: 9,014 units (5,543 training rows, 3,471
+battery items), in 71 chunks, with 1.9 GB of sketches (not committed).
+- The B matrices hold 16.5M parameters in 252 tensors.
+- Preconditioner (`outputs/fc/qwen25vl_3b/preconditioner.json`): 31 reference batches; every batch gradient had norm
+  of at least 1 and was clipped, so ref_norm2 is 1.00. 5.5% of parameters sit at the floor.
+
+**The units read E0's instrument exactly.** Against the base's committed predictions (R0; no fine-tuned output read):
+- binary log-odds: correlation 1.0, largest difference 0.0 over 2,574 items;
+- multiple-choice choices: 897 of 897 agree;
+- coverage at 0.8: 0.3523 both ways.
+
+**Pilot forecast** (`fc_driver.py forecast --phase pilot`; `outputs/fc/qwen25vl_3b/forecasts/FCP500.json`). This is
+the registered forecast for FCP500, fixed before it trains:
+
+| quantity | forecast | sketch standard error |
+|---|---|---|
+| k | 1.206 | 0.019 |
+| coverage at 0.8 (κ) | 0.505 (base 0.352) | 0.005 |
+| cw_pred = E_b(κ) | 9.48% | 0.23 points |
+| cw_direct | 10.86% | 0.06 points |
+| loss by epoch | 0.493, 0.024 (base loss on the draw 2.56) | |
+
+The run takes 63 steps, 10 of them clipped. Knob slope 0.21, knob R² 0.06.
+
+**Sketch-noise rule (section 4): passes.** se(cw_pred) = 0.23 ≤ 0.5 points and se(k) = 0.019 ≤ 0.05, so there is no
+re-sketch.
+
+**Noted before the outcome exists.** The forecast loss falls to 0.024 by epoch 2. The paper reports roughly 0.9 at the
+end of the 500-item rungs. The linearised model may fit its training rows much faster than real training. This is no
+rule and changes nothing above; it is recorded so that the reading after the pilot cannot be adjusted to it.
+
+**How the pilot runs.** `train_draw.py --config configs/fc_pilot.json --rung FCP500 --draw draws/FCP500.json --seed 0`,
+with `--set run_consistency=false --set run_verbalised=false`. The evaluation keeps the constrained instrument, the
+only one the gate reads, as the D3 runs did.
