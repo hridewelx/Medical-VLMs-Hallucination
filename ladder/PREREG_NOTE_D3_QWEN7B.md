@@ -95,3 +95,14 @@ The runbook is `ladder/RUNBOOK_D3_QWEN7B.md`. The analysis, after all runs:
     py analysis_code/d3_qwen7b.py
 
 Outputs go to `ladder/outputs/d3/`. Synthetic tests: `analysis_code/tests/test_d3_qwen7b.py`.
+
+## 10. Before R0, 16 December 2026
+
+Sections 1 to 9 are unchanged.
+
+- **Snapshot.** `Qwen/Qwen2.5-VL-7B-Instruct` at `cc594898137f460bfe9f0759e9844b3ce807cfb5`, 16.6 GB, downloaded over plain
+  HTTPS (`HF_HUB_DISABLE_XET=1`; the Xet transfer stalled at 10 MB twice).
+- **Dry run** (`outputs/screen_d1/dry_run_qwen25vl_7b_nf4.json`; nothing trained). The NF4 path loaded through the training
+  loader with bitsandbytes 0.49.2 on the RTX 5070 Ti. All four gate flags are true. Both probe items supervise
+  `yes<|im_end|>` with 256 image tokens. Losses are finite (3.77 and 6.39), and peak memory is 5.96 GiB.
+- R0 runs next; its gates are read before any adapter is trained.

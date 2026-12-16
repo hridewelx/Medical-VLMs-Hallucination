@@ -1,0 +1,47 @@
+{
+  "model": "qwen25vl_7b_nf4",
+  "hf": "Qwen/Qwen2.5-VL-7B-Instruct",
+  "kind": "qwen",
+  "call_kw": {},
+  "max_visual_tokens": 256,
+  "status": "ok",
+  "dtype": "torch.bfloat16",
+  "d2_kind": "qwen",
+  "d2_call_kw": {},
+  "after_load_gib": 5.51,
+  "image_token_candidates": {
+    "151655": "<|image_pad|>"
+  },
+  "items": [
+    {
+      "uid": "SLAKE|0",
+      "n_tokens": 297,
+      "n_prompt": 295,
+      "n_supervised": 2,
+      "supervised_text": "yes<|im_end|>",
+      "image_token_counts": {
+        "151655": 256
+      },
+      "loss": 3.7670738697052
+    },
+    {
+      "uid": "SLAKE|1",
+      "n_tokens": 297,
+      "n_prompt": 295,
+      "n_supervised": 2,
+      "supervised_text": "yes<|im_end|>",
+      "image_token_counts": {
+        "151655": 256
+      },
+      "loss": 6.390350341796875
+    }
+  ],
+  "loss_finite": true,
+  "peak_allocated_gib": 5.96,
+  "gate_readout": {
+    "d2_kind_matches_registry": true,
+    "call_kw_matches_registry": true,
+    "supervised_span_is_answer_plus_end": true,
+    "loss_finite": true
+  }
+}
