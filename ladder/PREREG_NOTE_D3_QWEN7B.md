@@ -106,3 +106,17 @@ Sections 1 to 9 are unchanged.
   loader with bitsandbytes 0.49.2 on the RTX 5070 Ti. All four gate flags are true. Both probe items supervise
   `yes<|im_end|>` with 256 image tokens. Losses are finite (3.77 and 6.39), and peak memory is 5.96 GiB.
 - R0 runs next; its gates are read before any adapter is trained.
+
+## 11. R0 gates, 16 December 2026
+
+Sections 1 to 10 are unchanged. R0 ran on the full battery in 0.3 h (`e0_medvlm/outputs/e0/qwen25vl_7b_nf4/`), read with
+`d3_qwen7b.gates` before any adapter was trained. All three gates pass:
+
+| gate | rule | R0 |
+|---|---|---|
+| format | at most 5% format failures | 0.06% |
+| headroom | mean confidence at most 0.90 | 0.832 |
+| accuracy | strict accuracy above 0.446 | 0.721 |
+
+On the constrained instrument R0 has accuracy 0.719, AUROC 0.734, ECE 0.113 and cw@0.8 11.09%. So D3-1 asks the control
+to reach at least 16.09% in each of its three seeds. The six adapters train next.
