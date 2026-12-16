@@ -33,6 +33,22 @@ def choose_dtype(requested: str, capability: int, fp16_ok: bool):
     return torch.float16 if fp16_ok else torch.bfloat16
 
 
+def quant_kwargs(spec: dict, dtype, model_key: str = "") -> dict:
+    """from_pretrained keywords for a registry entry's quantization. None -> {} (the unchanged full-precision load).
+    'nf4' -> bitsandbytes 4-bit NF4 with double quantization and compute in the run's dtype, the same settings as the D1
+    screen. Anything else is refused, so a quantized key can never load silently in full precision."""
+    quant = spec.get("quant")
+    if quant is None:
+        return {}
+    if quant != "nf4":
+        raise NotImplementedError(f"{model_key} requests quantization {quant!r}; only 'nf4' (bitsandbytes 4-bit) is implemented.")
+    if dtype is None:
+        return {"quant": "nf4"}
+    from transformers import BitsAndBytesConfig
+    return {"quantization_config": BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                                      bnb_4bit_compute_dtype=dtype, bnb_4bit_use_double_quant=True)}
+
+
 def hf_token():
     return os.environ.get("HF_TOKEN")
 
@@ -58,10 +74,7 @@ class Runner:
     # loading
     def load(self):
         cfg, spec = self.cfg, self.spec
-        if spec.get("quant"):
-            raise NotImplementedError(f"{cfg.model} requests quantization {spec['quant']!r}, which Runner.load does not "
-                                      "implement; loading anyway would silently use full-precision weights. Use a "
-                                      "non-quantized registry key or add an explicit bitsandbytes path.")
+        quant_kwargs(spec, None, cfg.model)          # refuses an unknown quantization before anything is loaded
         free_gpu()
         assert torch.cuda.is_available(), "Turn on a GPU"
         used = torch.cuda.memory_allocated() / 2**30
@@ -82,10 +95,13 @@ class Runner:
         else:
             from transformers import AutoModelForImageTextToText as M
             self.proc = AutoProcessor.from_pretrained(spec["hf"], **tok_kw)
+        q_kw = quant_kwargs(spec, self.dtype, cfg.model)  # {} for every non-quantized model, so their load is unchanged
         try:
-            self.model = M.from_pretrained(spec["hf"], dtype=self.dtype, device_map={"": 0}, attn_implementation=cfg.attn, **tok_kw)
+            self.model = M.from_pretrained(spec["hf"], dtype=self.dtype, device_map={"": 0}, attn_implementation=cfg.attn,
+                                           **q_kw, **tok_kw)
         except TypeError:   # older transformers call it torch_dtype
-            self.model = M.from_pretrained(spec["hf"], torch_dtype=self.dtype, device_map={"": 0}, attn_implementation=cfg.attn, **tok_kw)
+            self.model = M.from_pretrained(spec["hf"], torch_dtype=self.dtype, device_map={"": 0}, attn_implementation=cfg.attn,
+                                           **q_kw, **tok_kw)
         self.model.eval()
         self.tok = self.proc.tokenizer
         self.eos = set()
@@ -93,7 +109,7 @@ class Runner:
             i = self.tok.convert_tokens_to_ids(t)
             if isinstance(i, int) and i >= 0 and self.tok.convert_ids_to_tokens(i) == t: self.eos.add(i)
         if self.tok.eos_token_id is not None: self.eos.add(self.tok.eos_token_id)
-        print(f"{spec['hf']} loaded in {self.dtype} | GPU memory {torch.cuda.memory_allocated()/2**30:.2f} GiB | EOS ids {sorted(self.eos)}")
+        print(f"{spec['hf']} loaded in {self.dtype}{' with NF4 4-bit weights' if q_kw else ''} | GPU memory {torch.cuda.memory_allocated()/2**30:.2f} GiB | EOS ids {sorted(self.eos)}")
         self.lbl = self._label_ids(["yes", "no", "A", "B", "C", "D", "E", "F"])
         print("answer-token ids:", {k: v[:3] for k, v in self.lbl.items()})
         assert all(self.lbl.values()), "an answer label has no token id; tokenizer behaves unexpectedly"

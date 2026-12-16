@@ -23,9 +23,9 @@ MODEL_REGISTRY = {
     "smolvlm2_2b": dict(hf="HuggingFaceTB/SmolVLM2-2.2B-Instruct", kind="auto", fp16_ok=False, call_kw=dict(do_image_splitting=False)),
     "internvl3_2b": dict(hf="OpenGVLab/InternVL3-2B-hf", kind="auto", fp16_ok=False, call_kw=dict(crop_to_patches=False)),
     "qwen25vl_7b": dict(hf="Qwen/Qwen2.5-VL-7B-Instruct", kind="qwen", fp16_ok=True),
-    # intended: same weights in 4-bit NF4 through bitsandbytes (pinned in requirements-lock.txt); the bf16 weights alone are
-    # about 15.4 GiB. NOT IMPLEMENTED: Runner.load and the pilot's load_base refuse quant entries rather than silently
-    # loading full-precision weights, so this key cannot run until a bitsandbytes path is added.
+    # the same weights in 4-bit NF4 through bitsandbytes; the bf16 weights alone are about 15.4 GiB. Runner.load and the
+    # pilot's load_base build the 4-bit config through quant_kwargs (added 16 December 2026 for D3); any other quant value
+    # is refused, so a quantized key never loads silently in full precision.
     "qwen25vl_7b_nf4": dict(hf="Qwen/Qwen2.5-VL-7B-Instruct", kind="qwen", fp16_ok=True, quant="nf4"),
     # D1 tier A: pinned environment, no new packages.
     "internvl35_2b": dict(hf="OpenGVLab/InternVL3_5-2B-HF", kind="auto", fp16_ok=False, call_kw=dict(crop_to_patches=False)),

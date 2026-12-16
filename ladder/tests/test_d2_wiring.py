@@ -3,7 +3,7 @@
 Covers lm_lora_targets (language-tower-only selection, layout variants, the 28x7=196 / 36x7=252 arithmetic),
 _template_inputs (supervised span = answer + end-of-turn, and the guards against template/tokenizer divergence),
 build_inputs dispatch (legacy Qwen path, d2_kind path with call_kw, refusal of unmarked non-Qwen processors),
-quantization refusal in both loaders, early model-key validation in ladder/config.py, and train_labelsmooth's
+the quantization rule of both loaders (NF4 path and refusal of anything else), early model-key validation in ladder/config.py, and train_labelsmooth's
 resolve_smoothing plus target_masses agreement with the analysis_code copy that produced the committed Qwen LSA runs.
 """
 import importlib.util
@@ -182,16 +182,55 @@ def test_build_inputs_unmarked_real_qwen_processor_keeps_legacy_path():
 
 # ---------- loader guards ----------
 
-def test_pilot_load_base_refuses_quantized_registry_entry():
+def test_quant_kwargs_rule_is_the_same_in_both_loaders():
+    """None -> {} (the unchanged full-precision load); 'nf4' -> a 4-bit NF4 config with double quantization and compute in
+    the run's dtype; any other value is refused. The pilot keeps its own copy so the 3B path never imports e0."""
+    from e0.model import quant_kwargs as e0_q
+    for q in (e0_q, pilot_common.quant_kwargs):
+        assert q({"hf": "x"}, torch.bfloat16) == {}
+        cfg = q({"hf": "x", "quant": "nf4"}, torch.bfloat16)["quantization_config"]
+        assert cfg.load_in_4bit and cfg.bnb_4bit_quant_type == "nf4" and cfg.bnb_4bit_use_double_quant
+        assert cfg.bnb_4bit_compute_dtype == torch.bfloat16
+        with pytest.raises(NotImplementedError, match="quant"):
+            q({"hf": "x", "quant": "int8"}, torch.bfloat16, "k")
+
+
+def test_pilot_load_base_refuses_an_unknown_quantization(monkeypatch):
+    monkeypatch.setattr(pilot_common, "resolve_model", lambda m: {"hf": "x", "kind": "qwen", "quant": "int8"})
     with pytest.raises(NotImplementedError, match="quant"):
         pilot_common.load_base(256, model="qwen25vl_7b_nf4")
 
 
-def test_e0_runner_refuses_quantized_registry_entry():
+def test_pilot_load_base_passes_the_nf4_config_for_the_7b_key(monkeypatch):
+    import transformers
+    seen = {}
+
+    def fake_model(hf, **kw):
+        seen["model"] = (hf, kw)
+        return SimpleNamespace()
+
+    def fake_proc(hf, **kw):
+        seen["proc"] = (hf, kw)
+        return SimpleNamespace()
+
+    monkeypatch.setattr(pilot_common, "pick_dtype", lambda: torch.bfloat16)
+    monkeypatch.setattr(transformers.Qwen2_5_VLForConditionalGeneration, "from_pretrained", staticmethod(fake_model))
+    monkeypatch.setattr(transformers.AutoProcessor, "from_pretrained", staticmethod(fake_proc))
+    net, proc, dtype = pilot_common.load_base(256, model="qwen25vl_7b_nf4")
+    hf, kw = seen["model"]
+    assert hf == "Qwen/Qwen2.5-VL-7B-Instruct" and dtype == torch.bfloat16
+    assert kw["quantization_config"].load_in_4bit and kw["torch_dtype"] == torch.bfloat16
+    assert seen["proc"][1]["max_pixels"] == 256 * 28 * 28          # same visual budget as the 3B ladder
+    assert proc.d2_kind == "qwen"
+
+
+def test_e0_runner_refuses_an_unknown_quantization():
     from e0.config import Config
     from e0.model import Runner
+    r = Runner(Config(model="qwen25vl_7b_nf4"), {})
+    r.spec = dict(r.spec, quant="int8")
     with pytest.raises(NotImplementedError, match="quant"):
-        Runner(Config(model="qwen25vl_7b_nf4"), {}).load()
+        r.load()
 
 
 def test_ladder_config_validates_model_key_early():

@@ -77,28 +77,44 @@ def resolve_model(model: str = DEFAULT_MODEL):
     return reg[model]
 
 
+def quant_kwargs(spec: dict, dtype, model_key: str = "") -> dict:
+    """from_pretrained keywords for a registry entry's quantization; the same rule as e0.model.quant_kwargs, kept here so the
+    default Qwen2.5-VL-3B path never imports e0. None -> {}; 'nf4' -> bitsandbytes 4-bit NF4, double quantization, compute
+    in the run's dtype; anything else is refused, so a quantized key can never load silently in full precision."""
+    quant = spec.get("quant")
+    if quant is None:
+        return {}
+    if quant != "nf4":
+        raise NotImplementedError(f"{model_key} requests quantization {quant!r}; only 'nf4' (bitsandbytes 4-bit) is implemented.")
+    if dtype is None:
+        return {"quant": "nf4"}
+    from transformers import BitsAndBytesConfig
+    return {"quantization_config": BitsAndBytesConfig(load_in_4bit=True, bnb_4bit_quant_type="nf4",
+                                                      bnb_4bit_compute_dtype=dtype, bnb_4bit_use_double_quant=True)}
+
+
 def load_base(max_visual_tokens: int, model: str = DEFAULT_MODEL):
     """-> (network, processor, dtype). `model` is a key of e0's MODEL_REGISTRY. kind="qwen" keeps the original Qwen2.5-VL
     loader and its min/max pixel budget; every other kind loads through AutoModelForImageTextToText, and the registry's
     call_kw (for example crop_to_patches=False, one 448 tile per image for InternVL) is kept on the processor for build_inputs."""
     spec = resolve_model(model)
-    if spec.get("quant"):
-        raise NotImplementedError(f"{model} requests quantization {spec['quant']!r}, which this loader does not implement; "
-                                  "loading anyway would silently use full-precision weights. Use a non-quantized registry "
-                                  "key or add an explicit bitsandbytes path.")
+    quant_kwargs(spec, None, model)              # refuses an unknown quantization before anything is loaded
     from transformers import AutoProcessor
     dtype = pick_dtype()
+    q_kw = quant_kwargs(spec, dtype, model)      # {} for every non-quantized model, so their load is unchanged
     if spec["kind"] == "qwen":
         from transformers import Qwen2_5_VLForConditionalGeneration
         net = Qwen2_5_VLForConditionalGeneration.from_pretrained(
-            spec["hf"], torch_dtype=dtype, attn_implementation="sdpa", device_map={"": 0})
+            spec["hf"], torch_dtype=dtype, attn_implementation="sdpa", device_map={"": 0}, **q_kw)
         processor = AutoProcessor.from_pretrained(
             spec["hf"], min_pixels=16 * 28 * 28, max_pixels=max_visual_tokens * 28 * 28)
     else:
         from transformers import AutoModelForImageTextToText
         net = AutoModelForImageTextToText.from_pretrained(
-            spec["hf"], dtype=dtype, attn_implementation="sdpa", device_map={"": 0})
+            spec["hf"], dtype=dtype, attn_implementation="sdpa", device_map={"": 0}, **q_kw)
         processor = AutoProcessor.from_pretrained(spec["hf"])
+    if q_kw:
+        print(f"[load_base] {model}: NF4 4-bit weights (bitsandbytes, double quantization, compute {dtype}); LoRA trains on top")
     if model != DEFAULT_MODEL:
         processor.d2_kind = spec["kind"]
         processor.d2_call_kw = dict(spec.get("call_kw", {}))
