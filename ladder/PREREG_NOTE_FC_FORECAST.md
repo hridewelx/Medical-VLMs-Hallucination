@@ -212,3 +212,38 @@ rule and changes nothing above; it is recorded so that the reading after the pil
 **How the pilot runs.** `train_draw.py --config configs/fc_pilot.json --rung FCP500 --draw draws/FCP500.json --seed 0`,
 with `--set run_consistency=false --set run_verbalised=false`. The evaluation keeps the constrained instrument, the
 only one the gate reads, as the D3 runs did.
+
+## 14. Pilot result, 16 December 2026
+
+Sections 1 to 13 are unchanged. The forecast was pushed in `7b68526` before FCP500 trained.
+
+**The run matches its registration.** Its `train.json`: seed 0, 500 rows, 2 epochs, 63 optimizer steps, composition
+PathVQA 449, SLAKE 50, VQA-RAD 1; `first_ids` equal the draw's first three ids. The evaluation used the constrained
+instrument only (section 13). Outputs: `ladder/outputs/ladder/qwen25vl_3b/FCP500/`. Scored once with
+`fc_driver.py score` (`outputs/fc/qwen25vl_3b/score_summary.json`, `score_runs.csv`).
+
+**Pilot gate (section 6): passes.**
+
+| rule | limit | result |
+|---|---|---|
+| Spearman of forecast against observed change of z, binary items | ≥ 0.30 | 0.466 |
+| abs(k_pred − k_obs) / k_obs | ≤ 0.30 | 0.057 (1.206 against 1.279) |
+
+**Descriptive (no rule).**
+
+| quantity | forecast | observed |
+|---|---|---|
+| coverage at 0.8 | 0.505 | 0.498 |
+| cw@0.8, CT route (primary) | 9.48% | 9.19% |
+| cw@0.8, direct route | 10.86% | 9.19% |
+| training loss, epochs 1 and 2 | 0.493, 0.024 | 1.476, 0.903 |
+
+On this one run the CT-route forecast misses by 0.29 points. The comparators miss by more: no change by 5.19 (4.00%),
+K's law with the run's own observed loss ratio by 3.51 (5.68%), and the passes-only rival by 1.09 (8.10%).
+Accuracy: base 0.662, pilot 0.672.
+
+**Reading.** As noted in section 13 before the outcome, the forecast fits its training rows far faster than real
+training (loss 0.024 against 0.903 after two epochs). Yet it forecasts the battery's stretch, coverage and confident
+errors closely. One run cannot say why. Phase 1 (31 runs with known outcomes, partly blind) is next, then the other
+three bases. Phase 2 is specified in a dated section before any of its runs trains. Section 8 gives what each outcome
+means; one passing pilot is not yet a result for the paper.

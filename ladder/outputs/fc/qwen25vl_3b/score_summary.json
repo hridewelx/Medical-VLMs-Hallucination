@@ -1,0 +1,12 @@
+{
+ "model": "qwen25vl_3b",
+ "n_runs": 1,
+ "pilot": {
+  "item_spearman": 0.4658321298527473,
+  "k_pred": 1.2064943111294555,
+  "k_obs": 1.2792793080366427,
+  "rho_ok": true,
+  "k_ok": true,
+  "pass": true
+ }
+}
