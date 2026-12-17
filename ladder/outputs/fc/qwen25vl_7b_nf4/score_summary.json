@@ -1,0 +1,19 @@
+{
+ "model": "qwen25vl_7b_nf4",
+ "n_runs": 6,
+ "phase1": {
+  "k_within_20_share": 0.5,
+  "k_ok": false,
+  "sign_ok": true,
+  "n_moved": 1,
+  "mae": 0.03759723422644772,
+  "mae_ok": false,
+  "baseline_mae": {
+   "no_change": 0.06078939786804955,
+   "k_law_oracle_loss": 0.018294439642754255,
+   "epochs_rival": 0.038509555363487956
+  },
+  "beats_baselines": false,
+  "pass": false
+ }
+}

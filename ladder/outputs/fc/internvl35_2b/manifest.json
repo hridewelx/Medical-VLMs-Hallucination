@@ -1,0 +1,75 @@
+{
+  "model": "internvl35_2b",
+  "plan": {
+    "model": "internvl35_2b",
+    "reference": {
+      "config": "configs/d2_internvl35_r2.json",
+      "rung": "R2",
+      "seed": 0,
+      "run": "R2"
+    },
+    "runs": [
+      {
+        "phase": "1",
+        "arm": "R2",
+        "run": "R2",
+        "config": "configs/d2_internvl35_r2.json",
+        "rung": "R2",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "R2",
+        "run": "R2s1",
+        "config": "configs/d2_internvl35_r2.json",
+        "rung": "R2s1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "R2",
+        "run": "R2s2",
+        "config": "configs/d2_internvl35_r2.json",
+        "rung": "R2s2",
+        "seed": 2
+      },
+      {
+        "phase": "1",
+        "arm": "C",
+        "run": "C",
+        "config": "configs/d2_internvl35_c.json",
+        "rung": "C",
+        "seed": 0
+      },
+      {
+        "phase": "1",
+        "arm": "C",
+        "run": "C1",
+        "config": "configs/d2_internvl35_c.json",
+        "rung": "C1",
+        "seed": 1
+      },
+      {
+        "phase": "1",
+        "arm": "C",
+        "run": "C2",
+        "config": "configs/d2_internvl35_c.json",
+        "rung": "C2",
+        "seed": 2
+      },
+      {
+        "phase": "desc",
+        "arm": "EPGI",
+        "run": "EPGI",
+        "config": "configs/K_epg_internvl.json",
+        "rung": "EPGI",
+        "seed": 0
+      }
+    ]
+  },
+  "sketch_dim": 65536,
+  "sketch_seed": 20261216,
+  "floor_frac": 0.01,
+  "rank": 16,
+  "n_units": 4930
+}

@@ -1,0 +1,19 @@
+{
+ "model": "internvl35_2b",
+ "n_runs": 7,
+ "phase1": {
+  "k_within_20_share": 0.0,
+  "k_ok": false,
+  "sign_ok": true,
+  "n_moved": 1,
+  "mae": 0.05747623163353501,
+  "mae_ok": false,
+  "baseline_mae": {
+   "no_change": 0.07457024872755208,
+   "k_law_oracle_loss": 0.02525689042542975,
+   "epochs_rival": 0.04297512724479014
+  },
+  "beats_baselines": false,
+  "pass": false
+ }
+}

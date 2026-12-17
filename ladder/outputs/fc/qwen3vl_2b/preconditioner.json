@@ -1,0 +1,13 @@
+{
+  "ref_norm2": 0.9999997172116565,
+  "n_batches": 31,
+  "floor": 1.0349516378482805e-06,
+  "floored_share": 0.000421905517578125,
+  "minutes": 2.2,
+  "reference": {
+    "config": "configs/d2_qwen3vl_r2.json",
+    "rung": "R2",
+    "seed": 0,
+    "run": "R2"
+  }
+}

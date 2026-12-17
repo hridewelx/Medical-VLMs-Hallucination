@@ -1,0 +1,13 @@
+{
+  "ref_norm2": 0.9999999012129759,
+  "n_batches": 31,
+  "floor": 8.87917703948915e-07,
+  "floored_share": 0.0005177089146205357,
+  "minutes": 2.1,
+  "reference": {
+    "config": "configs/d2_internvl35_r2.json",
+    "rung": "R2",
+    "seed": 0,
+    "run": "R2"
+  }
+}

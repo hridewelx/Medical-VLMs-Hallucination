@@ -247,3 +247,66 @@ training (loss 0.024 against 0.903 after two epochs). Yet it forecasts the batte
 errors closely. One run cannot say why. Phase 1 (31 runs with known outcomes, partly blind) is next, then the other
 three bases. Phase 2 is specified in a dated section before any of its runs trains. Section 8 gives what each outcome
 means; one passing pilot is not yet a result for the paper.
+
+## 15. Phase 1 on four bases, 17 December 2026
+
+Sections 1 to 14 are unchanged.
+
+**What was run.**
+- Sketch passes for InternVL3.5-2B, Qwen3-VL-2B and the 7B ran once each to completion: 4,930 units per base, 31
+  reference batches, all clipped.
+- Their units reproduce E0's base predictions. Binary log-odds have correlation 1.0, median difference 0.000 and
+  largest 0.25. Multiple-choice choices agree on at least 896 of 897 items. Coverage at 0.8 matches within 0.0003.
+- Forecasts came from `fc_driver.py forecast --phase 1 desc`, then one scoring per base (`fc_driver.py score`), in
+  `outputs/fc/<model>/score_summary.json`, `score_arms.csv` and `score_runs.csv`.
+- Rates are cw@0.8 in points, on arm means over seeds 0 to 2.
+
+**Phase 1 (section 5): fails on all four bases.**
+
+| base | FC1 k within 20% | FC2 direction | FC3 MAE (≤ 2.0) | FC4 MAE of no change / K law (oracle loss) / passes rival | pass |
+|---|---|---|---|---|---|
+| Qwen2.5-VL-3B (11 arms) | 6 of 11 | right in 11 of 11 moved arms | 4.13 | 5.98 / 3.33 / 3.10 | no |
+| InternVL3.5-2B (2 arms) | 0 of 2 | right (1 moved arm) | 5.75 | 7.46 / 2.53 / 4.30 | no |
+| Qwen3-VL-2B (2 arms) | 0 of 2 | wrong (C) | 12.46 | 8.15 / 4.86 / 6.05 | no |
+| Qwen2.5-VL-7B NF4 (2 arms) | 1 of 2 | right (1 moved arm) | 3.76 | 6.08 / 1.83 / 3.85 | no |
+
+FC2 is weak evidence: every moved 3B arm rose, so any forecast that rises passes it.
+
+**Where it fails.**
+- **The 10-epoch control fails on every base.**
+
+  | base | k forecast | k observed | cw forecast | cw observed |
+  |---|---|---|---|---|
+  | Qwen2.5-VL-3B | 1.31 | 2.91 | 9.98 | 22.62 |
+  | InternVL3.5-2B | 0.34 | 2.07 | 14.93 | 24.00 |
+  | Qwen3-VL-2B | 0.38 | 1.59 | 14.14 | 31.52 |
+  | Qwen2.5-VL-7B | 0.45 | 1.85 | 15.59 | 22.72 |
+
+- **Other large 3B misses:**
+  - PATH500: 4.22 against 13.07;
+  - S1000: 12.93 against 5.42;
+  - R3 (descriptive): 15.01 against 8.47.
+- **The 500-item, 2-epoch arms are closer, but not uniformly:**
+  - 7B R2: 12.00 against 11.62;
+  - 3B MIX500: 9.23 against 8.82;
+  - 3B LRB500: 17.66 against 16.78;
+  - 3B R2's three seeds: 14.22 against 10.45, a miss of 3.8 on the recipe whose fresh draw the pilot hit within 0.3;
+  - Qwen3-VL R2: forecast k −0.25 against 0.55.
+
+**Descriptive (section 7).**
+- **The epoch sweep.** On the 3B, the forecast stretch saturates while the observed one keeps growing. Forecast k by
+  epoch 1, 2, 3, 5, 7, 10 is 0.96, 1.44, 1.38, 1.45, 1.51, 1.54; observed k is 0.89, 1.27, 1.59, 2.05, 2.61, 2.81.
+  Forecast cw plateaus near 15% while observed cw reaches 23.7%. InternVL's EPGI does the same: forecast k 0.10, 0.70,
+  0.77, 0.93 against observed 0.42, 0.67, 1.57, 1.90.
+- **Training loss.** The forecast drives the training loss to nearly zero in every arm (0.00 to 0.31 at the last
+  epoch), against the logged 0.00 to 1.32.
+- **vscale off does not rescue it.** MAE is 3.66 (3B), 5.73, 12.6 and 4.45 points (`vscale_off_runs.csv`).
+
+**Reading (section 8).**
+- The pilot passed, but no base passes Phase 1. Section 8 then runs Phase 2 only on passing bases, which is none, so
+  no Phase 2 run trains and the track stops.
+- Training linearised around the untrained adapter fits its rows far too fast and then stops sharpening, while the
+  real models keep sharpening with revisits. The heavy-revisit stretch is therefore not a kernel-regime effect of the
+  untrained adapter. It needs dynamics the frozen-feature model lacks.
+- The pilot's close hit was not representative of the same recipe on other seeds.
+- This is a registered negative result. It is reported as such and adds no claim to the paper beyond it.

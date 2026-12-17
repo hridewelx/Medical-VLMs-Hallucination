@@ -1,6 +1,21 @@
 {
  "model": "qwen25vl_3b",
- "n_runs": 1,
+ "n_runs": 38,
+ "phase1": {
+  "k_within_20_share": 0.5454545454545454,
+  "k_ok": false,
+  "sign_ok": true,
+  "n_moved": 11,
+  "mae": 0.04132072671398515,
+  "mae_ok": false,
+  "baseline_mae": {
+   "no_change": 0.05978540810001485,
+   "k_law_oracle_loss": 0.033271347878089455,
+   "epochs_rival": 0.03104510969679509
+  },
+  "beats_baselines": false,
+  "pass": false
+ },
  "pilot": {
   "item_spearman": 0.4658321298527473,
   "k_pred": 1.2064943111294555,
