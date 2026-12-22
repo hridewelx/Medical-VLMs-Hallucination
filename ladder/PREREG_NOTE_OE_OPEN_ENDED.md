@@ -93,3 +93,46 @@ still needed.
 From `ladder/`: `py run_oe.py` (GPU; seven runs of 1,884 items, an estimated 2 to 4 hours in all). From the repository root:
 `py analysis_code/oe_analysis.py score`, then `sheet` and, after marking, `agree`. Tests: `ladder/tests/test_oe.py`,
 `analysis_code/tests/test_oe_analysis.py`.
+
+---
+
+## Results, 23 December 2026
+
+All seven runs finished (1,884 answers each, content hash as registered) before any result was read. The items, scoring and
+analysis code are unchanged since the registration commit. Numbers are in `ladder/outputs/oe/summary/`.
+
+**The hand check (section 4) is not done yet.** Until it is, both passes below rest on the automatic scoring alone. If
+agreement is below 90%, every result here is described as unreliable.
+
+| set | gate: at risk / empty | OE1: C minus R0, seeds 0, 1, 2 (limit 5.0) | OE2: CT error (limit 2.0) | own confidence / no change |
+|---|---|---|---|---|
+| `slake` | pass: 44.6% / 0.0% | **pass:** +14.6, +13.7, +15.4 | **pass:** 1.80 | 9.80 / 8.73 |
+| `vqarad` | pass: 63.3% / 0.2% | **pass:** +10.5, +10.5, +18.6 | **pass:** 1.71 | 9.34 / 6.99 |
+
+**Descriptive (section 6), no pass rule.** Percent of all items unless stated; C and R2 are means of three seeds.
+
+| | `slake` R0 | C | R2 | `vqarad` R0 | C | R2 |
+|---|---|---|---|---|---|---|
+| wrong with confidence at least 0.8 | 4.5 | 19.1 | 6.8 | 4.6 | 17.8 | 5.3 |
+| 95% interval of the rise |  | 12.6 to 16.5 | 1.0 to 3.6 |  | 11.1 to 15.2 | -0.7 to 2.1 |
+| accuracy, strict | 50.9 | 49.4 | 54.7 | 32.1 | 26.9 | 31.6 |
+| answers with confidence at least 0.8 | 36.3 | 61.0 | 42.7 | 15.5 | 35.8 | 17.1 |
+| of those, share wrong | 12.5 | 31.3 | 15.9 | 29.6 | 49.1 | 31.0 |
+| AUROC | 84.5 | 78.9 | 84.1 | 79.7 | 79.2 | 80.6 |
+| rate at the base's coverage | 4.5 | 8.7 | 4.6 | 4.6 | 6.1 | 4.6 |
+| rise, lenient scoring |  | +12.3 | +1.9 |  | +12.7 | +1.7 |
+| rise, sequence probability |  | +9.4 | +1.6 |  | +9.3 | +1.3 |
+
+**What limits the two passes.**
+- **CT passes with little room, and leans one way.** It predicts too low in all six C runs, by 1.1 to 5.3 points. The largest
+  miss is C seed 2 on `vqarad` (17.9 against 23.2). R2 seed 2 on `slake` misses the other way (6.7 against 3.6).
+- **On `slake` the rise is not only a shift in confidence.** At the base's coverage C still makes 8.7% confident errors
+  against 4.5%, so coverage matching removes 72% of the rise there and 89% on `vqarad`. AUROC falls by 5.6 points on `slake`.
+- **Accuracy is not constant on `vqarad`.** C loses 5.1 points, so "the same errors" does not describe that set exactly.
+- **R2's rise is small:** +2.3 points on `slake`, and +0.7 on `vqarad` with an interval that includes zero.
+
+**Check of the computation.** Separate code that reads the raw answers gives the same rise in every run. One run differed by a
+single item: an answer of "with" has no word to score, and the registered code gives such answers zero confidence.
+
+**Reading (section 7), subject to the hand check.** The shift also holds for short open-ended answers on both sets, and
+coverage transfer extends to them. Long free text is still untested.

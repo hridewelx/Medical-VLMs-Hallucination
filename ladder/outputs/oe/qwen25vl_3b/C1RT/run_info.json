@@ -1,0 +1,11 @@
+{
+  "rung": "C1RT",
+  "n_items": 1884,
+  "items_sha256": "f227c3e5917970d8732c052e686b4163f6717962f39349e6f5142e3723d9d22b",
+  "adapter": "E:\\medical-vlm-hallucination\\ladder\\outputs\\ladder\\qwen25vl_3b\\C1RT\\adapter",
+  "n_samples": 10,
+  "temperature": 1.0,
+  "max_new_tokens": 32,
+  "model": "Qwen/Qwen2.5-VL-3B-Instruct",
+  "gpu": "NVIDIA GeForce RTX 5070 Ti"
+}
