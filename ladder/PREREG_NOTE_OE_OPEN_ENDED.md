@@ -136,3 +136,19 @@ single item: an answer of "with" has no word to score, and the registered code g
 
 **Reading (section 7), subject to the hand check.** The shift also holds for short open-ended answers on both sets, and
 coverage transfer extends to them. Long free text is still untested.
+
+## Hand check, 23 December 2026
+
+**It passes: the author's marks agree with the strict score on 98 of 100 answers (limit 90).** The two passes above therefore
+stand as read. Marks by item id are in `ladder/outputs/oe/summary/handcheck_marks.csv`.
+
+- **Two marks were corrected after the first comparison with the score.** The author has no clinical training and had marked
+  "Transverse" for "axial" as different (H008, H038). They are two names for one plane. The check passes with or without the
+  correction.
+- **The two that remain** are "Left" for "left side" (H061) and "Right" for "right side" (H064), which the author left as marked.
+- **Scored wrong: 52 of 52 agree.** No answer counted as an error was judged to mean the same as its reference.
+- **Second pass, not registered.** An AI assistant judged all 100 rows before the key was opened and differed from the author's
+  original marks on those four rows only. It also wrote the scoring rules, so this is not independent evidence.
+- **Borderline rows.** Seven answers scored wrong are broader than the reference or close to it: H028, H046, H050, H073, H075,
+  H077 and H094, for example "Kidney" for "Left Kidney". If all seven counted as the same, agreement would be 91.
+- **Scope.** This checks the scoring against the reference answers. It does not check that the references are clinically right.
