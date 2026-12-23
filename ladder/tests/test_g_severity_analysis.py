@@ -14,7 +14,7 @@ pytestmark = pytest.mark.skipif(not (G.BASE_PRED.exists() and G.C_PRED.exists() 
 
 @pytest.fixture(scope="module")
 def key():
-    return pd.read_csv(G.OUT / "key.csv", dtype={"retest_of": str}, keep_default_na=False)
+    return A.shown_cards(pd.read_csv(G.OUT / "key.csv", dtype={"retest_of": str}, keep_default_na=False))
 
 
 def write_html_export(folder, key, packet, rater, rating_of):
@@ -31,6 +31,7 @@ def write_sheet(folder, key, packet, rater, rating_of):
     """The spreadsheet format (sheet_A.csv / sheet_B.csv filled in)."""
     sheet = pd.read_csv(G.OUT / f"sheet_{packet}.csv", dtype=str, keep_default_na=False)
     by_code = key.set_index("code")
+    sheet = sheet[sheet.code.isin(by_code.index)].copy()
     sheet["rating_1_2_3"] = [rating_of(by_code.loc[c]) for c in sheet.code]
     sheet.to_csv(folder / f"ratings_{packet}_{rater}.csv", index=False)
 
@@ -55,7 +56,7 @@ def test_extreme_split_gives_exact_numbers(tmp_path, key):
     assert sev["harmful_per_1000_base"]["point"] == 0.0
     # C: (135 x 0 + 607 x 1) / 3,471 x 1,000
     assert sev["harmful_per_1000_C"]["point"] == pytest.approx(607 / 3471 * 1000)
-    assert sev["n_S_shared_with_C"] == 97
+    assert sev["n_rated_S"] == sev["n_rated_N"] == 50 and 45 <= sev["n_S_shared_with_C"] <= 50
 
 
 def test_sheet_format_and_html_format_agree(tmp_path, key):
@@ -75,7 +76,7 @@ def test_cannot_rate_is_excluded_and_counted(tmp_path, key):
     x_codes = set(key[(key.packet == "A") & (key.stratum == "N")].code[:7])
     write_html_export(ret, key, "A", "AA", lambda r: "X" if r.code in x_codes else "2")
     summ = run(ret, tmp_path / "out")
-    assert summ["severity"]["n_rated_N"] == 93 and summ["severity"]["n_rated_S"] == 100
+    assert summ["severity"]["n_rated_N"] == 43 and summ["severity"]["n_rated_S"] == 50
     assert summ["reference_answer_looks_wrong_by_stratum"] == {"N": 7}
 
 
@@ -104,6 +105,25 @@ def test_retest_kappa_is_one_when_ratings_repeat(tmp_path, key):
     rel = pd.read_csv(tmp_path / "out" / "reliability.csv")
     intra = rel[rel.kind.str.startswith("intra")].iloc[0]
     assert intra.n_pairs == 20 and intra.kappa_qw == pytest.approx(1.0) and not intra.weak
+    assert intra.kappa_lo == pytest.approx(1.0) and intra.kappa_hi == pytest.approx(1.0)
+
+
+def test_kappa_interval_covers_the_estimate_and_handles_no_pairs():
+    rng = np.random.default_rng(4)
+    x = rng.integers(1, 4, 20)
+    y = np.where(rng.random(20) < 0.6, x, rng.integers(1, 4, 20))
+    lo, hi = A.kappa_ci(x, y, n_boot=1000)
+    assert lo < A.quadratic_kappa(x, y) < hi
+    assert np.isnan(A.kappa_ci([], [])).all()
+
+
+def test_cards_outside_the_hundred_are_rejected(tmp_path, key):
+    full = pd.read_csv(G.OUT / "key.csv", dtype={"retest_of": str}, keep_default_na=False)
+    ret = tmp_path / "returned"
+    ret.mkdir()
+    write_html_export(ret, full, "A", "AA", lambda r: "2")
+    with pytest.raises(SystemExit, match="not in the key"):
+        A.main(["--returned", str(ret), "--out", str(tmp_path / "out")])
 
 
 def test_quadratic_kappa_matches_hand_value():
@@ -123,7 +143,7 @@ def test_quadratic_kappa_matches_sklearn():
 def test_missing_ratings_stop_the_run(tmp_path, key):
     ret = tmp_path / "returned"
     ret.mkdir()
-    write_html_export(ret, key, "A", "AA", lambda r: "" if r.code == "A-001" else "2")
+    write_html_export(ret, key, "A", "AA", lambda r: "" if r.code == key.code[0] else "2")
     with pytest.raises(SystemExit, match="unrated"):
         A.main(["--returned", str(ret), "--out", str(tmp_path / "out")])
     assert A.main(["--returned", str(ret), "--out", str(tmp_path / "out"), "--allow-missing"]) == 0
@@ -132,7 +152,7 @@ def test_missing_ratings_stop_the_run(tmp_path, key):
 def test_bad_rating_value_is_rejected(tmp_path, key):
     ret = tmp_path / "returned"
     ret.mkdir()
-    write_html_export(ret, key, "A", "AA", lambda r: "4" if r.code == "A-002" else "2")
+    write_html_export(ret, key, "A", "AA", lambda r: "4" if r.code == key.code[1] else "2")
     with pytest.raises(SystemExit, match="1, 2, 3 or X"):
         A.main(["--returned", str(ret), "--out", str(tmp_path / "out")])
 

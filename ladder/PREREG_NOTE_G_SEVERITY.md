@@ -160,3 +160,40 @@ py g_severity_analysis.py --fallback
 
 Outputs go to `g_severity/results/`. The fallback tiers in the script are the ones proposed in section 6. If the supervisor
 changes them, the change gets its own dated note before any rating is seen.
+
+## 9. Addendum, 24 December 2026: 100 cards instead of 200, and one clinician
+
+No rating file had been returned when this section was written, and no rating had been seen. Sections 1 to 8 are unchanged. Where
+this section differs from them, this section applies.
+
+**Why.** The one clinician available said that 200 cards is too many. A short set that is finished is worth more than a long one
+that is abandoned.
+
+**The cards.**
+- Packet A now shows 100 of the 200 registered cards: 50 from S and 50 from N. The other 100 are not rated.
+- They were drawn by `pick_100` in `g_severity_packet.py`, seed 20261224, proportionally over the same tag × question-type cells.
+  The 20 retest cards are always included, so packet B, `key.csv` and both sheets are unchanged.
+- Card A-001 is left out, because a draft information sheet showed it as an example.
+- 48 of the 50 S cards are also confident errors of C. Section 5 uses these for C's rate per 1,000.
+- `g_severity/set_100.csv` lists the cards in display order, sha256
+  `c5e9b884a45323649a994c8f750ee46ebc932b7afb6469e09d165a8165a299b9`. `--check` now compares it too.
+
+**The page.** It shows one card at a time, in two parts of 50 with 25 cards per stratum each. A card must be answered before the
+next one appears, ratings are saved after every choice, and there is one download button. The start
+page keeps the registered wording of the scale, the question and the card description, and each card repeats the scale in short
+form. Raters see positions 1 to 100; the file they return holds the registered codes.
+
+**The analysis** is section 5 on these 100 cards, with the same quantities, bootstrap and fallback date. Two additions:
+- Each kappa gets a 95% percentile bootstrap interval over its pairs, 10,000 resamples. Twenty retest pairs measure it poorly, and
+  the interval shows that.
+- If only part 1 is back by 15 January, it is analysed with `--allow-missing`, and the paper says so.
+
+**What the smaller set costs.** Near a 50% harmful share, the 95% interval on N minus S is about ±20 points, against ±14 with 200
+cards. A true gap has to be about 28 points to be found with 80% power, against 20. The interval is reported either way, and a
+result that includes zero is not read as "no difference".
+
+**One rater.** Agreement between raters cannot be measured. The paper says that the ratings are one clinician's judgement and gives
+the retest agreement beside them. If a second clinician joins, they rate the same 100 cards and section 5's rules for two raters
+apply.
+
+**Open-ended answers are not rated.** This study covers the closed-ended battery only, and the paper says so.

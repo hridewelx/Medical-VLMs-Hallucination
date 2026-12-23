@@ -43,6 +43,34 @@ def test_draw_is_reproducible(built):
     assert built[2].reset_index(drop=True).equals(again[2].reset_index(drop=True))
 
 
+def test_the_hundred_cards(built):
+    items, retest = built[0], built[1]
+    s, alloc = G.pick_100(items, retest)
+    m = s.merge(items, on="code", validate="one_to_one")
+    assert len(m) == 100 and list(s.position) == list(range(1, 101))
+    assert (m.groupby(["part", "stratum"]).size() == 25).all()
+    assert set(retest.retest_of) <= set(s.code) and not set(G.SET_EXCLUDED) & set(s.code)
+    assert sum(alloc["S"].values()) == sum(alloc["N"].values()) == 50
+    for st in ("S", "N"):
+        half = items[items.stratum == st].groupby(["subtype", "question_type"]).size() / 2
+        got = m[m.stratum == st].groupby(["subtype", "question_type"]).size()
+        assert (got.reindex(half.index, fill_value=0) - half).abs().max() <= 1
+    assert G.pick_100(items, retest)[0].equals(s)
+    if (G.OUT / "set_100.csv").exists():
+        assert pd.read_csv(G.OUT / "set_100.csv").equals(s)
+
+
+def test_packet_shows_the_hundred_and_stays_blind(built, monkeypatch):
+    items, retest = built[0], built[1]
+    monkeypatch.setattr(G, "image_b64", lambda path: "IMG")
+    s = G.pick_100(items, retest)[0]
+    page = G.packet_html(s.merge(items, on="code"), "A", parts=2)
+    assert page.count('"code": "A-') == 100 and page.count(">Download my ratings</button>") == 1
+    assert "100 cards" in page and "2 parts of 50" in page and "%" + "DATA%" not in page
+    low = page.lower()
+    assert not any(w in low for w in ("stratum", "conf_norm", "qwen", "fine-tun", "slake|", "vqa-rad|"))
+
+
 def test_committed_key_matches(built):
     path = G.OUT / "key.csv"
     if not path.exists():

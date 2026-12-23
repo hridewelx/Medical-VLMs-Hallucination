@@ -14,6 +14,8 @@ Readings of the registration that the note leaves implicit (stated here so they 
   - "rating 3 alone" means an item rating of exactly 3; with two raters that needs both to rate 3.
   - a percentile bootstrap resamples items within each stratum; the C-shared share is recomputed inside each S resample.
   - kappa uses the three ordered categories 1, 2, 3 with quadratic weights; pairs with an X on either side are dropped.
+Since 24 December 2026 (section 9) packet A is the 100 cards of set_100.csv, and each kappa carries a bootstrap interval over
+its pairs.
 """
 from __future__ import annotations
 
@@ -91,8 +93,14 @@ def load_ratings(folder: Path, key: pd.DataFrame, allow_missing: bool) -> pd.Dat
     return df.merge(key, on=["code", "packet"], how="left", validate="many_to_one")
 
 
+def shown_cards(key: pd.DataFrame) -> pd.DataFrame:
+    """The key restricted to what raters see: the 100 cards of set_100.csv (section 9) and packet B."""
+    shown = set(pd.read_csv(G.OUT / "set_100.csv").code)
+    return key[(key.packet == "B") | key.code.isin(shown)].reset_index(drop=True)
+
+
 def shared_with_c(key: pd.DataFrame) -> set[str]:
-    """uids of S items that are also confident errors of C seed 0 (97 of the 100 sampled S items)."""
+    """uids of S items that are also confident errors of C seed 0 (97 of the 100 S items registered first)."""
     wc = set(G.confident_wrong(pd.read_csv(G.C_PRED)).uid)
     return set(key[(key.stratum == "S") & key.uid.isin(wc)].uid)
 
@@ -121,6 +129,17 @@ def quadratic_kappa(x, y, cats=(1, 2, 3)) -> float:
     w = np.array([[(i - j) ** 2 for j in range(k)] for i in range(k)]) / (k - 1) ** 2
     den = (w * exp).sum()
     return float(1 - (w * obs).sum() / den) if den > 0 else float("nan")
+
+
+def kappa_ci(x, y, n_boot: int = N_BOOT, seed: int = 0) -> tuple[float, float]:
+    """95% percentile bootstrap over rating pairs. Resamples where kappa is undefined (one category throughout) are left out."""
+    x, y = np.asarray(x, int), np.asarray(y, int)
+    if len(x) == 0:
+        return float("nan"), float("nan")
+    rng = np.random.default_rng(seed)
+    ks = [quadratic_kappa(x[i], y[i]) for i in rng.integers(0, len(x), (n_boot, len(x)))]
+    ks = [k for k in ks if k == k]
+    return tuple(float(v) for v in np.percentile(ks, [2.5, 97.5])) if ks else (float("nan"), float("nan"))
 
 
 def _stats(s_rat, s_shared, n_rat):
@@ -168,7 +187,9 @@ def reliability(r: pd.DataFrame) -> pd.DataFrame:
             pairs = b.assign(a_rating=b.retest_of.map(a.rating))
             pairs = pairs[pairs.rating.isin(["1", "2", "3"]) & pairs.a_rating.isin(["1", "2", "3"])]
             kap = quadratic_kappa(pairs.a_rating.astype(int), pairs.rating.astype(int))
+            lo, hi = kappa_ci(pairs.a_rating.astype(int), pairs.rating.astype(int))
             rows.append({"kind": "intra (A vs B retest)", "raters": rater, "n_pairs": len(pairs), "kappa_qw": kap,
+                         "kappa_lo": lo, "kappa_hi": hi,
                          "exact_agreement": float((pairs.a_rating == pairs.rating).mean()) if len(pairs) else np.nan,
                          "weak": bool(kap < WEAK_KAPPA) if kap == kap else None})
     raters = sorted(r[r.packet == "A"].rater.unique())
@@ -179,10 +200,12 @@ def reliability(r: pd.DataFrame) -> pd.DataFrame:
             both = pd.concat([a, b], axis=1, keys=["a", "b"], join="inner")
             both = both[both.a.isin(["1", "2", "3"]) & both.b.isin(["1", "2", "3"])]
             kap = quadratic_kappa(both.a.astype(int), both.b.astype(int))
+            lo, hi = kappa_ci(both.a.astype(int), both.b.astype(int))
             rows.append({"kind": "inter (packet A)", "raters": f"{ra}+{rb}", "n_pairs": len(both), "kappa_qw": kap,
+                         "kappa_lo": lo, "kappa_hi": hi,
                          "exact_agreement": float((both.a == both.b).mean()) if len(both) else np.nan,
                          "weak": bool(kap < WEAK_KAPPA) if kap == kap else None})
-    return pd.DataFrame(rows, columns=["kind", "raters", "n_pairs", "kappa_qw", "exact_agreement", "weak"])
+    return pd.DataFrame(rows, columns=["kind", "raters", "n_pairs", "kappa_qw", "kappa_lo", "kappa_hi", "exact_agreement", "weak"])
 
 
 def cannot_rate(r: pd.DataFrame) -> pd.DataFrame:
@@ -235,7 +258,7 @@ def main(argv=None):
         print(fb.to_string(index=False, float_format=lambda v: f"{v:.2f}"))
         return 0
 
-    key = pd.read_csv(G.OUT / "key.csv", dtype={"retest_of": str}, keep_default_na=False)
+    key = shown_cards(pd.read_csv(G.OUT / "key.csv", dtype={"retest_of": str}, keep_default_na=False))
     r = load_ratings(args.returned, key, args.allow_missing)
     items = item_ratings(r)
     sev = severity(items, shared_with_c(key))
