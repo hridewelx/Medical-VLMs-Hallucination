@@ -152,3 +152,26 @@ stand as read. Marks by item id are in `ladder/outputs/oe/summary/handcheck_mark
 - **Borderline rows.** Seven answers scored wrong are broader than the reference or close to it: H028, H046, H050, H073, H075,
   H077 and H094, for example "Kidney" for "Left Kidney". If all seven counted as the same, agreement would be 91.
 - **Scope.** This checks the scoring against the reference answers. It does not check that the references are clinically right.
+
+## Scoring review, 23 December 2026 (exploratory, not registered)
+
+**Why.** After the hand check, a search for an example found confident "errors" that are right answers the strict rule missed,
+for example "Male" for "man". The 100-row sample had caught none.
+
+**What.** An AI assistant read every distinct confident error of all seven runs (633 combinations of question, reference and
+answer), shuffled and without the model's name, and tagged each as right, debatable (broader, partial or arguable) or wrong. No
+clinician checked the tags. The registered scoring and results above are unchanged. Script: `analysis_code/oe_scoring_review.py`.
+
+| set | errors counted | R0 | C, mean | rise, mean (95% interval) | smallest seed |
+|---|---|---|---|---|---|
+| `slake` | as registered | 4.5 | 19.1 | 14.6 (12.6 to 16.5) | 13.7 |
+| | right answers removed | 4.5 | 18.9 | 14.3 (12.4 to 16.3) | 13.4 |
+| | debatable ones removed too | 2.3 | 12.2 | 9.9 (8.4 to 11.5) | 9.6 |
+| `vqarad` | as registered | 4.6 | 17.8 | 13.2 (11.1 to 15.2) | 10.5 |
+| | right answers removed | 1.5 | 13.6 | 12.1 (10.2 to 14.0) | 8.9 |
+| | debatable ones removed too | 1.0 | 9.5 | 8.5 (7.0 to 10.0) | 6.3 |
+
+- **OE1 holds under every reading:** each seed stays above 5 points on both sets.
+- **The strict rule is harsh on `vqarad`.** Two thirds of the base's 40 confident errors there are right answers, and 17 to 31% of C's.
+  The registered levels overstate the true rates, most of all for the base.
+- **OE2 was not re-read this way.** It needs the base's errors at every confidence, and only confident errors were reviewed.
