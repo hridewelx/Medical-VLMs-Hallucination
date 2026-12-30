@@ -1,16 +1,8 @@
-"""D1 smoke test: a few LoRA steps at batch 1 with gradient checkpointing, through the pilot's own wrap_lora. GPU.
+"""D1 smoke test: a few LoRA steps at batch 1, to check fit, memory and that only the language tower trains. GPU.
 
-  py smoke_lora_d1.py --model smolvlm2_2b [--steps 20] [--items 4] [--budget-gib 10.5]
+  py smoke_lora_d1.py --model internvl35_2b [--steps 20] [--items 4] [--budget-gib 10.5]
 
-What it checks: the model loads with E0's model-aware Runner loader (screen_d1.make_screen_runner), LoRA attaches to the
-language tower only (the pilot's real wrap_lora / lm_lora_targets), a forward and backward pass runs at batch 1, peak
-memory stays inside the budget, and the loss on a handful of cycled items goes down (memorization of those few items,
-not evidence of learning).
-What it does NOT check: the production training path. Batches come from build_batch below, not from the pilot's
-build_inputs/_template_inputs, and the loop below is not cmd_train (no accumulation or GradScaler); unlike production it
-also keeps the template's trailing newline in the supervised span. Production masking is unit-tested offline in
-ladder/tests/test_d2_wiring.py, and the pilot's non-Qwen load_base still needs one GPU dry run (d2_kind, image-token
-count) before D2 training. The adapter is never saved. The items are battery items; nothing is evaluated here.
+It uses its own batches, not the training path; dry_run_d2.py checks that.
 """
 from __future__ import annotations
 
@@ -25,8 +17,7 @@ sys.path.insert(0, str(HERE))
 from config import add_import_paths, setup  # noqa: E402
 from screen_d1 import OUT_ROOT, SUBSET_SEED, make_screen_runner, pick_subset  # noqa: E402
 
-# Module-name fragments of everything that is not the language tower. pilot/src/common.py's lm_lora_targets only
-# excludes names containing "visual", which is Qwen's vision tower; SmolVLM2 and InternVL name theirs differently.
+# Name fragments of everything outside the language tower.
 NON_LM_KEYS = ("vision", "visual", "image", "connector", "projector", "merger")
 
 
@@ -35,7 +26,7 @@ def is_non_lm(name):
 
 
 def build_batch(runner, it):
-    """Prompt plus gold answer through the model's own chat template; loss on the answer part only."""
+    """Prompt plus gold answer through the chat template; loss on the answer only."""
     img = runner.load_img(it)
     user = runner.user_msg(it)
     answer = {"role": "assistant", "content": [{"type": "text", "text": str(it["gold"])}]}
@@ -71,7 +62,7 @@ def main():
     import eval_rung
     from e0.config import MODEL_REGISTRY
     assert args.model in MODEL_REGISTRY, f"unknown model {args.model!r}; known: {sorted(MODEL_REGISTRY)}"
-    from src import cli as pilot_cli, common as pilot_common     # the pilot, imported from where it lives
+    from src import cli as pilot_cli, common as pilot_common  # the pilot
 
     ecfg, items, subs, man, img_paths, partial = eval_rung.load_battery(cfg, paths)
     ecand = dataclasses.replace(ecfg, model=args.model).validate()
@@ -95,7 +86,7 @@ def main():
             result["n_lora_targets"] = len(kept)
             return kept
 
-        pilot_cli.lm_lora_targets = lm_only_targets          # wrap_lora looks this name up in its own module; no file is patched
+        pilot_cli.lm_lora_targets = lm_only_targets  # wrap_lora looks this name up in its module
         model = pilot_cli.wrap_lora(runner.model, args.rank)
         stray = [n for n, p in model.named_parameters() if p.requires_grad and is_non_lm(n)]
         result["trainable_params"] = sum(p.numel() for p in model.parameters() if p.requires_grad)

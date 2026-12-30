@@ -1,4 +1,4 @@
-"""Lets every script run from anywhere: puts the project root on sys.path."""
+"""Puts the project root on sys.path."""
 import sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent

@@ -1,11 +1,7 @@
-"""D1 screen: zero-shot check of a candidate base model on a fixed subset of the frozen battery. GPU.
+"""D1 screen: zero-shot check of a candidate base model on 200 battery items. GPU. The rule is in D1_DECISION.md.
 
-  py screen_d1.py --model smolvlm2_2b --dry-run     # load, render one prompt, unload (cheap wiring check)
-  py screen_d1.py --model smolvlm2_2b               # evaluate the 200-item subset
-
-The battery, prompt, decoding and instruments are the production eval's own (eval_rung.load_battery and
-e0's Runner.greedy_item). No adapter is loaded and nothing is trained. The summary is a readout of the D1
-rule's quantities; the decision is made in D1_DECISION.md after the numbers are pasted back.
+  py screen_d1.py --model internvl35_2b --dry-run
+  py screen_d1.py --model internvl35_2b
 """
 from __future__ import annotations
 
@@ -27,15 +23,15 @@ from config import add_import_paths, setup  # noqa: E402
 
 OUT_ROOT = HERE / "outputs" / "screen_d1"
 SUBSET_SEED = 0
-# The D1 rule as written in the plan. These are readout thresholds, not a decision.
+# D1 readout thresholds
 GATE = dict(parseable_min=0.95, mean_conf_max=0.90, acc_margin_over_prior=0.03)
 CSV_FIELDS = ["uid", "question_type", "gold", "pred", "pred_c", "conf_norm", "parseable", "valid_mass", "text"]
 
 
-# ---- pure helpers (no torch, no GPU; covered by tests/test_screen_d1.py) -------------------------------------------------------
+# pure helpers
 
 def pick_subset(items, n=200, seed=SUBSET_SEED):
-    """Deterministic subset, independent of the order the loader returns the items in."""
+    """Deterministic subset, whatever order the items come in."""
     items_sorted = sorted(items, key=lambda it: it["uid"])
     assert 0 < n <= len(items_sorted), f"n={n} but the battery has {len(items_sorted)} items"
     return sorted(random.Random(seed).sample(items_sorted, n), key=lambda it: it["uid"])
@@ -46,7 +42,7 @@ def uids_digest(uids):
 
 
 def save_or_check_uids(subset, n, out_root=None):
-    """Write the subset's uids once. If the file exists the fresh draw must match it exactly, so every model sees the same items."""
+    """Write the subset's uids once; later draws must match them exactly."""
     out_root = Path(out_root) if out_root else OUT_ROOT
     path = out_root / f"uids_{n}_seed{SUBSET_SEED}.json"
     uids = [it["uid"] for it in subset]
@@ -66,7 +62,7 @@ def chance_of(it):
 
 
 def prior_of(it):
-    """Accuracy of an answer that never looks at the image: always 'no' on binary items (the battery's majority class), uniform on multiple choice."""
+    """Accuracy without the image: always 'no' on binary items, uniform on multiple choice."""
     if it["question_type"] == "binary":
         return float(str(it["gold"]).strip().lower() == "no")
     return 1.0 / len(it["options"])
@@ -78,22 +74,22 @@ def _mean(xs):
 
 
 def summarise(items, rows):
-    """items and rows are parallel lists: the battery item and Runner.greedy_item's dict for it."""
+    """items and rows are parallel: the battery item and greedy_item's dict for it."""
     n = len(rows)
     assert n == len(items) and n > 0, "need one result row per item"
     assert all(it["uid"] == r["uid"] for it, r in zip(items, rows)), "rows are not in item order"
     parseable = [r["pred"] is not None for r in rows]
-    finite = lambda c: c == c and not math.isinf(c)                      # noqa: E731  (NaN or inf conf is excluded and counted)
+    finite = lambda c: c == c and not math.isinf(c)  # noqa: E731
     conf_all = [r["conf_norm"] for r in rows if finite(r["conf_norm"])]
     conf_parse = [r["conf_norm"] for r, ok in zip(rows, parseable) if ok and finite(r["conf_norm"])]
     gold = [it["gold"] for it in items]
     m = dict(
         n=n,
         parseable_rate=sum(parseable) / n,
-        mean_constrained_conf=_mean(conf_parse),            # over parseable items, as the screen spec says
-        mean_constrained_conf_all=_mean(conf_all),          # over every item, which is what report_overall.csv's mean_conf is
+        mean_constrained_conf=_mean(conf_parse),  # parseable items
+        mean_constrained_conf_all=_mean(conf_all),  # every item, as report_overall.csv
         n_conf_not_finite=n - len(conf_all),
-        acc_strict=_mean(r["pred"] == g for r, g in zip(rows, gold)),                       # unparseable counts as wrong
+        acc_strict=_mean(r["pred"] == g for r, g in zip(rows, gold)),  # unparseable counts as wrong
         acc_parse_only=_mean(r["pred"] == g for r, g, ok in zip(rows, gold, parseable) if ok),
         acc_constrained=_mean(r["pred_c"] == g for r, g in zip(rows, gold)),
         chance=_mean(chance_of(it) for it in items),
@@ -117,16 +113,10 @@ def csv_rows(items, rows):
                    text=str(r["text"])[:60].replace("\n", "\\n"))
 
 
-# ---- runner (needs torch and the e0 package, so it is built on demand) ---------------------------------------------------------
+# runner
 
 def make_screen_runner():
-    """e0's Runner plus two optional registry keys. Both are inert for every model that does not set them.
-
-    call_kw  keyword arguments for the processor call, used to keep one global view per image (no tiling), so the number
-             of visual tokens stays comparable to Qwen's 256-token cap.
-    quant    'nf4' loads the weights in 4-bit through bitsandbytes. Only that path replaces Runner.load; every other
-             model goes through the production loader unchanged.
-    """
+    """E0's Runner plus two optional registry keys: call_kw (processor arguments, one view per image) and quant ('nf4')."""
     import torch
     from e0.model import Runner, choose_dtype, free_gpu, hf_token
 
@@ -162,12 +152,12 @@ def make_screen_runner():
             try:
                 self.model = M.from_pretrained(spec["hf"], quantization_config=qcfg, dtype=self.dtype, device_map={"": 0},
                                                attn_implementation=cfg.attn, **tok_kw)
-            except TypeError:   # older transformers call it torch_dtype
+            except TypeError:  # older transformers: torch_dtype
                 self.model = M.from_pretrained(spec["hf"], quantization_config=qcfg, torch_dtype=self.dtype, device_map={"": 0},
                                                attn_implementation=cfg.attn, **tok_kw)
             self.model.eval()
             self.tok = self.proc.tokenizer
-            self.eos = set()                                   # same EOS and answer-label setup as Runner.load
+            self.eos = set()  # as in Runner.load
             for t in ["<|im_end|>", "<|endoftext|>", "<end_of_turn>", "<eos>"]:
                 i = self.tok.convert_tokens_to_ids(t)
                 if isinstance(i, int) and i >= 0 and self.tok.convert_ids_to_tokens(i) == t:
@@ -208,8 +198,7 @@ def main():
     assert args.model in MODEL_REGISTRY, f"unknown model {args.model!r}; known: {sorted(MODEL_REGISTRY)}"
     spec = MODEL_REGISTRY[args.model]
 
-    # The battery goes through the production loader with the default (Qwen) config, which re-checks the hash.
-    # Only the Runner gets the candidate's config: E0's Paths would create an output folder per model name.
+    # The battery is loaded with the default config; only the Runner gets the candidate's.
     ecfg, items, subs, man, img_paths, partial = eval_rung.load_battery(cfg, paths)
     assert not partial
     ecand = dataclasses.replace(ecfg, model=args.model).validate()

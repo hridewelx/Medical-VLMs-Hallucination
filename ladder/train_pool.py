@@ -1,9 +1,6 @@
-"""Merge the public train splits into one pool, then dedup it against the frozen battery (images, then question text).
+"""Merge the public train splits into one pool and dedup it against the battery (images, then question text).
 
-  python train_pool.py --config configs/ladder.json
-
-Reads  <e0_out>/e0/battery_images.json and battery_items.json (written by e0_medvlm stages 2-3). Does not modify them.
-Writes <out>/ladder/pool/train_pool.jsonl, images/, pool_report.json.
+  python train_pool.py --config configs/ladder.json    # -> outputs/ladder/pool/
 """
 import hashlib
 import json
@@ -42,7 +39,7 @@ def main():
     add_import_paths(paths)
     import pool_sources
     from e0.battery import read_battery
-    # re-verifies the frozen hash from the saved battery files, so the pool is never deduped against a changed battery
+    # checks the frozen hash, so the pool is never deduped against a changed battery
     items, _, man = read_battery(SimpleNamespace(items=paths.battery_items, subsets=paths.e0_out / "e0" / "battery_subsets.json"))
     print(f"battery as loaded: {len(items)} items, {man['n_images']} images, items_sha256 {man['items_sha256']}")
     battery_hashes = json.load(open(paths.battery_images))

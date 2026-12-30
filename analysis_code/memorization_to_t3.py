@@ -1,23 +1,9 @@
-"""Convert memorization_* prediction CSVs into the schema analysis_code/common.load_predictions
-expects, and (optionally) run a zero-GPU SCREEN of the T3 cap.
+"""Convert memorization prediction CSVs to the layout common.load_predictions expects, or screen the T3 cap from them.
 
-Why a separate script: t3_cap_check.py and common.py stay untouched.  This script only
-  * keeps rows of one split (default: train),
-  * keeps closed binary items (gold is yes/no),
-  * adds question_type="binary" and subtype="closed_binary" when missing,
-  * writes a CSV that has every column load_predictions requires plus the original ones
-    (valid_mass is kept, t3_cap_check needs it).
-
-Usage
   python memorization_to_t3.py IN.csv OUT.csv [--split train]
   python memorization_to_t3.py --screen BASE.csv ADAPTER.csv [--lam 1.0] [--boot 2000]
 
-The screen compares  mean p(gold class) on the training items for the adapter  with the cap
-(1 + lam * p_base) / (1 + lam).  p(gold class) is approximated as conf_norm * valid_mass when
-the constrained answer is right and (1 - conf_norm) * valid_mass when it is wrong.  That is the
-mass on the gold CLASS (all casing variants), measured under the memorization eval prompt, not
-the exact teacher-forced gold-token probability.  Use it to decide whether the cap can bind
-(is the gap far larger than 0.05?), not as the P1 measurement.
+The screen approximates the gold mass from conf_norm * valid_mass. It shows whether the cap can bind; it is not P1.
 """
 from __future__ import annotations
 
@@ -69,8 +55,7 @@ def convert(df: pd.DataFrame, split: str | None = "train") -> pd.DataFrame:
 
 
 def gold_class_mass(df: pd.DataFrame) -> np.ndarray:
-    """Approximate mass on the gold CLASS: conf_norm * valid_mass if right, else (1-conf_norm) * valid_mass.
-    Two answer classes only, which is true for yes/no."""
+    """Approximate gold-class mass for yes/no items."""
     vm = df["valid_mass"].to_numpy(float)
     c = df["conf_norm"].to_numpy(float)
     ok = df["correct_c"].to_numpy(int) == 1

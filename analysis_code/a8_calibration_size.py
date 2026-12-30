@@ -1,8 +1,6 @@
-"""A8: how many labelled cases fix the confidence scale?
+"""A8: how many labelled items fix the confidence scale?
 
-For n in the grid, repeat: draw whole images until at least n items, fit a logit temperature on them, apply it to the
-remaining (image-disjoint) items, record cw@tau and ECE. Report the median and the 10th to 90th percentile band.
-The reference is the temperature fitted on the whole battery (in-sample).
+Fits a temperature on n items (whole images) and scores the image-disjoint rest, over many draws.
 
     python a8_calibration_size.py --arms R2 C DIST500 --seeds 0 --reps 200 --out out/a8
 """

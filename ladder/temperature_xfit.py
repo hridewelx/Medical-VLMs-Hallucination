@@ -1,27 +1,10 @@
-"""Cross-fitted temperature scaling on the primary instrument.
-
-For each run, two temperatures are fitted on one random half of the *images* and evaluated on the
-other half, over 100 image-half splits (fit and evaluate are always image-disjoint):
-
-  - T_nll: logit-space temperature minimising NLL (Guo-style for the yes/no items only; one pooled T
-    over all items).
-  - T_ece: the same one-parameter family with T chosen by direct ECE minimisation, kept as a
-    diagnostic.
-
-The instrument is `conf_norm` scored against `correct_c` by default (`--instrument` switches to the
-format-sensitive `conf_first` / `correct` for comparison only). Reported per run: mean fitted T,
-held-out scaled ECE and confident-wrong rate (both using T_nll), and held-out risk at 50% coverage.
-
-`T_full` is the full-sample NLL fit; `T_lo` / `T_hi` are its 95% percentile interval from 1,000
-bootstraps that resample *images* (not items) and refit T on each resample.
-
-Temperature scaling is strictly monotone, so `risk_at_coverage` cannot change. That is asserted on
-every split to 1e-9; a failure means the scaling was applied to the wrong items.
+"""Cross-fitted logit temperature scaling: fit on half of the images, score on the other half, 100 splits. CPU.
 
   python temperature_xfit.py --config configs/ladder_all.json [--instrument conf_norm|conf_first]
-                            [--extra-rungs S500 S500s1 S500s2 S1000 S1000s1 S1000s2]
+                            [--extra-rungs S500 S500s1 ...]
 
-Writes outputs/ladder/qwen25vl_3b/temperature_xfit_table.csv. CPU only.
+T_nll minimises NLL (one T over all items), T_ece binned ECE. T_full is the full-sample fit with a 95% image-bootstrap
+interval [T_lo, T_hi]. Risk at fixed coverage must not change under scaling; this is asserted.
 """
 import sys
 from pathlib import Path
@@ -48,12 +31,7 @@ def extra(ap):
 
 
 def image_bootstrap_T(conf, ok, keys, reps=BOOT_REPS, seed=0):
-    """95% percentile interval of the full-sample NLL temperature, resampling images.
-
-    The per-image NLL curve is computed once; each bootstrap draw is then a weighted sum of those
-    rows, so 1,000 refits cost about a second instead of a hundred. Row sums are proportional to
-    the mean NLL over the resampled items, so argmin is unchanged.
-    """
+    """95% image-bootstrap interval of the full-sample NLL temperature, from precomputed per-image NLL curves."""
     _, inv = np.unique(keys, return_inverse=True)
     temps, curves = nll_curves_by_group(conf, ok, inv)
     rng = np.random.default_rng(seed)
@@ -131,7 +109,7 @@ def main():
                      "risk50": round(float(np.mean(st[n]["risk50"])), 4)})
     tbl = pd.DataFrame(rows)
 
-    # full-sample invariance, independent of the split loop
+    # invariance on the full sample
     for n in names:
         before = risk_at_coverage(conf[n], ok[n], 0.50)
         T = fit_temperature(conf[n], ok[n], objective="nll")

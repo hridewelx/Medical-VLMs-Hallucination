@@ -1,24 +1,9 @@
-"""Regenerate every CPU table and check it against the copy on disk.
+"""Regenerate every CPU table from the committed predictions and compare it with the file on disk.
 
-The tables in this study are committed artefacts. This driver re-runs each generator from the
-existing predictions (no GPU, no model), compares the result byte-for-byte with the file that is
-already on disk, and restores that file if it differs. So a clean run proves the committed tables
-are reproducible from the committed predictions.
+  python reproduce_tables.py            # exit 1 on any mismatch; files are restored
+  python reproduce_tables.py --write    # keep the new files
 
-  python reproduce_tables.py            # regenerate in a scratch pass, diff, restore; exit 1 on any mismatch
-  python reproduce_tables.py --write    # regenerate and keep the new files
-
-When the working tree is clean, the on-disk copy is the committed copy, so the default mode is the
-"does this match the commit?" check. Run with `--write` first when you have deliberately changed a
-generator, then review the diff.
-
-Only the tables that exist are snapshotted; a generator that writes a new file is removed again in
-the default mode. A generator that fails is reported and the whole run exits nonzero.
-
-Two things are deliberately not covered. The MedVH tables (`outputs/medvh/`) are rebuilt from
-per-item results that are kept outside the repository under the data use agreement, so a fresh clone
-cannot regenerate them; `medvh_table.py` documents the steps. The figures are not covered because
-PDFs are not byte-reproducible.
+Not covered: MedVH tables (per-item data is outside the repository) and figures (PDFs are not byte-reproducible).
 """
 import argparse
 import filecmp
@@ -28,41 +13,35 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent          # ladder/
+HERE = Path(__file__).resolve().parent  # ladder/
 REPO = HERE.parent
 CONFIG = "ladder/configs/ladder_all.json"
-# Runs that the ladder config does not declare; needed by the temperature and pooled tables.
-# R3/R4, the RAD arms, the learning-rate arms and the distillation arm are extras too: the temperature
-# table covers every evaluated run, so omitting them would rebuild a shorter table.
+# Runs outside the ladder config. The temperature table covers every evaluated run.
 EXTRA_RUNGS = ["S500", "S500s1", "S500s2", "S1000", "S1000s1", "S1000s2",
                "R3", "R3s1", "R3s2", "R4", "R4s1", "R4s2",
                "RADB500", "RADB500s1", "RADB500s2", "RADC500", "RADC500s1", "RADC500s2",
                "LRA500", "LRA500s1", "LRA500s2", "LRB500", "LRB500s1", "LRB500s2",
                "DIST500", "DIST500s1", "DIST500s2",
                "DIST2000", "DIST2000s1", "DIST2000s2",
-               # seeds 3-4 extension (Rafe, 30 Nov to 1 Dec): five-seed intervals for the distillation arms and R3
+               # seeds 3-4 extension
                "R3s3", "R3s4", "DIST500s3", "DIST500s4", "DIST2000s3", "DIST2000s4",
                "MIX500", "MIX500s1", "MIX500s2", "PATH500", "PATH500s1", "PATH500s2",
-               # Step T (10 Dec): the arms of PREREG_ADDENDUM_2026-12.md. Same no-config path as DIST500 above:
-               # LPaths.rung(name) locates a rung by name, so a rung that ladder_all.json does not declare is fine.
+               # arms of PREREG_ADDENDUM_2026-12.md
                "DISTC", "DISTCs1", "DISTCs2",
                "EP1", "EP1s1", "EP1s2", "EP10", "EP10s1", "EP10s2",
                "DISTL025", "DISTL025s1", "DISTL025s2", "DISTL05", "DISTL05s1", "DISTL05s2",
                "DISTL2", "DISTL2s1", "DISTL2s2", "DISTL4", "DISTL4s1", "DISTL4s2",
                "M1", "M1s1", "M1s2",
-               # 12 Dec: the registered T4 weight and normaliser, class-level margin (PREREG_NOTE_M1REG_reading.md)
+               # PREREG_NOTE_M1REG_reading.md
                "M1REG", "M1REGs1", "M1REGs2",
                "LSA", "LSAs1", "LSAs2", "LSB", "LSBs1", "LSBs2",
-               # R2s3 and R2s4 have predictions on disk but R2s3/s4 are not in cfg.rungs, so they were never in the
-               # table either. They are not added here because this list is not the only place that decides; see the
-               # note in the Results section of PREREG_ADDENDUM_2026-12.md before extending the seed coverage.
+               # R2s3 and R2s4 are left out on purpose; see the Results section of PREREG_ADDENDUM_2026-12.md.
                ]
 
-# paired_stats.py's SEEDS carry seeds 3-4 of C and R2 (d4a5757, 8 Dec: five-seed pair tables). Those runs are not in
-# EXTRA_RUNGS, which also feeds temperature_xfit (whose committed table keeps them out), so only the pair tables get them.
+# Seeds 3-4 of C and R2 go into the pair tables only, not the temperature table.
 PAIRED_RUNGS = EXTRA_RUNGS + ["C3", "C4", "R2s3", "R2s4"]
 
-# (label, path relative to the repo root, command without the interpreter)
+# (label, path from the repo root, command)
 TABLES = [
     ("primary", "ladder/outputs/ladder/qwen25vl_3b/primary_table.csv",
      ["ladder/primary_table.py", "--config", CONFIG]),
@@ -80,7 +59,7 @@ TABLES = [
      ["ladder/temperature.py", "--config", CONFIG]),
     ("temperature_xfit", "ladder/outputs/ladder/qwen25vl_3b/temperature_xfit_table.csv",
      ["ladder/temperature_xfit.py", "--config", CONFIG, "--extra-rungs", *EXTRA_RUNGS]),
-    # One invocation writes both tables; the per-run table still covers only the ladder runs.
+    # writes both tables
     ("paired", "ladder/outputs/ladder/qwen25vl_3b/paired_table.csv",
      ["ladder/paired_stats.py", "--config", CONFIG, "--extra-rungs", *PAIRED_RUNGS,
       "--arms", "C", "R2", "S500", "S1000"]),
@@ -89,7 +68,7 @@ TABLES = [
       "--arms", "C", "R2", "S500", "S1000"]),
     ("compositions", "ladder/outputs/ladder/qwen25vl_3b/compositions.csv",
      ["ladder/composition_check.py"]),
-    # One invocation writes both memorization tables from the two committed prediction files.
+    # writes both memorization tables
     ("memorization_table", "ladder/outputs/ladder/qwen25vl_3b/memorization/memorization_table.csv",
      ["ladder/memorization_table.py", "--config", CONFIG]),
     ("memorization_gaps", "ladder/outputs/ladder/qwen25vl_3b/memorization/memorization_gaps.csv",
@@ -104,7 +83,7 @@ TABLES = [
      ["ladder/transplant_decomp.py"]),
     ("claims_holm", "ladder/outputs/ladder/qwen25vl_3b/claims_holm.csv",
      ["ladder/claims_holm.py"]),
-    # One invocation writes both Step T tables (per-seed summary with seed t-intervals, and the paired T4 comparison).
+    # writes both step T tables
     ("t_arms_summary", "ladder/outputs/ladder/qwen25vl_3b/t_arms_summary.csv",
      ["ladder/t_arms_summary.py", "--config", CONFIG]),
     ("t4_paired", "ladder/outputs/ladder/qwen25vl_3b/t4_paired.csv",
@@ -115,7 +94,7 @@ TABLES = [
      ["e0_medvlm/e0_paired_auroc.py"]),
 ]
 
-# Generators that write more than one table are run once; skip the duplicate command.
+# run a generator once even if it writes several tables
 SEEN = set()
 
 
@@ -143,7 +122,7 @@ def restore(paths, existed, scratch: Path):
 
 
 def first_diff(a: Path, b: Path) -> str:
-    """A short human-readable difference between two CSVs."""
+    """Short difference between two CSVs."""
     try:
         la = a.read_text(encoding="utf-8").splitlines()
         lb = b.read_text(encoding="utf-8").splitlines()
@@ -186,7 +165,7 @@ def main():
                 for r in owned:
                     failures.append((r, f"generator exited {proc.returncode}"))
                 continue
-            # Compare every table this command owns.
+            # every table this command writes
             for other_rel in owned:
                 dst, snap = REPO / other_rel, scratch / other_rel
                 if not dst.exists():

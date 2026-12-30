@@ -1,11 +1,9 @@
-"""E1: evaluate one run on OM7 (PREREG_NOTE_E1_OM7.md). GPU. Greedy pass and E0's report, as for the battery.
+"""E1: evaluate one run on the unexposed set, greedy pass only. GPU. Normally started by run_e1.py.
 
-  py eval_e1.py --config configs/ladder_all.json --rung R0      # the base model, no adapter
-  py eval_e1.py --config configs/ladder_all.json --rung CRT     # outputs/ladder/<model>/CRT/adapter
+  py eval_e1.py --config configs/ladder_all.json --rung R0     # base model
+  py eval_e1.py --config configs/ladder_all.json --rung CRT    # an adapter
 
-Normally run through run_e1.py, which starts one process per run. Writes outputs/e1/<model>/<rung>/: greedy.jsonl,
-predictions.csv, report_overall.csv, report_slices.csv, run_info.json and E0's figures. The greedy pass resumes from
-greedy.jsonl if a run is interrupted. Refuses an item file whose hash differs from e1_lib.EXPECT_ITEMS_SHA256.
+Writes outputs/e1/<model>/<rung>/ and resumes from greedy.jsonl.
 """
 import json
 import sys
@@ -52,7 +50,7 @@ def run_eval(rung, ecfg, runner, adapter, items, subs, sha, out_dir):
 
 def main(argv=None):
     cfg, paths, args = setup("Evaluate one run on OM7", extra, argv)
-    cfg.run_consistency = False; cfg.run_verbalised = False              # greedy only, as the A3 and T evaluations
+    cfg.run_consistency = False; cfg.run_verbalised = False  # greedy only
     add_import_paths(paths)
     from eval_rung import e0_config
     ecfg = e0_config(cfg, paths)

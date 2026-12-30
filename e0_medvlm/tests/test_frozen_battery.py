@@ -1,4 +1,4 @@
-"""Rebuilds the real battery from a MedHEval clone and checks the freeze hash. Skipped unless a clone is available.
+"""Rebuild the battery from a MedHEval clone and check its hash. Skipped without a clone.
 
   MEDHEVAL_DIR=/path/to/MedHEval python -m pytest tests/test_frozen_battery.py
 """

@@ -1,36 +1,19 @@
-"""Run rung jobs back to back, unattended, so the GPU does not wait for you.
+"""Run a list of jobs back to back.
 
-  py run_queue.py --jobs queue_scale.json                  # train + eval every job not yet evaluated
-  py run_queue.py --jobs queue_scale.json --greedy-only    # greedy conf_norm pass only (the primary instrument)
-  py run_queue.py --jobs queue_scale.json --eval-only      # re-evaluate existing adapters (e.g. add the sampling passes later)
+  py run_queue.py --jobs queue_scale.json                  # train and evaluate
+  py run_queue.py --jobs queue_scale.json --greedy-only    # greedy pass only
+  py run_queue.py --jobs queue_scale.json --eval-only      # re-evaluate existing adapters
   py run_queue.py --jobs queue_scale.json --dry-run
 
-Jobs file: a JSON list. kind "rung" (default) calls run_rung.py; kind "draw" calls train_draw.py; kind "distill" calls train_distill.py; kind "margin" calls train_margin.py; kind "labelsmooth" calls train_labelsmooth.py.
-A job may carry "extra": ["--skip-eval"] to train only (it is then skipped once its adapter weights exist).
-A "rung" job may carry "extra": ["--save-epochs", "1,2,5"] to keep checkpoints of that run (needs run_rung.py/train_rung.py that accept it).
+A jobs file is a JSON list. `kind` picks the script: rung (default), draw, distill, margin or labelsmooth.
   {"config": "configs/ladder_scale.json", "rung": "R3", "seed": 0}
   {"kind": "draw", "config": "configs/ladder_scale.json", "rung": "RADC500", "draw": "draws/RADC500.json", "seed": 0}
-A job with "checkpoint_epoch": N evaluates the checkpoint that train_rung.py --save-epochs wrote after epoch N of that rung
-(<rung>/checkpoints/ep<N>/adapter -> <rung>/checkpoints/ep<N>/eval). It never trains; it is skipped while that checkpoint is missing.
-  {"config": "configs/T2_ep10_ckpt.json", "rung": "EP10K", "seed": 0, "checkpoint_epoch": 2}
+  {"config": "configs/T2_ep10_ckpt.json", "rung": "EP10K", "seed": 0, "checkpoint_epoch": 2}    # evaluates a checkpoint
+`extra` passes flags on, e.g. ["--skip-eval"].
 
-Power cuts: just run the same command again. Finished jobs are skipped; a job that was trained but not
-fully evaluated resumes at evaluation only (no retraining); a job that was cut during training starts
-that job's training again (the pilot trainer writes no mid-run checkpoint, so that run is lost).
-
-Train and evaluate in separate processes. train_distill.py, train_margin.py and train_labelsmooth.py train inside
-their own process and, left alone, start eval_rung.py from it while the trained model is still on the GPU (the KL
-patch even keeps it alive through a reference cycle). On a 16 GiB card the evaluation then failed to load once
-(DISTL4s3, 14 December: CUDA out of memory). So for those kinds the queue passes --skip-eval to the trainer and starts
-eval_rung.py itself after the trainer has exited, which frees all of its GPU memory. run_rung.py already runs
-train_rung.py and eval_rung.py as separate processes. The trainers are unchanged, so their recorded script hashes stay
-valid; run directly, they still evaluate in-process.
-
-A job that fails is logged and the queue moves on. Create a file named STOP next to this script to stop
-cleanly between jobs. Every outcome is appended to queue_log.jsonl.
-
---greedy-only then a later --eval-only (without --greedy-only) relies on E0's passes being resume-safe
-(E0 README, stage 5). Try that on one rung before trusting it for all of them.
+Rerun the same command after a crash: finished jobs are skipped and trained ones resume at evaluation. A file named STOP in
+ladder/ stops between jobs. Outcomes go to queue_log.jsonl. Evaluation always runs in its own process, which frees the
+trainer's GPU memory.
 """
 import argparse
 import json
@@ -62,13 +45,13 @@ def evaluated(job):
 
 
 def trained(job):
-    """Training finished: train.json is written last, after the adapter is copied into place."""
+    """train.json is written last, so it marks finished training."""
     adapter, _ = rung_paths(job)
     return (adapter.parent / "train.json").exists() and (adapter / "adapter_model.safetensors").exists()
 
 
 def train_only(job):
-    """A job marked --skip-eval trains only: it is skipped once its adapter weights exist."""
+    """A --skip-eval job is done once its weights exist."""
     return "--skip-eval" in job.get("extra", [])
 
 
@@ -76,7 +59,7 @@ IN_PROCESS_TRAINERS = {"distill": "train_distill.py", "margin": "train_margin.py
 
 
 def split_eval(job):
-    """True when the queue must run this job's evaluation itself, in a new process, after training exits."""
+    """True when the queue must evaluate this job itself after training exits."""
     return job.get("kind", "rung") in IN_PROCESS_TRAINERS and not train_only(job) and "checkpoint_epoch" not in job
 
 
@@ -94,7 +77,7 @@ def command(job, a, eval_only=False, skip_smoke=True):
         return [sys.executable, str(ROOT / "train_draw.py"), *cfg, "--rung", job["rung"], "--draw", str(ROOT / job["draw"]), *seed]
     if kind in IN_PROCESS_TRAINERS:
         extra = job.get("extra", [])
-        skip = [] if "--skip-eval" in extra else ["--skip-eval"]      # evaluation runs after the trainer exits (main)
+        skip = [] if "--skip-eval" in extra else ["--skip-eval"]  # main() evaluates after the trainer exits
         return [sys.executable, str(ROOT / IN_PROCESS_TRAINERS[kind]), *cfg, "--rung", job["rung"], *seed, *skip, *extra]
     return [sys.executable, str(ROOT / "run_rung.py"), *cfg, "--rung", job["rung"], *seed, *job.get("extra", [])]
 
@@ -109,7 +92,7 @@ def main():
     jobs = json.load(open(ROOT / a.jobs))
     failed = []
     for job in jobs:
-        ckpt = "checkpoint_epoch" in job        # evaluates an intermediate-epoch checkpoint; never trains
+        ckpt = "checkpoint_epoch" in job  # evaluates a checkpoint, never trains
         tag = f"{job['rung']}{'@ep' + str(job['checkpoint_epoch']) if ckpt else ''} (seed {job.get('seed', '-')})"
         if (ROOT / "STOP").exists():
             print("STOP file found; stopping before", tag); break
@@ -129,7 +112,7 @@ def main():
             print("trained but not fully evaluated: resuming at evaluation only (no retraining):", tag)
         eval_only = a.eval_only or resume_eval
         cmd = command(job, a, eval_only=eval_only)
-        # in-process trainers: train with --skip-eval, then evaluate in a new process once the trainer has exited
+        # in-process trainers: evaluate in a new process
         then_eval = command(job, a, eval_only=True, skip_smoke=False) if (not eval_only and split_eval(job)) else None
         print("\n>>>", tag, "\n   ", " ".join(cmd), flush=True)
         if then_eval:

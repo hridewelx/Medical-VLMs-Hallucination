@@ -1,21 +1,10 @@
-"""T3-LS: matched-cap label smoothing. Copy to ladder/ next to train_distill.py. GPU. NOT RUN: written without access to the GPU,
-to torch, or to the pilot's tokenizer settings. Run the wiring check below before any real run.
+"""T3-LS: label smoothing at a fixed cap, Qwen-only version. It trained the committed Qwen LSA arms; ladder/ has the
+model-aware copy. GPU.
 
-Same structure as train_distill.py: it patches the pilot's wrap_lora so the returned model, while training, replaces the
-supervised-token cross-entropy by one whose ANSWER position (the first supervised token) has a soft target:
-gold token gets mass c, the remaining 1 - c is shared equally by the other valid answer tokens. All other supervised tokens
-(for example the end-of-turn token) keep the ordinary one-hot target. That is the label-smoothing analogue of the anchor,
-with the same cap at every item instead of a cap set by what the base model believed.
+During training the answer position gets a soft target: mass c on the gold token, 1 - c shared by the other valid answer
+tokens. Other supervised tokens keep the one-hot target.
 
   py train_labelsmooth.py --config configs/T3_LSA.json --rung LSA --seed 0 --cap 0.79
-  py train_labelsmooth.py --config configs/distill_smoke.json --rung LSSMOKE --seed 0 --set epochs=1 --skip-eval --cap 0.8   # wiring check
-
-WIRE-UP CHECKS before trusting a run:
-  1. The valid answer tokens must match the ones the evaluation uses for conf_norm. The default builds them from the tokenizer:
-     yes/no (with and without leading space, both cases) and the letters in --mc-letters. If eval_rung.py defines them differently,
-     edit build_valid_sets() to import that definition instead. A mismatch silently puts the leftover mass on the wrong tokens.
-  2. train.json gets a `label_smoothing` block with n_answer_rows. If it is 0 the soft target never ran and the script exits.
-  3. After training, check on the training items that the mean gold probability is close to --cap.
 """
 from __future__ import annotations
 
@@ -32,8 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def target_masses(gold_id, yes_ids, no_ids, letter_ids, c):
-    """Pure function. Returns {token_id: mass} for the answer position, or None if gold is not an answer token.
-    Gold gets c. The other valid answers share 1 - c equally. Variants of the gold answer itself get nothing."""
+    """{token_id: mass} for the answer position, or None if gold is not an answer token. Gold's own variants get nothing."""
     gold_id = int(gold_id)
     if gold_id in yes_ids:
         others = [i for i in no_ids if i not in yes_ids]
@@ -93,12 +81,12 @@ def install_smoothing(pilot_dir, cap, tokenizer_name, mc_letters):
             lab = labels[:, 1:]
             mask = lab != -100
             logits = out.logits[:, :-1].float()
-            logp = F.log_softmax(logits[mask], dim=-1)          # (n_tok, V)
-            gold = lab[mask]                                     # (n_tok,)
-            ce = -logp.gather(1, gold[:, None]).squeeze(1)       # ordinary per-token CE
-            # first supervised position of every sequence = the answer token
+            logp = F.log_softmax(logits[mask], dim=-1)
+            gold = lab[mask]
+            ce = -logp.gather(1, gold[:, None]).squeeze(1)  # per-token CE
+            # first supervised position = the answer token
             first = (mask.int().cumsum(1) == 1) & mask
-            first_rows = first[mask]                             # which of the n_tok rows are answer rows
+            first_rows = first[mask]  # rows that are answer rows
             row_loss = ce.clone()
             for r in torch.nonzero(first_rows).flatten().tolist():
                 m = target_masses(int(gold[r]), yes_ids, no_ids, letter_ids, cap)

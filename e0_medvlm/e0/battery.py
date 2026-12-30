@@ -12,13 +12,13 @@ from .config import EXPECT_ITEMS_SHA256, MEDHEVAL_SHA, SUBSET_SIZES
 from .parsers import norm_text
 
 SPEC_VERSION = "mmvishal-v1"
-PROMPT_BINARY = "{q}\nAnswer with a single word or short phrase."            # same prompt as the pilot
+PROMPT_BINARY = "{q}\nAnswer with a single word or short phrase."  # as in the pilot
 PROMPT_MC = "{q}\nOptions:\n{opts}\nAnswer with the letter of the correct option only."
-TYPE_NAMES = {"type_1": "anatomy", "type_2": "measurement", "type_3": "symptom", "type_4": "radiology"}  # ORDER ASSUMED from Table 3 column order (A, M, S, R); confirm in repo code
+TYPE_NAMES = {"type_1": "anatomy", "type_2": "measurement", "type_3": "symptom", "type_4": "radiology"}  # order assumed from MedHEval Table 3 (A, M, S, R)
 
 
 def parse_choices(s):
-    """Handles 'A: x, B: y', 'A. x, B. y', 'A) x, B) y'. Returns {'A': 'x', ...} or None if unparsable."""
+    """Parse 'A: x, B: y', 'A. x, B. y' or 'A) x, B) y' into {'A': 'x', ...}; None if unparsable."""
     parts = re.findall(r"(?:^|,\s*)([A-F])\s*[:.)]\s*(.*?)(?=,\s*[A-F]\s*[:.)]\s|\s*$)", s.strip(), flags=re.S)
     if len(parts) < 2:
         return None
@@ -29,7 +29,7 @@ def parse_choices(s):
 
 
 def build_items(raw):
-    """Apply the frozen inclusion rules. Returns (items, drops). Deterministic."""
+    """Apply the inclusion rules. Returns (items, drops)."""
     items, drops = [], collections.Counter()
     for r in raw:
         qt = r["question_type"]
@@ -68,7 +68,7 @@ def make_prompt(it):
 
 
 def nested_subsets(items, sizes=SUBSET_SIZES, seed=0):
-    """One seeded image order; each subset is a prefix of whole images, so C1k is inside B2k is inside the full battery."""
+    """Prefixes of one seeded image order, so the subsets are nested and hold whole images."""
     by_img = collections.defaultdict(list)
     for it in items: by_img[it["image_key"]].append(it["uid"])
     order = sorted(by_img)
@@ -96,7 +96,7 @@ def check_frozen(man):
         "Battery differs from the frozen v1 definition. Do not run E0 on a changed battery.")
 
 
-# stage 02: build from the MedHEval repo
+# stage 2: build from the MedHEval repo
 def build_and_freeze(cfg, paths):
     if not paths.medheval.exists():
         subprocess.run(["git", "clone", "-q", "https://github.com/Aofei-Chang/MedHEval", str(paths.medheval)], check=True)
@@ -121,9 +121,9 @@ def build_and_freeze(cfg, paths):
     return items, subs, man
 
 
-# later stages: reload what stage 02 wrote, and re-verify it
+# later stages: reload and verify
 def read_battery(paths):
-    """Returns (items, subs, manifest). Recomputes the hash from the saved items, so an edited file is caught."""
+    """Returns (items, subs, manifest). Recomputes the hash, so an edited file is caught."""
     assert paths.items.exists(), f"{paths.items} not found. Run scripts/02_build_battery.py first."
     items = json.load(open(paths.items))
     subs = {int(k): v for k, v in json.load(open(paths.subsets)).items()}

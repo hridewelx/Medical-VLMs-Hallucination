@@ -1,4 +1,4 @@
-"""Ladder config, paths, and the hook-up to the pilot and E0 code. Nothing here touches the GPU."""
+"""Ladder config, paths and imports of the pilot and E0 code. No GPU."""
 from __future__ import annotations
 
 import argparse
@@ -7,8 +7,8 @@ import sys
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent          # the ladder/ folder; relative paths in the config resolve against it
-# training seeds this stage accepts. 0-2 are the original three; 3-4 extend the same arms (U4).
+ROOT = Path(__file__).resolve().parent  # relative paths resolve against ladder/
+# 0-2 are the original seeds, 3-4 the extension
 SUPPORTED_SEEDS = (0, 1, 2, 3, 4)
 
 
@@ -17,27 +17,23 @@ def optimizer_steps(epochs: int, n_examples: int, accum: int) -> int:
 
 
 def r2_reference_steps() -> int:
-    """R2's committed optimizer-step count, read from configs/ladder_all.json.
-
-    The composition arms are matched to the same number of steps as R2; deriving it here keeps the
-    assertion honest if R2's size or epochs ever change.
-    """
+    """R2's optimizer-step count from configs/ladder_all.json; the composition arms must match it."""
     ref = json.load(open(ROOT / "configs" / "ladder_all.json"))
     return optimizer_steps(ref.get("epochs", 2), ref["rungs"]["R2"], ref.get("accum", 16))
 
 
 @dataclass
 class LadderConfig:
-    model: str = "qwen25vl_3b"          # a key of e0_medvlm/e0/config.py MODEL_REGISTRY; outputs go to outputs/ladder/<model>/
-    seed: int = 0                       # one seed in this stage
+    model: str = "qwen25vl_3b"  # key of MODEL_REGISTRY; also the output folder name
+    seed: int = 0
     rungs: dict = field(default_factory=lambda: {"R1": 100, "R2": 500})
-    # optimizer settings: the pilot's, identical for every rung (only the number of examples changes)
+    # optimizer settings: the pilot's, the same for every rung
     epochs: int = 2
     accum: int = 16
     lr: float = 1e-4
     rank: int = 16
     max_visual_tokens: int = 256
-    # eval: identical to E0
+    # eval: as in E0
     max_new_tokens: int = 8
     dtype: str = "auto"
     attn: str = "sdpa"
@@ -46,32 +42,26 @@ class LadderConfig:
     run_consistency: bool = True
     run_verbalised: bool = True
     smoke_n: int = 24
-    eval_limit: int = 0                 # >0: evaluate only this many evenly spaced battery items (wiring checks; the result is marked partial)
+    eval_limit: int = 0  # >0: evaluate that many battery items; the result is marked partial
     require_full_images: bool = True
     extra_image_roots: list = field(default_factory=list)
     # pool
     pool_sources: list = field(default_factory=lambda: ["vqa_rad", "slake", "pathvqa"])
-    # chosen, not derived: radiology share of every rung. 10% of R4 (10000) is 1000, which is half
-    # the radiology pool, so R4 keeps headroom and R5 can resample. Says nothing about radiology
-    # fine-tuning on its own; that claim needs the fixed-N composition arms.
+    # radiology share of every rung (chosen, so that R4 still has headroom)
     pool_ratio: dict = field(default_factory=lambda: {"SLAKE": 0.10})
-    # the composition arm: source -> fraction of every rung. None means "use pool_ratio", which is
-    # the ladder's historical mix. Fractions must sum to <= 1; the remainder comes from the other
-    # sources in pool proportion.
+    # source -> fraction of every rung, sum <= 1; the other sources fill the rest in pool proportion. None: pool_ratio.
     composition: dict | None = None
-    # explicit seed list for a config that will be run at several seeds; `seed` stays the seed of
-    # this invocation. None means the single-seed behaviour of the original ladder configs.
+    # seeds a config may be run at; None: `seed` only
     seeds: list | None = None
-    dhash_max_dist: int = 4             # near-duplicate image threshold (Hamming bits of the 64-bit dhash); 0 = exact dhash only
-    # where things live (relative paths resolve against ladder/)
+    dhash_max_dist: int = 4  # Hamming bits of the 64-bit dhash; 0 = exact only
+    # paths, relative to ladder/
     pilot_dir: str = "../pilot"
     e0_dir: str = "../e0_medvlm"
-    e0_out: str = "../e0_medvlm/outputs"    # E0 outputs: battery_*.json, qwen25vl_3b/ (R0)
+    e0_out: str = "../e0_medvlm/outputs"  # E0 outputs, including R0
     out_dir: str = "outputs"
 
     def validate(self):
-        # Fail on a mistyped model key at config load, not hours later at model load. e0/config.py imports no torch, so this
-        # is cheap; the path is the same one add_import_paths sets up later (setup() calls validate before add_import_paths).
+        # fail on a mistyped model key now, not at model load
         e0_dir = _res(self.e0_dir)
         assert e0_dir.exists(), f"{e0_dir} not found; set e0_dir in the config"
         if str(e0_dir) not in sys.path: sys.path.insert(0, str(e0_dir))
@@ -88,8 +78,7 @@ class LadderConfig:
             assert all(0 < float(f) <= 1 for f in comp.values()), f"composition fractions must be in (0, 1]: {comp}"
             assert sum(float(f) for f in comp.values()) <= 1 + 1e-9, f"composition fractions sum above 1: {comp}"
             assert all(s in {"SLAKE", "VQA-RAD", "PathVQA"} for s in comp), f"unknown source in composition: {comp}"
-        # The composition/scale arms are matched to R2's 63 optimizer steps. Derive that number
-        # from the committed R2 config rather than hardcoding it.
+        # composition arms must match R2's step count
         if set(self.rungs) & {"S500", "S1000"}:
             exp = optimizer_steps(self.epochs, max(self.rungs.values()), self.accum)
             ref = r2_reference_steps()
@@ -126,7 +115,7 @@ class LPaths:
 
 
 def add_import_paths(paths: LPaths):
-    """e0 (package `e0`) and the pilot (package `src`) are imported from where they live; nothing is copied."""
+    """Put `e0` and the pilot's `src` on sys.path."""
     for p in (paths.e0_dir, paths.pilot):
         assert p.exists(), f"{p} not found; set pilot_dir / e0_dir in the config"
         if str(p) not in sys.path: sys.path.insert(0, str(p))
@@ -139,7 +128,7 @@ def load_config(config_path=None, overrides=None) -> LadderConfig:
         try:
             data[k] = json.loads(v)
         except json.JSONDecodeError:
-            # windows paths are not valid JSON, so strip the quotes a shell added and keep the text
+            # windows paths are not valid JSON; keep the text
             data[k] = v[1:-1] if len(v) > 1 and v[0] == v[-1] and v[0] in "\"'" else v
     bad = set(data) - {f.name for f in fields(LadderConfig)}
     assert not bad, f"unknown config keys: {sorted(bad)}"

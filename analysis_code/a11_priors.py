@@ -1,11 +1,4 @@
-"""A11: priors baselines. How much accuracy can a prior reach without looking at the image?
-
-1. Always-yes and always-no accuracy on the binary items. Mixed-set prior baseline (binary: the better constant,
-   multiple-choice: mean chance) for the full battery and for a random screening subset (used by the D1 rule).
-2. A question-only classifier (TF-IDF + logistic regression) trained on the training pool, tested on the battery's binary items.
-
-The pool file is ladder/outputs/ladder/pool/train_pool.jsonl. Its field names are not known here, so the script looks for
-common names and prints the keys it found if it cannot pick them. Pass --q-field / --a-field to override.
+"""A11: accuracy that priors reach without the image (constant answers, and a question-only TF-IDF classifier).
 
     python a11_priors.py --pool ladder/outputs/ladder/pool/train_pool.jsonl --screen 200 --out out/a11
 """

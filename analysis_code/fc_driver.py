@@ -1,13 +1,10 @@
-"""FC driver: write forecasts from the sketches, then (separately) score them (PREREG_NOTE_FC_FORECAST.md).
+"""FC driver: write forecasts, then score them (ladder/PREREG_NOTE_FC_FORECAST.md).
 
-  py analysis_code/fc_driver.py forecast --model qwen25vl_3b --phase pilot     # reads no outcome of any run
+  py analysis_code/fc_driver.py forecast --model qwen25vl_3b --phase pilot
   py analysis_code/fc_driver.py forecast --model qwen25vl_3b --phase 1 desc
   py analysis_code/fc_driver.py score    --model qwen25vl_3b
 
-`forecast` reads the units (ladder/outputs/fc/<model>/), the plan (ladder/fc_plans/<model>.json), the pool, each run's
-schedule fields (epochs, lr, accum, seed from train.json; from the config when the run has not trained) and the base's
-committed predictions. It never reads a fine-tuned run's predictions or losses. `score` reads them, and only for
-runs whose forecast file already exists.
+`forecast` never reads a fine-tuned run's predictions or losses. `score` only scores runs that have a forecast file.
 """
 from __future__ import annotations
 
@@ -24,19 +21,19 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path.insert(0, str(HERE)); sys.path.insert(0, str(REPO / "ladder"))
 
-import fc_forecast as F                                                    # noqa: E402
-import k_sharpening as K                                                   # noqa: E402
-from common import binary_mask, cw_rate, signed_logit_yes, paired          # noqa: E402
+import fc_forecast as F  # noqa: E402
+import k_sharpening as K  # noqa: E402
+from common import binary_mask, cw_rate, signed_logit_yes, paired  # noqa: E402
 
 FC_OUT = REPO / "ladder" / "outputs" / "fc"
 PLANS = REPO / "ladder" / "fc_plans"
 SCHED_KEYS = ("epochs", "lr", "accum", "seed")
-NOISE_LIMIT = {"cw_ct": 0.005, "k": 0.05}          # sketch-noise rule (note section 4)
-PILOT_RHO, PILOT_K_TOL = 0.30, 0.30                 # pilot gate (note section 6)
+NOISE_LIMIT = {"cw_ct": 0.005, "k": 0.05}  # note, section 4
+PILOT_RHO, PILOT_K_TOL = 0.30, 0.30  # note, section 6
 
 
 def schedule_for(spec: dict, run_dir: Path) -> F.Schedule:
-    """From the run's train.json when it has trained (schedule fields only), else from its config."""
+    """Schedule fields from train.json if the run has trained, else from its config."""
     tj = run_dir / "train.json"
     if tj.exists():
         t = json.load(open(tj))

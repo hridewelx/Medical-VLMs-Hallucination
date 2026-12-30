@@ -1,4 +1,4 @@
-"""Stage 0: make sure the packages are right. Run this first, in its own process, before anything imports transformers."""
+"""Stage 0: check the packages, before anything imports transformers."""
 import importlib.metadata as md
 import os
 import subprocess
@@ -22,7 +22,7 @@ tv = ver("transformers")
 if tv is None or V.parse(tv) < V.parse("4.50"): need.append("transformers>=4.50")
 for p in ("accelerate", "huggingface_hub", "scikit-learn", "tqdm", "matplotlib", "pillow", "pandas"):
     if ver(p) is None: need.append(p)
-ta = ver("torchao")     # an old torchao clashes with newer peft/transformers imports
+ta = ver("torchao")  # an old torchao breaks peft/transformers imports
 if ta is not None and V.parse(ta) < V.parse("0.16"):
     subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "torchao"], check=True)
 if need:

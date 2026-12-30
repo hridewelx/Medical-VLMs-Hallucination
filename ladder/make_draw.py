@@ -1,19 +1,10 @@
-"""Build a fixed-N training draw from the radiology (SLAKE) slice of the pool. CPU only.
-
-Needs slake_meta.csv from pool_metadata.py. Writes draws/<name>.json: an explicit list of pool_ids plus
-the realised cell counts and two narrowness numbers (effective number of cells, top-1 share), so H2 can
-be read as a dose-response over narrowness as well as a two-arm contrast.
-
-  --strategy natural        random N from the SLAKE slice (what S500 already is)
-  --strategy stratified     N spread as evenly as possible over modality x location cells (the "balanced" arm)
-  --strategy concentrated   N taken from the most frequent cells first (the "all-common" arm)
-  --modality X-Ray          restrict to one modality first (the "single-modality skew" arm), then apply the strategy
+"""Build a fixed-size draw from the SLAKE slice of the pool. CPU. Needs slake_meta.csv from pool_metadata.py.
 
   py make_draw.py --name RADB500 --n 500 --strategy stratified   --seed 0
   py make_draw.py --name RADC500 --n 500 --strategy concentrated --seed 0
-  py make_draw.py --name RADX    --n <count from pool_metadata.py> --strategy natural --modality X-Ray --seed 0
 
-Train it with train_draw.py (same optimizer recipe; match the step count of the arm you compare against).
+Strategies: natural (random), stratified (even over modality x location cells), concentrated (most frequent cells first).
+--modality restricts the slice first. Writes draws/<name>.json for train_draw.py.
 """
 import argparse
 import csv
@@ -26,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 
 
 def allocate_even(sizes, n, rng):
-    """Water-filling: as even as possible, never above a cell's size. Returns {cell: count}."""
+    """As even as possible, never above a cell's size. Returns {cell: count}."""
     alloc = {c: 0 for c in sizes}
     remaining = n
     while remaining > 0:
@@ -44,7 +35,7 @@ def allocate_even(sizes, n, rng):
 
 
 def build(cells, n, strategy, rng):
-    """cells: {cell: [pool_id, ...]} -> list of pool_ids (length n)."""
+    """cells: {cell: [pool_id, ...]} -> list of n pool_ids."""
     for ids in cells.values():
         ids.sort()
     total = sum(len(v) for v in cells.values())

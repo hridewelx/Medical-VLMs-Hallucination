@@ -1,4 +1,4 @@
-"""Tests for the primary (constrained) calibration metrics. Pure numpy, no battery needed."""
+"""Tests for metrics_primary.py."""
 import numpy as np
 
 from metrics_primary import (apply_temperature, auroc, confident_wrong, ece,
@@ -14,12 +14,12 @@ def test_auroc_perfect_ranking():
 
 
 def test_auroc_ties_are_average_rank():
-    # all ties: every pair is half a win
+    # all ties
     assert auroc(np.full(6, 0.5), np.array([0, 1, 0, 1, 1, 0])) == 0.5
-    # one tied pair across the boundary: ranks 1,2 average 1.5
+    # one tied pair: ranks 1, 2 average 1.5
     conf = np.array([0.1, 0.5, 0.5, 0.9])
     correct = np.array([0, 0, 1, 1])
-    # positive ranks are 2.5 (tied) and 4.0 -> (6.5 - 3) / 4
+    # ranks 2.5 and 4.0 -> (6.5 - 3) / 4
     assert auroc(conf, correct) == 0.875
 
 
@@ -60,7 +60,7 @@ def test_fit_temperature_reduces_ece_on_an_overconfident_set():
     rng = np.random.default_rng(0)
     true_p = rng.uniform(0.05, 0.95, 4000)
     correct = (rng.uniform(size=4000) < true_p).astype(int)
-    conf = np.clip(true_p ** 0.35, 1e-6, 1 - 1e-6)   # pushed towards 1: overconfident
+    conf = np.clip(true_p ** 0.35, 1e-6, 1 - 1e-6)  # overconfident
     T = fit_temperature(conf, correct, objective="nll")
     assert T > 1.0
     assert ece(apply_temperature(conf, T), correct) < ece(conf, correct)
@@ -83,7 +83,7 @@ def test_fast_temperature_matches_reference_grid():
 
 
 def test_nll_curves_reweight_exactly():
-    """Reweighting per-image NLL rows must reproduce a full refit on the resampled items."""
+    """Reweighted per-image NLL rows reproduce a full refit."""
     rng = np.random.default_rng(3)
     n = 240
     conf = rng.beta(4, 2, size=n)

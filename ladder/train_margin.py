@@ -1,17 +1,9 @@
-"""T4/M1 entry point: one-sided margin penalty at the answer position. GPU. NOT RUN yet.
-Canonical location: ladder/train_margin.py (delete analysis_code/train_margin.py). The logic lives in ladder/m1/;
-read ladder/m1/README.md first. This file only parses the CLI, runs the trainer, and writes the result.
+"""M1: train with the one-sided margin penalty at the answer position. GPU. The logic is in m1/ (see m1/README.md).
 
   py train_margin.py --config configs/T4_m1.json --rung M1 --seed 0
-  py train_margin.py --config configs/distill_smoke.json --rung M1SMOKE --seed 0 --set epochs=1 --skip-eval
-A queue config that passes --margin-weight overrides DEFAULT_WEIGHT.
-
-Defaults are the M1 arm (class-level margin, penalty per supervised token, weight 0.10; PREREG_NOTE_M1_class_margin.md).
-M1REG is the registered weight and normaliser of PREREG_ADDENDUM_2026-12.md (weight 1.0, mean over answer rows) with the
-margin read at class level, as fixed in PREREG_NOTE_M1REG_reading.md. The token level cannot run on these labels: the base
-writes `Yes`/`No`, most labels write `yes`/`no`, and penalty_term refuses such rows (see that note, section 3).
-
   py train_margin.py --config configs/T4_m1reg.json --rung M1REG --seed 0 --margin-weight 1.0 --margin-level class --margin-norm row
+
+Defaults are the M1 arm (PREREG_NOTE_M1_class_margin.md). M1REG is fixed in PREREG_NOTE_M1REG_reading.md.
 """
 from __future__ import annotations
 
@@ -25,11 +17,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from m1 import install_margin, margin_block, suspect_skips        # noqa: E402
-from m1.legacy import build_valid_sets, other_answers             # noqa: E402,F401  (old imports keep working)
-from m1.margin import margin_penalty                              # noqa: E402,F401  (old imports keep working)
+from m1 import install_margin, margin_block, suspect_skips  # noqa: E402
+from m1.legacy import build_valid_sets, other_answers  # noqa: E402,F401  (old imports keep working)
+from m1.margin import margin_penalty  # noqa: E402,F401  (old imports keep working)
 
-DEFAULT_WEIGHT = 0.10   # matched-mean-confidence weight, pinned in the dated prereg note; one value, no sweep
+DEFAULT_WEIGHT = 0.10  # pinned in PREREG_NOTE_M1_class_margin.md
 
 
 def main():

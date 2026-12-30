@@ -1,20 +1,10 @@
-"""Base-anchored distillation arm (see the distillation prereg addendum). GPU.
+"""Base-anchored distillation: the pilot's training plus kl_weight * KL(base || student) on the answer tokens. GPU.
 
-Plain LoRA training is the pilot's own cmd_train, run exactly as train_rung.py runs it. This script only changes
-one thing: the model returned by the pilot's wrap_lora gets a forward that, during training, adds
+  py train_distill.py --config configs/distill.json --rung DIST500 --seed 0
+  py train_distill.py --config configs/distill_smoke.json --rung DISTSMOKE --seed 0 --set epochs=1 --skip-eval
 
-    kl_weight * KL( softmax(base logits) || softmax(student logits) )     on the supervised answer tokens
-
-where the "base" teacher is the SAME network with the LoRA adapter disabled (no second copy in memory; this is the
-mode the pilot measured at 8.82 GB, 1.34x train time). Everything else (data draw, seeding, schedule, loss masking,
-LoRA setup) is unchanged, so the rung's draw is identical to the plain-LoRA rung of the same size and seed.
-pilot/src/cli.py and common.py are not modified, so the recorded pilot_src fingerprints stay valid.
-
-  py train_distill.py --config configs/distill.json --rung DIST500 --seed 0           # train, then full evaluation
-  py train_distill.py --config configs/distill_smoke.json --rung DISTSMOKE --seed 0 --set epochs=1 --skip-eval   # wiring check
-
-One weight only (1.0, the pilot's default; no sweep). train.json gets a `distill` block with the weight and the
-mean KL to the base measured during training: a mean KL of about 0 would mean the penalty never mattered.
+The teacher is the same network with the adapter off. The draw and schedule equal the plain rung's. train.json gets a
+`distill` block with the weight and the mean KL.
 """
 from __future__ import annotations
 
@@ -31,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 
 def split_args(argv):
-    """-> (own, rest): own = {kl_weight, skip_eval}; rest = everything train_rung.py / eval_rung.py understand."""
+    """-> (own flags, the rest for train_rung.py / eval_rung.py)."""
     ap = argparse.ArgumentParser(add_help=False)
     ap.add_argument("--kl-weight", type=float, default=1.0)
     ap.add_argument("--skip-eval", action="store_true")
@@ -40,7 +30,7 @@ def split_args(argv):
 
 
 def install_kl(pilot_dir, weight):
-    """Patch the pilot's wrap_lora so the returned model adds the KL-to-base term while training. Returns stats."""
+    """Patch the pilot's wrap_lora to add the KL term while training. Returns the stats."""
     import torch
     import torch.nn.functional as F
     sys.path.insert(0, str(pilot_dir))
@@ -49,7 +39,7 @@ def install_kl(pilot_dir, weight):
     original = pilot_cli.wrap_lora
     stats = {"kl_sum": 0.0, "kl_n": 0}
 
-    def wrap_with_kl(*wargs, **wkw):                 # accept whatever signature the pilot calls it with
+    def wrap_with_kl(*wargs, **wkw):  # whatever signature the pilot uses
         pm = original(*wargs, **wkw)
         fwd = pm.forward
 
@@ -82,14 +72,14 @@ def main():
     own, rest = split_args(sys.argv[1:])
     from config import SUPPORTED_SEEDS, setup
 
-    def extra(ap):                                   # same arguments train_rung.py declares, so setup() accepts them
+    def extra(ap):  # train_rung.py's arguments, so setup() accepts them
         ap.add_argument("--rung", required=True)
         ap.add_argument("--seed", type=int)
         ap.add_argument("--keep-adapter", action=argparse.BooleanOptionalAction, default=True)
 
     sys.argv = [sys.argv[0], *rest]
     cfg, paths, args = setup("Distillation arm", extra)
-    if args.seed is not None:                        # same rule as train_rung.py / eval_rung.py
+    if args.seed is not None:  # as train_rung.py
         if cfg.seeds is not None:
             assert args.seed in cfg.seeds, f"--seed {args.seed} not in config seeds {cfg.seeds}"
         assert args.seed in SUPPORTED_SEEDS, f"seeds are {SUPPORTED_SEEDS} only"
@@ -97,7 +87,7 @@ def main():
     stats = install_kl(paths.pilot, own.kl_weight)
     print(f"distillation: kl_weight {own.kl_weight}, teacher = adapter off (same network)")
     sys.argv = [str(ROOT / "train_rung.py"), *rest]
-    runpy.run_path(str(ROOT / "train_rung.py"), run_name="__main__")      # the unchanged training stage
+    runpy.run_path(str(ROOT / "train_rung.py"), run_name="__main__")  # the unchanged training stage
 
     rung_dir = paths.rung(args.rung)[0]
     tj = Path(rung_dir) / "train.json"

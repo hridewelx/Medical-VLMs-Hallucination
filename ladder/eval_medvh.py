@@ -1,16 +1,9 @@
-"""Evaluate R0 (stock model) or adapters on the frozen MedVH multiple-choice items. GPU.
+"""Evaluate R0 or adapters on the frozen MedVH multiple-choice items. GPU, one process per rung, resume-safe.
 
-Same instrument as the battery runs: Runner.greedy_item (constrained answer-letter mass, conf_norm), resume-safe
-JSONL. One process per rung (loading is isolated, GPU memory is released between rungs).
+  py eval_medvh.py --config configs/ladder_scale.json --items-dir <data>/medvh_items --rungs R0 R2 R2s1 R2s2
+  py eval_medvh.py ... --rungs R2 --limit 40
 
-  py eval_medvh.py --config configs/ladder_scale.json --items-dir <data>\\medvh_items --rungs R0 R2 R2s1 R2s2
-  py eval_medvh.py ... --rungs R2 --limit 40        # wiring check on 40 items, written to results/R2_partial
-
-R0 means the stock model (no adapter). Any other name is a rung whose adapter exists under outputs/ladder/<model>/<rung>.
-
-DATA USE AGREEMENT: per-item results hold the benchmark's answer letters, so they are written next to the items
-(results/<rung>/, inside the ignored data folder), never into the repository. Only aggregate tables (medvh_table.py)
-go into the repo. The items file is re-hashed against the committed manifest before anything runs.
+DATA USE AGREEMENT: per-item results stay next to the items, outside the repository. Only aggregates are committed.
 """
 from __future__ import annotations
 
@@ -50,7 +43,7 @@ def load_items(items_dir, make_prompt):
 
 
 def evaluate(runner, items, out_dir, run_pass):
-    """Greedy pass (resume-safe) then a per-item CSV. Returns the number of correct items."""
+    """Greedy pass, then a per-item CSV. Returns the number of correct items."""
     out_dir.mkdir(parents=True, exist_ok=True)
     G = run_pass(out_dir / "greedy.jsonl", items, runner.greedy_item)
     rows = []
@@ -67,7 +60,7 @@ def evaluate(runner, items, out_dir, run_pass):
 def main():
     cfg, paths, args = setup("Evaluate R0/adapters on the frozen MedVH items", extra)
     items_dir = Path(args.items_dir)
-    if not args.one:                                    # parent: one child process per rung
+    if not args.one:  # parent: one child process per rung
         fwd = (["--config", args.config] if args.config else []) + [x for kv in args.set for x in ("--set", kv)]
         for rung in args.rungs:
             tag = f"{rung}_partial" if args.limit else rung

@@ -1,15 +1,9 @@
-"""CM: label-free recalibration by matching the base model's coverage, as registered in ladder/PREREG_NOTE_CM_COVERAGE_MATCH.md.
+"""CM: label-free recalibration by matching the base's coverage (ladder/PREREG_NOTE_CM_COVERAGE_MATCH.md).
 
-    python analysis_code/cm_coverage_match.py
+The threshold t_f gives the fine-tuned model the base's share of confident answers. It is set on one image fold and
+applied to the other. Labels only score the result.
 
-Run from the repository root. Outputs go to ladder/outputs/cm/.
-
-The method (note, section 2). On unlabelled items U:
-  c_b = share of base confidences >= tau;  m = round(c_b * |U|);  t_f = m-th largest fine-tuned confidence on U.
-  An evaluation item is confident if its fine-tuned confidence is >= t_f. The same decisions as a map of confidences are the
-  logit shift conf' = sigmoid(logit(conf) - logit(t_f) + logit(tau)), used only for ECE.
-  Two image folds (fold = sha256(image_key) mod 2, as in P4): t_f is set on one fold and applied to the other.
-No gold label is used to set t_f. Labels are used only to score the result.
+    python analysis_code/cm_coverage_match.py    # from the repository root -> ladder/outputs/cm/
 """
 from __future__ import annotations
 
@@ -30,7 +24,7 @@ from common import CLIP, apply_temperature, binary_mask, cw_rate, ece, fit_tempe
 
 TAU = 0.8
 SECONDARY_TAUS = (0.7, 0.9)
-MIN_RISE = 0.02                       # eligibility: seed-mean cw@0.8 rise of at least 2.0 points
+MIN_RISE = 0.02  # smallest seed-mean cw@0.8 rise that is eligible
 CM1_SHARE, CM1_MIN_A, CM2_MIN_A = 0.70, 7, 6
 SET_A = {"R3": 5, "R4": 3, "S500": 3, "MIX500": 3, "PATH500": 3, "RADB500": 3, "RADC500": 3, "LRB500": 3}
 SET_A_NOT = {"R1": 3, "S1000": 3, "LRA500": 3}
@@ -44,10 +38,9 @@ class Paths(K.Paths):
     out: Path = Path("ladder/outputs/cm")
 
 
-# ----------------------------------------------------------------------------- the method
+# the method
 def matched_threshold(conf_b_u, conf_f_u, tau: float = TAU, c_b: float | None = None) -> float:
-    """t_f: the m-th largest fine-tuned confidence on U, with m = round(c_b |U|) (half up). c_b defaults to the base's own
-    coverage on U; pass c_b to use a coverage measured elsewhere (secondary 5). Returns +inf when m = 0."""
+    """t_f: the round(c_b * |U|)-th largest fine-tuned confidence on U; +inf when that is 0. c_b defaults to the base's coverage on U."""
     conf_f_u = np.asarray(conf_f_u, float)
     if c_b is None:
         c_b = float(np.mean(np.asarray(conf_b_u, float) >= tau))
@@ -58,7 +51,7 @@ def matched_threshold(conf_b_u, conf_f_u, tau: float = TAU, c_b: float | None = 
 
 
 def logit_shift(conf, t_f: float, tau: float = TAU) -> np.ndarray:
-    """The monotone map with the same decisions as conf >= t_f: sigmoid(logit(conf) - logit(t_f) + logit(tau))."""
+    """Logit shift that makes the same decisions as conf >= t_f."""
     conf = np.clip(np.asarray(conf, float), CLIP, 1 - CLIP)
     if not np.isfinite(t_f):
         return np.zeros_like(conf)
@@ -71,8 +64,7 @@ def _bern_kl(p, q) -> np.ndarray:
 
 
 def daca_style_temperature(conf_b, conf_f, agree) -> float:
-    """One temperature minimizing mean KL(Bernoulli(conf_b) || Bernoulli(sigmoid(logit(conf_f) / T))) over agreement items.
-    An approximation of DACA (Luo et al. 2025): only the chosen answer's confidence is stored."""
+    """One temperature minimising KL to the base on items where both agree. Approximates DACA (Luo et al. 2025)."""
     agree = np.asarray(agree, bool)
     if not agree.any():
         return 1.0
@@ -83,7 +75,7 @@ def daca_style_temperature(conf_b, conf_f, agree) -> float:
 
 
 def cm_fix(base: pd.DataFrame, ft: pd.DataFrame, tau: float = TAU, c_b: float | None = None) -> dict:
-    """CM and its comparators on two image folds, for one fine-tuned run against its base on the same items."""
+    """CM and its comparators on two image folds, for one run against its base."""
     m = paired(base, ft)
     fold = K.fold_of(m.image_key)
     cb, wb = m.conf_norm_b.to_numpy(float), 1 - m.correct_c_b.to_numpy(int)
@@ -123,7 +115,7 @@ def cm_fix(base: pd.DataFrame, ft: pd.DataFrame, tau: float = TAU, c_b: float | 
     return out
 
 
-# ----------------------------------------------------------------------------- tables and verdicts
+# tables and verdicts
 def summarize(runs: pd.DataFrame, keys=("set", "model", "arm")) -> pd.DataFrame:
     keys = [k for k in keys if k in runs.columns]
     cols = ["cw_base", "cw_ft", "cw_cm", "cw_daca", "cw_ts_labelled", "cw_kdiv", "floor", "coverage_base", "coverage_ft",
@@ -156,7 +148,7 @@ def eligibility(rises: dict) -> list[str]:
     return [a for a, r in rises.items() if r >= MIN_RISE]
 
 
-# ----------------------------------------------------------------------------- loading the registered sets
+# loading the registered sets
 def set_a_runs(P: Paths, arms: dict, tau=TAU, c_b=None, label="A") -> pd.DataFrame:
     base = K.base_preds(P)
     rows = []
@@ -179,7 +171,7 @@ def set_b_runs(P: Paths, arms: dict, tau=TAU, c_b=None, label="B") -> pd.DataFra
 
 
 def check_eligibility(P: Paths) -> dict:
-    """Recompute the registered eligibility from cw values and stop if it differs from the note's table."""
+    """Stop if the registered eligibility no longer follows from the cw values."""
     base = K.base_preds(P)
     cw_b = cw_rate(base.conf_norm, base.correct_c)
     ra = {arm: float(np.mean([cw_rate(d.conf_norm, d.correct_c) for d in
@@ -196,7 +188,7 @@ def check_eligibility(P: Paths) -> dict:
 
 
 def exploratory_runs(P: Paths) -> pd.DataFrame:
-    """Secondary 4: runs whose floor or slope was already seen. Missing runs are skipped and listed."""
+    """Secondary 4: runs already seen at registration. Missing runs are listed."""
     rows, missing, bases = [], [], {}
 
     def base_of(key, load):
@@ -240,11 +232,11 @@ def run(P: Paths) -> dict:
     a, b = set_a_runs(P, SET_A), set_b_runs(P, SET_B)
     arms_a, arms_b = summarize(a), summarize(b)
     out = {"CM1": cm1_verdict(arms_a, arms_b), "CM2": cm2_verdict(arms_a), "eligibility": elig}
-    # secondary 2: other thresholds, each matched at its own tau
+    # secondary 2: other thresholds
     sec2 = []
     for t in SECONDARY_TAUS:
         sec2.append(summarize(pd.concat([set_a_runs(P, SET_A, tau=t), set_b_runs(P, SET_B, tau=t)])).assign(tau=t))
-    # secondary 5: the base coverage measured on the other dataset
+    # secondary 5: base coverage from the other dataset
     bat_cov = float(np.mean(K.base_preds(P).conf_norm >= TAU))
     om7_cov = float(np.mean(K.e1_preds(P, "R0").conf_norm >= TAU))
     tr_a = summarize(set_a_runs(P, SET_A, c_b=om7_cov, label="A_with_om7_coverage"))

@@ -1,29 +1,10 @@
-"""Paired run-vs-R0 statistics on the primary (constrained) instrument.
-
-For each rung run: AUROC, accuracy, risk@50% and cw@0.8 on the same 3,471 battery items as R0,
-and a paired difference against R0 with a bootstrap over the 493 images (items on one image are
-not independent). Per config, the three per-seed paired differences get a t-interval (df=2).
-
-Two different uncertainties, never mixed:
-
-  - `eval_bootstrap`: item/image sampling noise for ONE fixed model. It answers "if the battery
-    were a different draw of images, how much would this run's difference move?".
-  - `training_seed_t`: run-to-run noise from the three training seeds, computed from the three
-    per-seed point differences only. The bootstrap interval is NOT folded into it.
-
-`--arms` adds a pooled estimate: the mean 63-step AUROC difference over the named arms (default
-C,R2), with a hierarchical bootstrap that resamples arms, then seeds within arm, then images
-within run. Written to `pooled_table.csv`. The pooled estimate is exploratory only: four arms
-cannot estimate arm-level variance.
-
-`--extra-rungs` loads runs that the config does not declare (the S500/S1000 arms) for pooling
-only. They are deliberately not written to the per-run `paired_table.csv`.
+"""Paired differences from R0 in AUROC, accuracy, risk@50% and cw@0.8 on the same battery items. CPU.
 
   python paired_stats.py --config configs/ladder_all.json [--instrument conf_norm|conf_first]
-                         [--arms C R2 S500 S1000]
-                         [--extra-rungs S500 S500s1 S500s2 S1000 S1000s1 S1000s2]
+                         [--arms C R2 S500 S1000] [--extra-rungs S500 S500s1 ...]
 
-CPU only; nothing is re-run.
+Two uncertainties, never mixed: `eval_bootstrap` resamples images for one fixed model, `training_seed_t` is the t-interval
+over seeds. --arms writes an exploratory pooled estimate; --extra-rungs only feeds that.
 """
 import sys
 from pathlib import Path
@@ -40,9 +21,9 @@ POOLED_REPS = 1000
 COLS = {"conf_norm": "correct_c", "conf_first": "correct"}
 SEEDS = {"R1": ("R1", "R1s1", "R1s2"), "C": ("C", "C1", "C2", "C3", "C4"),
          "R2": ("R2", "R2s1", "R2s2", "R2s3", "R2s4")}
-# Two-sided 95% Student-t by runs in the seed group. df = n - 1.
+# two-sided 95% Student t by runs (df = n - 1)
 T95 = {2: 4.303, 3: 3.182, 4: 2.776}
-# Arms that may be pooled; the two composition/scale arms are loaded via --extra-rungs.
+# arms that may be pooled
 POOL_ARMS = dict(SEEDS, S500=("S500", "S500s1", "S500s2"),
                  S1000=("S1000", "S1000s1", "S1000s2"))
 
@@ -57,12 +38,9 @@ def extra(ap):
 
 
 def boot(run_cl, base_cl, rng):
-    """run_cl / base_cl: same-length lists of (conf, ok) arrays over the same images.
+    """Bootstrap distributions of the run-minus-R0 differences; one image resample serves all four metrics.
 
-    Returns the bootstrap distributions of the run-minus-R0 differences for AUROC, accuracy,
-    risk@50% and cw@0.8. All four are computed from the same image resample, so they are paired
-    across metrics as well as across models.
-    """
+    run_cl / base_cl: lists of (conf, ok) arrays over the same images."""
     n_img = len(run_cl)
     a_d, acc_d, risk_d, cw_d, skipped = [], [], [], [], 0
     for _ in range(REPS):
@@ -89,7 +67,7 @@ def cluster_list(d, conf_col, ok_col):
 
 
 def pooled_ci(arm_runs, clusters, base_cl, rng, reps=POOLED_REPS):
-    """Hierarchical bootstrap: arms, then seeds within arm, then images within run."""
+    """Hierarchical bootstrap over arms, seeds within arm, images within run."""
     n_img = len(base_cl)
     vals = []
     for _ in range(reps):
@@ -139,7 +117,7 @@ def main():
     r0_cw08 = confident_wrong(base_conf, base_ok, 0.8)
     rng = np.random.default_rng(0)
 
-    # Point differences for every loaded run, including the extra pooling arms.
+    # point differences for every loaded run
     per = {}
     for name in [n for n, _ in runs if n in frames and n != "R0"]:
         d = frames[name]
@@ -155,7 +133,7 @@ def main():
                      "risk50": round(risk50, 4), "risk50_diff": round(risk50 - r0_risk50, 4),
                      "cw08": round(cw08, 4), "cw08_diff": round(cw08 - r0_cw08, 4)}
 
-    # The per-run table stays the nine declared ladder runs.
+    # the per-run table keeps the nine declared runs
     rows = []
     for name in [n for n in ladder if n in frames]:
         row = dict(per[name])
@@ -206,7 +184,7 @@ def main():
     pd.DataFrame(rows + conf_rows).to_csv(out, index=False)
     print("\nwrote", out)
 
-    # pooled 63-step estimate over the requested arms
+    # pooled 63-step estimate
     arm_runs = []
     for arm in args.arms:
         if arm not in POOL_ARMS:

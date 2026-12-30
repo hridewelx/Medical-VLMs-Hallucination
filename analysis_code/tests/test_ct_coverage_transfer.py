@@ -1,4 +1,4 @@
-"""CPU checks for ct_coverage_transfer.py on synthetic predictions only (tests/synth.py); they carry no real result."""
+"""CPU checks for ct_coverage_transfer.py on synthetic predictions."""
 import json
 import sys
 from pathlib import Path
@@ -23,7 +23,7 @@ def bat():
 
 
 def stretch(df, k):
-    """Same answers and correctness, confidences stretched monotonically on the logit scale (every item type)."""
+    """Same answers, confidences stretched on the logit scale."""
     out = df.copy()
     out["conf_norm"] = expit(k * logit(np.clip(out.conf_norm.to_numpy(float), 1e-6, 1 - 1e-6)))
     return out
@@ -74,13 +74,13 @@ def test_errors_top():
 
 
 def test_the_equation_is_exact_when_fine_tuning_only_stretches(bat):
-    """Same answers, monotone change of confidence: the fine-tuned errors at its coverage ARE the base's (in sample)."""
+    """With the same answers, the fine-tuned errors at its coverage are the base's."""
     base = run_from_latent(bat, 1.0)
     for k in (0.7, 1.5, 3.0):
         r = CT.ct_run(base, stretch(base, k))
         assert r["ct_in_sample"] == pytest.approx(r["obs"], abs=1e-12)
         assert r["flips"] == 0
-        assert abs(r["ct"] - r["obs"]) < 0.03          # cross-fitting adds only fold noise
+        assert abs(r["ct"] - r["obs"]) < 0.03  # fold noise only
 
 
 def test_the_prediction_never_sees_fine_tuned_or_fold_b_labels(bat):
@@ -92,7 +92,7 @@ def test_the_prediction_never_sees_fine_tuned_or_fold_b_labels(bat):
     r2 = CT.ct_run(base, f2)
     for key in ("ct", "eq3", "self_conf", "k_hat_fold0", "k_hat_fold1"):
         assert r1[key] == r2[key], key
-    # a fold's own base labels never enter its prediction: shuffling them leaves that fold's prediction unchanged
+    # a fold's own labels never enter its prediction
     folds = K.fold_of(base.image_key)
     for f in (0, 1):
         b2 = base.copy()
@@ -100,11 +100,11 @@ def test_the_prediction_never_sees_fine_tuned_or_fold_b_labels(bat):
         b2.loc[idx, "correct_c"] = rng.permutation(b2.loc[idx, "correct_c"].to_numpy())
         r3 = CT.ct_run(b2, ft)
         assert r3[f"ct_fold{f}"] == r1[f"ct_fold{f}"]
-        assert r3[f"ct_fold{1 - f}"] != r1[f"ct_fold{1 - f}"]      # ...while the other fold's prediction does use them
+        assert r3[f"ct_fold{1 - f}"] != r1[f"ct_fold{1 - f}"]  # the other fold's prediction does use them
 
 
 def test_eq3_baseline_matches_block_k_in_sample(bat):
-    """Base errors at the k-implied coverage equal K's cw_hat (Eq. 3), because sigmoid(k u_b) >= tau is a top set of u_b."""
+    """Base errors at the k-implied coverage equal K's cw_hat."""
     base = run_from_latent(bat, 1.0)
     for k in (0.8, 1.3, 2.7):
         u_b = logit(np.clip(base.conf_norm.to_numpy(float), 1e-6, 1 - 1e-6))
@@ -123,9 +123,9 @@ def test_verdicts():
     assert not CT.ct1_verdict({"Q": sc(0.01, 0.79, 0.03), "O": sc(0.01, 0.9, 0.03)})["pass"]
     assert CT.ct2_verdict({"Q": sc(0.01, 0.9, 0.02), "O": sc(0.01, 0.9, 0.02)})["pass"]
     o = sc(0.01, 0.9, 0.02)
-    o["eq3"]["mae"] = float("nan")                           # not applicable on OmniMedVQA
+    o["eq3"]["mae"] = float("nan")  # not applicable on OmniMedVQA
     assert CT.ct2_verdict({"Q": sc(0.01, 0.9, 0.02), "O": o})["per_set"]["O"]["baselines"] == ["self_conf", "no_change"]
-    assert not CT.ct2_verdict({"Q": sc(0.02, 0.9, 0.02), "O": sc(0.01, 0.9, 0.02)})["pass"]   # a tie is not lower
+    assert not CT.ct2_verdict({"Q": sc(0.02, 0.9, 0.02), "O": sc(0.01, 0.9, 0.02)})["pass"]  # a tie is not lower
 
 
 def test_end_to_end_on_a_synthetic_tree(tmp_path, bat):
@@ -133,8 +133,8 @@ def test_end_to_end_on_a_synthetic_tree(tmp_path, bat):
     out = CT.run(P)
     assert list(out["arms_Q"].arm) == list(CT.SET_Q) and list(out["arms_O"].arm) == list(CT.SET_O)
     assert out["arms_Q"].n_seeds.tolist() == [len(v) for v in CT.SET_Q.values()]
-    # pure stretches: the equation holds up to fold noise, so both sets pass CT1
+    # pure stretches pass CT1
     assert out["CT1"]["pass"], out["scores"]
-    assert len(out["secondary"]["D_missing"]) > 0              # the synthetic tree has no set D
+    assert len(out["secondary"]["D_missing"]) > 0  # no set D in the synthetic tree
     for f in ("ct_runs.csv", "ct_arms.csv", "ct_arms_binary_Q.csv", "ct_arms_tau.csv", "ct_summary.json"):
         assert (P.out / f).exists(), f

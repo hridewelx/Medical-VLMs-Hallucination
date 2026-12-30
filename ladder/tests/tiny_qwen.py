@@ -1,4 +1,4 @@
-"""A tiny random Qwen2.5-VL (model + processor) that runs on CPU with no download. Test fixture only."""
+"""A tiny random Qwen2.5-VL (model and processor) for CPU tests."""
 import torch
 
 SPECIALS = ["<|endoftext|>", "<|im_start|>", "<|im_end|>", "<|vision_start|>", "<|vision_end|>", "<|image_pad|>", "<|video_pad|>"]

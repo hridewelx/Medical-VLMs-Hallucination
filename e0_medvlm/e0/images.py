@@ -40,7 +40,7 @@ def dhash(img, n=8):
 
 
 def locate_images(items, man, cfg, paths):
-    """Writes image_paths.json and battery_images.json. Raises if images are missing and cfg.require_full_images."""
+    """Write image_paths.json and battery_images.json. Raises if images are missing and cfg.require_full_images."""
     two, base = find_images(cfg, paths)
     if not any(k.startswith("xmlab") for k in two):
         try_fetch_slake(paths); two, base = find_images(cfg, paths)
@@ -68,7 +68,7 @@ def read_image_paths(paths):
     raw = json.load(open(paths.image_paths))
     if not raw:
         return {}
-    root = paths.image_paths.resolve().parent.parent.parent      # outputs/e0/image_paths.json -> repo dir
+    root = paths.image_paths.resolve().parent.parent.parent  # repo dir
     out = {}
     for k, p in raw.items():
         q = Path(p)

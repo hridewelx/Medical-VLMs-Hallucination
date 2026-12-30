@@ -1,20 +1,9 @@
-"""Format decomposition and paired AUROC for the E0 pair (Gemma-3-4B vs MedGemma-4B).
-
-Two questions, both CPU-only:
-
-  1. Format decomposition. For each model, how does token-probability AUROC look when the wrong
-     answers are split by failure type? `auroc_parsed_wrong` scores correct answers against
-     parsed-but-wrong ones; `auroc_unparseable` scores correct answers against answers the strict
-     parser could not read. If confidence only tracks "did it answer in the expected shape", the
-     second number is what inflates the headline AUROC.
-  2. The paired constrained AUROC difference (MedGemma minus Gemma, `conf_norm` vs `correct_c`),
-     with an image-clustered bootstrap over the 493 battery images.
-
-Also reports binary accuracy against the majority-class baseline (59.0% on this battery).
+"""Format decomposition and paired constrained AUROC for Gemma-3-4B vs MedGemma-4B. CPU.
 
   python e0_paired_auroc.py
 
-Writes outputs/e0/format_decomposition.csv and (unchanged protocol) outputs/e0/paired_auroc_table.csv.
+`auroc_parsed_wrong` scores correct answers against wrong but readable ones, `auroc_unparseable` against unreadable ones.
+Writes outputs/e0/format_decomposition.csv and paired_auroc_table.csv.
 """
 import sys
 from pathlib import Path
@@ -80,7 +69,7 @@ def main():
 
     rows = [decomposition(gd, "gemma3_4b_it"), decomposition(md, "medgemma_4b_it")]
 
-    # paired constrained AUROC delta, image-clustered
+    # paired constrained AUROC difference
     yg = d.correct_c_g.values.astype(int)
     ym = d.correct_c_m.values.astype(int)
     cg = d.conf_norm_g.values.astype(float)
@@ -112,7 +101,7 @@ def main():
           f"delta {am - ag:+.4f} [{lo:+.4f}, {hi:+.4f}]  (image-clustered, B={B})")
     print("wrote", out)
 
-    # keep the original conf_first protocol for provenance
+    # original conf_first protocol
     parse = (d.format_fail_g == 0) & (d.format_fail_m == 0)
     mass = (d.conf_first_g > 0) & (d.conf_first_m > 0)
     rows2 = []

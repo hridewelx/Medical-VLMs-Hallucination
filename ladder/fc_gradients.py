@@ -1,22 +1,10 @@
-"""FC gradients (GPU): base values and count-sketched LoRA-B gradients at the untrained adapter, for the FC forecast
-(analysis_code/fc_forecast.py; registration ladder/PREREG_NOTE_FC_FORECAST.md).
-
-The model is loaded and wrapped exactly as a training run does (pilot load_base, wrap_lora at rank 16 after
-seed_everything(0)), so A holds its seed-0 initialisation and B = 0. Only the B matrices get gradients; the model runs in
-eval mode (no LoRA dropout) under the training dtype's autocast.
-
-Units:
-- training row: d = logit P(supervised span), w = 1 / n_supervised_tokens; w * softplus(-d) equals the HF training loss.
-- battery item: binary z = log mass(yes) - log mass(no); multiple choice u = log mass(c) - log mass(other options), c the
-  base's choice. Prompts, chat template and answer-token sets are E0's (e0/battery.py make_prompt, Runner._label_ids).
-
-Passes:
-1. preconditioner: the full batches of the reference draw's first epoch, in training order. Each batch gradient is
-   clipped at norm 1.0 as in training; P = 1 / max(sqrt(mean G^2), floor), floor = FLOOR_FRAC x the median of sqrt(mean G^2).
-2. sketches: per unit, the count sketch of P^(1/2) g (all units) and of g (training rows), the exact squared norms, and
-   the base value. Written in chunks, so an interrupted pass resumes.
+"""FC: base values and count-sketched LoRA-B gradients at the untrained adapter, for analysis_code/fc_forecast.py. GPU.
 
   py fc_gradients.py --model qwen25vl_3b --plan fc_plan_qwen25vl_3b.json --out outputs/fc/qwen25vl_3b
+
+The model is loaded and wrapped as in training (A at its seed-0 values, B = 0) and runs in eval mode.
+1. Preconditioner P from the reference draw's first epoch. 2. Per unit: sketches, exact norms and the base value, written
+in chunks so an interrupted pass resumes. Units are defined in fc_forecast.py.
 """
 from __future__ import annotations
 
@@ -42,9 +30,9 @@ RANK = 16
 MAX_VISUAL_TOKENS = 256
 
 
-# ----------------------------------------------------------------------------- tokens and inputs
+# tokens and inputs
 def label_ids(tok, labels=LABELS) -> dict:
-    """E0's answer-token sets (e0/model.py Runner._label_ids), so the forecast reads the same masses as the instrument."""
+    """E0's answer-token sets (Runner._label_ids)."""
     out = {}
     for lab in labels:
         ids = set()
@@ -58,16 +46,16 @@ def label_ids(tok, labels=LABELS) -> dict:
 
 
 def eval_inputs(proc, it, img, call_kw=None):
-    """E0's prompt for a battery item (Runner.user_msg + Runner.prep), as model inputs on the CPU."""
+    """E0's prompt for a battery item, as model inputs on the CPU."""
     from e0.battery import make_prompt
     msgs = [{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": make_prompt(it)}]}]
     text = proc.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
     return proc(text=[text], images=[img], return_tensors="pt", add_special_tokens=False, **(call_kw or {}))
 
 
-# ----------------------------------------------------------------------------- the adapter at B = 0
+# the adapter at B = 0
 def b_params(model) -> list:
-    """(name, param) for every LoRA B matrix, sorted by name. Turns gradients off everywhere else."""
+    """(name, param) for every LoRA B matrix; gradients are turned off everywhere else."""
     out = []
     for n, p in model.named_parameters():
         is_b = "lora_B" in n
@@ -82,7 +70,7 @@ def b_params(model) -> list:
 
 
 def train_value(model, batch):
-    """-> (d, w, loss). d = log P - log(1 - P) for the supervised span's probability P; w * softplus(-d) == HF loss."""
+    """-> (d, w, loss): log-odds of the supervised span, with w * softplus(-d) equal to the HF loss."""
     inputs = {k: v for k, v in batch.items() if k != "labels"}
     logits = model(**inputs).logits[0, :-1].float()
     tgt = batch["labels"][0, 1:].to(logits.device)
@@ -96,7 +84,7 @@ def train_value(model, batch):
 
 
 def eval_value(model, enc, it, lbl):
-    """-> (v, chosen). Binary: z = log mass(yes) - log mass(no). Multiple choice: u for the base's choice c."""
+    """-> (v, chosen): z for binary items, u for the base's choice on multiple choice."""
     logits = model(**enc).logits[0, -1].float()
     lp = torch.log_softmax(logits, -1)
     binary = it["question_type"] == "binary"
@@ -114,22 +102,21 @@ def grads(value, params) -> list:
 
 
 class CountSketch:
-    """Count sketch of a list of tensors with fixed sizes: E<S a, S b> = <a, b>. Hash and signs are seeded per position."""
+    """Count sketch of a list of tensors: E<S a, S b> = <a, b>."""
 
     def __init__(self, sizes, dim: int = SKETCH_DIM, seed: int = SKETCH_SEED, device="cpu"):
         assert dim % 2 == 0
         g = torch.Generator().manual_seed(seed)
         self.dim, self.idx, self.sgn = dim, [], []
         h = dim // 2
-        for n in sizes:          # two independent count sketches, one per half of the buckets, each scaled by 1/sqrt(2)
+        for n in sizes:  # two independent half-sketches
             idx = [torch.randint(0, h, (int(n),), generator=g), h + torch.randint(0, h, (int(n),), generator=g)]
             sgn = [(torch.randint(0, 2, (int(n),), generator=g) * 2 - 1).float() / math.sqrt(2) for _ in range(2)]
             self.idx.append([i.to(device) for i in idx])
             self.sgn.append([s.to(device) for s in sgn])
 
     def __call__(self, tensors, scales=None) -> torch.Tensor:
-        """The concatenation of the two half-sketches: its inner products are the mean of the two halves' estimates;
-        each half alone, times 2, is an independent estimate (fc_forecast.kernels(half=0 or 1))."""
+        """Both half-sketches concatenated; each half alone, times 2, is an independent estimate."""
         out = torch.zeros(self.dim, dtype=torch.float32, device=self.idx[0][0].device)
         for k, t in enumerate(tensors):
             x = t.reshape(-1).float()
@@ -140,11 +127,10 @@ class CountSketch:
         return out
 
 
-# ----------------------------------------------------------------------------- passes
+# passes
 def preconditioner(model, params, batches, accum: int = 16, clip: float = 1.0, eps: float = 1e-8,
                    floor_frac: float = FLOOR_FRAC) -> dict:
-    """P from the full accumulation batches of `batches` (training inputs in micro-step order). Returns the per-tensor
-    sqrt(P), ref_norm2 (mean squared norm of the clipped batch gradients), the number of batches and the floored share."""
+    """P from the accumulation batches in `batches`. Returns sqrt(P) per tensor, ref_norm2, batch count and floored share."""
     acc = [torch.zeros_like(p, dtype=torch.float32) for _, p in params]
     sq = [torch.zeros_like(p, dtype=torch.float32) for _, p in params]
     norms2, nb, micro = [], 0, 0
@@ -181,7 +167,7 @@ def sketch_unit(sk: CountSketch, g, sqrt_p, raw: bool) -> dict:
 
 
 def pack(sketches: np.ndarray):
-    """float16 storage with a float32 scale per row."""
+    """float16 with a float32 scale per row."""
     scale = np.abs(sketches).max(axis=1, keepdims=True).astype(np.float32)
     scale[scale == 0] = 1.0
     return (sketches / scale * 60000.0).astype(np.float16), scale / 60000.0
@@ -191,10 +177,9 @@ def unpack(values, scale) -> np.ndarray:
     return values.astype(np.float32) * scale
 
 
-# ----------------------------------------------------------------------------- rows of a training run
+# rows of a training run
 def rows_for(spec: dict, pool: list) -> list:
-    """A run's training rows in draw order: {"config", "rung", "seed"} through select_rung, or {"draw": file} through the
-    draw's pool_ids (train_rung.py and train_draw.py)."""
+    """A run's training rows in draw order, from select_rung or from a draw file."""
     import pool_lib as PL
     if "draw" in spec:
         by_id = {r["pool_id"]: r for r in pool}
@@ -206,7 +191,7 @@ def rows_for(spec: dict, pool: list) -> list:
 
 
 def check_first_ids(rows, train_json: Path):
-    """Guard: the rebuilt draw must start with the pool ids the real run recorded."""
+    """The rebuilt draw must start with the pool ids the run recorded."""
     if train_json.exists():
         rec = json.load(open(train_json)).get("first_ids")
         if rec:
@@ -214,7 +199,7 @@ def check_first_ids(rows, train_json: Path):
             assert got == rec, f"{train_json}: rebuilt draw starts {got}, the run recorded {rec}"
 
 
-# ----------------------------------------------------------------------------- driver
+# driver
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--model", required=True)
@@ -248,7 +233,7 @@ def main(argv=None):
         img = Image.open(pool_dir / r["image_path"]).convert("RGB")
         return build_inputs(proc, img, r["question"], r["answer"]).to(model.device)
 
-    # 1. preconditioner from the reference draw's first epoch, in training order
+    # 1. preconditioner
     p_file = out / "preconditioner.pt"
     if p_file.exists():
         pre = torch.load(p_file, map_location=model.device)
@@ -266,7 +251,7 @@ def main(argv=None):
                   "reference": ref}, open(out / "preconditioner.json", "w"), indent=2)
     sqrt_p = pre["sqrt_p"]
 
-    # 2. units: every training row of every planned run (union by pool_id), then the battery
+    # 2. units: training rows of every planned run, then the battery
     units, seen = [], set()
     for spec in plan["runs"]:
         rows = rows_for(spec, pool)

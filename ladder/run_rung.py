@@ -1,12 +1,10 @@
-"""Train one rung and evaluate its adapter on the frozen battery. Each stage runs in its own process so GPU memory is freed.
+"""Train one rung and evaluate its adapter, each in its own process.
 
   python run_rung.py --config configs/ladder.json --rung R1
-  python run_rung.py --config configs/slake_only.json --rung S500 --seed 0
-  python run_rung.py --config configs/smoke.json  --rung SMOKE      # 12 examples, a handful of battery items
-  python run_rung.py --config configs/T2_ep10_ckpt.json --rung EP10K --seed 0 --save-epochs 1,2,5   # checkpoints of the long run
+  python run_rung.py --config configs/smoke.json  --rung SMOKE      # 12 examples
+  python run_rung.py --config configs/T2_ep10_ckpt.json --rung EP10K --seed 0 --save-epochs 1,2,5
 
-Adapter weights are kept on disk by default (~230 MB per run). `--no-keep-adapter` drops
-`adapter/adapter_model.safetensors` after evaluation; `adapter_config.json` is always kept.
+Weights are kept (~230 MB per run); --no-keep-adapter deletes them after evaluation.
 """
 import argparse
 import subprocess
@@ -35,7 +33,7 @@ def main():
         fwd += ["--seed", str(args.seed)]
     stages = []
     if not args.skip_train:
-        # weights must survive until eval; run_rung drops them itself after eval (below)
+        # weights must survive until eval
         stages.append(("train_rung.py", ["--keep-adapter"] + (["--save-epochs", args.save_epochs] if args.save_epochs else [])))
     if not args.skip_eval: stages.append(("eval_rung.py", ["--skip-smoke"] if args.skip_smoke else []))
     for script, more in stages:

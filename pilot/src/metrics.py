@@ -1,4 +1,4 @@
-"""Numpy-only metrics, so they can be unit-tested and reused on CPU."""
+"""Numpy-only metrics."""
 import re
 import numpy as np
 
@@ -21,7 +21,7 @@ def ece(conf, correct, n_bins: int = 10) -> float:
 
 
 def summarize(rows, conf_key):
-    """rows: list of dicts with 'correct' (0/1) and conf_key. NaN confidences are dropped."""
+    """rows: dicts with 'correct' (0/1) and conf_key. NaN confidences are dropped."""
     ok = [r for r in rows if r.get(conf_key) is not None and not np.isnan(r[conf_key])]
     if not ok:
         return {"n": 0}

@@ -1,4 +1,4 @@
-"""CPU checks for sw_swap_decomposition.py on synthetic predictions only (tests/synth.py); they carry no real result."""
+"""CPU checks for sw_swap_decomposition.py on synthetic predictions."""
 import json
 import sys
 from pathlib import Path
@@ -38,7 +38,7 @@ def random_run(rng, n=600):
     return conf_b, wrong_b, conf_f, wrong_f, changed, fold
 
 
-# ----------------------------------------------------------------------------- building blocks
+# building blocks
 def test_pava():
     assert np.allclose(SW.pava([0, 1, 1, 2]), [0, 1, 1, 2])
     assert np.allclose(SW.pava([3, 1, 2]), [2, 2, 2])
@@ -71,7 +71,7 @@ def test_swap_cost_is_never_negative_for_a_non_decreasing_curve():
     rng = np.random.default_rng(2)
     for _ in range(50):
         cb, wb, cf, wf, ch, fold = random_run(rng)
-        rho = np.sort(rng.random(len(cb)))[np.argsort(np.argsort(SW.positions(cb)))]   # non-decreasing in position
+        rho = np.sort(rng.random(len(cb)))[np.argsort(np.argsort(SW.positions(cb)))]  # non-decreasing in position
         for q in (0.1, 0.35, 0.7):
             assert SW.decompose(cb, wb, cf, wf, ch, q, rho, rho)["S_pool"] >= -1e-15
 
@@ -82,17 +82,17 @@ def test_the_curve_never_sees_an_items_own_label():
     strata = rng.integers(0, 3, len(cb))
     p1, s1 = SW.crossfit_rho(cb, wb, fold, strata)
     wb2 = wb.copy()
-    wb2[fold == 1] = 1 - wb2[fold == 1]                       # flip every base label in fold 1
+    wb2[fold == 1] = 1 - wb2[fold == 1]  # flip every base label in fold 1
     p2, s2 = SW.crossfit_rho(cb, wb2, fold, strata)
     assert np.allclose(p1[fold == 1], p2[fold == 1]) and np.allclose(s1[fold == 1], s2[fold == 1])
-    assert not np.allclose(p1[fold == 0], p2[fold == 0])      # fold 0 is fitted on fold 1, so it does move
+    assert not np.allclose(p1[fold == 0], p2[fold == 0])  # fold 0 is fitted on fold 1
 
 
 def test_a_small_stratum_falls_back_to_the_pooled_curve():
     rng = np.random.default_rng(4)
     cb, wb, _, _, _, fold = random_run(rng)
     strata = np.zeros(len(cb), int)
-    strata[:10] = 1                                           # fewer than 20 fold-A items in stratum 1
+    strata[:10] = 1  # fewer than 20 fold-A items in stratum 1
     p, s = SW.crossfit_rho(cb, wb, fold, strata)
     assert np.allclose(p[:10], s[:10])
 
@@ -139,7 +139,7 @@ def test_information_makes_I_positive():
     assert d["I"] > 0.005 and d["r"] < d["S_pool"]
 
 
-# ----------------------------------------------------------------------------- Part MC
+# Part MC
 def test_aurc_with_and_without_ties():
     assert SW.aurc([0.9, 0.8, 0.7], [0, 0, 1]) == pytest.approx(1 / 9)
     assert SW.aurc([0.5, 0.5], [1, 0]) == pytest.approx(0.5)
@@ -172,12 +172,12 @@ def test_mc_readings():
     assert SW.mc2_reading(mc1)["below"] == ["LSA"]
     assert "no fix beats" in SW.mc2_reading({"x": {"reading": "matches"}})["sentence"]
     mc3 = SW.mc3_reading(runs, rows=["LSA", "M1REG", "EP1"])
-    assert mc3["beating"] == []                                 # LSA is below but loses 1.2 points of accuracy
+    assert mc3["beating"] == []  # LSA is lower but loses 1.2 points of accuracy
     runs.loc[runs.arm == "LSA", "acc"] = 0.680
     assert SW.mc3_reading(runs, rows=["LSA"])["beating"] == ["LSA"]
 
 
-# ----------------------------------------------------------------------------- Part SW readings
+# Part SW readings
 def arms(**cols):
     return pd.DataFrame(cols)
 
@@ -199,11 +199,11 @@ def test_sw2_and_sw3_readings():
     assert SW.sw2_reading(two.assign(C=[0.02, 0.01]))["reading"] == "both"
     assert SW.sw2_reading(two.assign(d_ans=[0.02, 0.0]))["reading"] == "mixed"
     q = arms(arm=list("abcde"), obs=[0.10, 0.12, 0.2, 0.05, 0.3], mu=[0.03, 0.025, 0.04, 0.0, 0.01])
-    r3 = SW.sw3_reading(q, 0.04)                                # four arms rose by >= 3 points; three of them mu >= 2
+    r3 = SW.sw3_reading(q, 0.04)  # four arms rose by 3 points; three have mu >= 2
     assert r3["n_arms"] == 4 and r3["share_mu_ge_2pts"] == pytest.approx(0.75) and r3["reading"] == "barely changes"
 
 
-# ----------------------------------------------------------------------------- end to end
+# end to end
 def write(d: Path, df: pd.DataFrame, train=None):
     d.mkdir(parents=True, exist_ok=True)
     df.to_csv(d / "predictions.csv", index=False)
@@ -242,7 +242,7 @@ def make_tree(tmp: Path, bat):
     for lst in CT.SET_O.values():
         for run in lst:
             write(P.e1 / run, stretch(e1b, float(rng.uniform(0.6, 2.5))))
-    # synthetic stand-ins for the committed CT and CM outputs
+    # stand-ins for the committed CT and CM outputs
     CT.run(CT.Paths(ladder=P.ladder, e0=P.e0, e1=P.e1, out=P.ct_dir))
     rows = []
     for arm, lst in SW.CM_A_ARMS.items():
@@ -262,7 +262,7 @@ def test_end_to_end_on_a_synthetic_tree(tmp_path, bat):
     assert list(out["_arms_Q"].arm) == list(CT.SET_Q)
     assert set(out["MC1"]) == set(SW.MC_ROWS)
     assert out["SW1"]["reading"] in ("answer-driven", "local reshuffle", "offsetting reshuffle", "mixed")
-    assert any("internvl35_2b" in m for m in out["missing"])   # the synthetic tree has no set D
+    assert any("internvl35_2b" in m for m in out["missing"])  # no set D in the synthetic tree
     for f in ("sw_runs.csv", "sw_arms.csv", "sw_runs_kb.csv", "sw_arms_kb.csv", "sw_runs_secondary.csv", "mc_runs.csv",
               "mc_arms.csv", "sw_summary.json"):
         assert (P.out / f).exists(), f

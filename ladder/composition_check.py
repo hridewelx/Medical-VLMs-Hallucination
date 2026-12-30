@@ -1,18 +1,6 @@
-"""Composition check: reproduce every rung's draw, then describe the draw and the eval-side covariates.
+"""Rebuild every rung's draw, check it against train.json, and describe the draw and its eval outputs. CPU.
 
-For each configured rung that has a `train.json`, this reproduces the exact draw with the committed
-`pool_lib.select_rung`, verifies it against the run's fingerprint (first three ids, per-source
-composition), and reports:
-
-  - draw covariates: source counts, yes-rate among yes/no answers, answer / question length,
-    unique-image reuse;
-  - eval-side covariates from `eval/predictions.csv`: predicted yes-rate on binary items, mean
-    valid mass, share with valid_mass < 0.99, share where the strict and constrained answers
-    differ, mean answer length in tokens, and the strict-parser format-failure rate.
-
-  python composition_check.py
-
-Writes outputs/ladder/qwen25vl_3b/compositions.csv. CPU only.
+  python composition_check.py    # -> outputs/ladder/qwen25vl_3b/compositions.csv
 """
 import json
 import sys
@@ -60,7 +48,7 @@ def draw_stats(rows, label, seed):
 
 
 def battery_stats():
-    """Frozen-battery source composition, read from the R0 predictions on the committed battery."""
+    """Source composition of the battery, from the R0 predictions."""
     p = ROOT.parent / "e0_medvlm" / "outputs" / "e0" / "qwen25vl_3b" / "predictions.csv"
     d = pd.read_csv(p)
     comp = {k: int((d.source == k).sum()) for k in ("PathVQA", "SLAKE", "VQA-RAD")}

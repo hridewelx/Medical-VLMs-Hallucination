@@ -1,4 +1,4 @@
-"""Guards for the composition and scale configs. Pure CPU, synthetic pool rows."""
+"""Guards for the composition and scale configs, on synthetic pool rows."""
 import pytest
 
 from config import ROOT, LadderConfig, load_config, optimizer_steps, r2_reference_steps
@@ -28,8 +28,7 @@ def test_scale_1000x1_config():
 
 
 def test_seed_rungs_have_their_own_output_folder():
-    """Each seed needs a distinct rung: paths.rung() keys by rung name, so a shared name
-    would overwrite the earlier seed's adapter and eval."""
+    """Each seed needs its own rung name, or it would overwrite another seed's outputs."""
     for name, base, n in (("slake_only.json", "S500", 500),
                           ("scale_1000x1.json", "S1000", 1000)):
         cfg = load_config(ROOT / "configs" / name)
@@ -53,8 +52,7 @@ def test_arm_order_covers_the_ladder_and_the_arms():
     from arms_table import ARM_ORDER, ARMS
     assert ARM_ORDER == ["R1", "S1000", "S500", "R2", "C"]
     ladder = load_config(ROOT / "configs" / "ladder_all.json")
-    # The config declares seeds 0-2. Seeds 3-4 were run outside it by the seeds 3-4 extension, and each of
-    # those runs has its own output folder, so the arms must carry them without the config declaring them.
+    # The config declares seeds 0-2; the seed 3-4 runs exist outside it.
     declared = {n for arm in ARM_ORDER for n in ARMS[arm] if n in ladder.rungs}
     assert declared == set(ladder.rungs)
     assert len({n for arm in ARM_ORDER for n in ARMS[arm]}) == 19

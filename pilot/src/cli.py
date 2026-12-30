@@ -7,8 +7,7 @@ from .metrics import first_word, summarize
 
 
 def _load_base(a):
-    """load_base for the model the command line (or ladder/train_wrap.py) names. The default model keeps the original
-    one-argument call, so anything that replaces load_base with a one-argument function still works."""
+    """load_base for the named model. The default model keeps the one-argument call."""
     model = getattr(a, "model", DEFAULT_MODEL)
     return load_base(a.max_visual_tokens) if model == DEFAULT_MODEL else load_base(a.max_visual_tokens, model=model)
 
@@ -32,7 +31,7 @@ def cmd_eval(a):
     model, proc, _ = _load_base(a)
     if a.adapter != "none":
         from peft import PeftModel
-        model = PeftModel.from_pretrained(model, a.adapter)     # unmerged: same path for R0 and fine-tuned
+        model = PeftModel.from_pretrained(model, a.adapter)  # unmerged
     model.eval()
     _, evalset = load_vqarad(1, a.n_eval, a.seed)
     tok = proc.tokenizer
@@ -55,7 +54,7 @@ def cmd_eval(a):
             "i": i, "gold": gold, "text": text, "pred": pred, "correct": int(pred == gold),
             "conf_first": math.exp(tok_lp[0]) if tok_lp else float("nan"),
             "conf_seq": math.exp(sum(tok_lp)) if tok_lp else float("nan"),
-            "mass_yesno_first": float(sum(lps[0].exp()[yn_ids]).item()),   # harness check: is the answer format being followed?
+            "mass_yesno_first": float(sum(lps[0].exp()[yn_ids]).item()),  # is the answer format followed?
             "n_tokens": n_ans,
         })
     res = {"tag": a.tag, "adapter": a.adapter, "seed": a.seed, "model": resolve_model(getattr(a, "model", DEFAULT_MODEL))["hf"],
@@ -81,7 +80,7 @@ def cmd_train(a):
     train, _ = load_vqarad(a.n_train, 1, a.seed)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.0)
-    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / 2))   # 2-step warmup, then constant
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / 2))  # 2-step warmup, then constant
     scaler = make_scaler_ctx(dtype)
     model.train()
     torch.cuda.reset_peak_memory_stats()
@@ -94,11 +93,9 @@ def cmd_train(a):
         opt.zero_grad(set_to_none=True)
 
     from tqdm.auto import tqdm
-    # Optional per-epoch checkpoints (ladder T2). 1-based epoch numbers; empty unless a caller sets a.save_epochs, in which
-    # case nothing below runs and the training run is exactly what it was before this option existed.
+    # Epochs (1-based) to checkpoint; empty unless a caller sets a.save_epochs.
     save_epochs, saved = set(getattr(a, "save_epochs", None) or ()), []
-    # Logging only (block K, 14 Dec 2026): the mean training loss of every epoch, so each checkpoint can be paired with
-    # its own epoch's loss. Nothing here feeds back into training.
+    # mean training loss per epoch, for logging only
     epoch_losses = []
     for ep in range(a.epochs):
         order = list(range(len(train))); random.Random(a.seed + ep).shuffle(order)
@@ -117,9 +114,8 @@ def cmd_train(a):
         epoch_losses.append(round(sum(losses[-len(train):]) / len(train), 4))
         print(f"[epoch {ep}] mean loss {sum(losses[-len(train):])/len(train):.4f}")
         if (ep + 1) in save_epochs and (ep + 1) < a.epochs:
-            # Weights after the optimizer steps taken so far. Micro-batches still in the accumulation buffer
-            # (micro % accum) are NOT applied here: they carry into the next epoch exactly as in an uninterrupted run.
-            # The last epoch is not saved here; it is the final adapter below, which also includes the closing partial step.
+            # Weights after the optimizer steps so far; micro-batches still accumulating are not applied. The last epoch is the
+            # final adapter below.
             ck = f"runs/pilot_s{a.seed}/checkpoints/ep{ep + 1}/adapter"
             model.save_pretrained(ck)
             saved.append({"epoch": ep + 1, "epoch_loss": epoch_losses[-1], "micro_steps": micro, "optimizer_steps": micro // a.accum,
@@ -132,7 +128,7 @@ def cmd_train(a):
     model_key = getattr(a, "model", DEFAULT_MODEL)
     res = {"seed": a.seed, "n_train": a.n_train, "epochs": a.epochs, "accum": a.accum, "lr": a.lr, "rank": a.rank,
            "model": model_key, "max_visual_tokens": a.max_visual_tokens,
-           # the pixel budget is only wired into the Qwen2.5-VL loader; other models use their registry call_kw instead
+           # Qwen2.5-VL only; other models use their call_kw
            "max_visual_tokens_applied": resolve_model(model_key)["kind"] == "qwen", "dtype": str(dtype), "micro_steps": micro,
            "sec_per_example": round(total / micro, 2), "examples_per_sec": round(micro / total, 3),
            "tokens_per_sec": round(tokens / total, 1), "mean_seq_len": round(tokens / micro, 1),
@@ -145,9 +141,7 @@ def cmd_train(a):
 
 
 def cmd_distill(a):
-    """Base-anchored distillation memory test.
-    adapter_off : teacher = the same model with the LoRA adapter disabled (no second copy in memory).
-    second_copy : teacher = a separately loaded frozen base (what a naive implementation does)."""
+    """Memory test of base-anchored distillation: teacher = adapter switched off, or a second frozen copy."""
     seed_everything(a.seed)
     model, proc, dtype = _load_base(a)
     teacher = None

@@ -1,4 +1,4 @@
-"""Pure helpers for the train pool: hashing, the two dedup passes against the frozen battery, rung selection. No GPU, no datasets."""
+"""Train-pool helpers: hashing, dedup against the battery, rung selection. No GPU."""
 from __future__ import annotations
 
 import collections
@@ -12,12 +12,12 @@ import numpy as np
 
 
 def norm_q(s: str) -> str:
-    """Same normaliser as E0's parsers.norm_text, so train and battery questions are compared the way E0 compares text."""
+    """E0's parsers.norm_text rule."""
     return re.sub(r"[^a-z0-9 ]", "", str(s).lower()).strip()
 
 
 def hash_image_bytes(b: bytes):
-    """(sha256 of the raw bytes, dhash hex). dhash is E0's own function, so the strings match battery_images.json."""
+    """(sha256 of the raw bytes, dhash hex), with E0's dhash."""
     from PIL import Image
     from e0.images import dhash
     img = Image.open(io.BytesIO(b))
@@ -29,7 +29,7 @@ def _popcount64(x: np.ndarray) -> np.ndarray:
 
 
 def min_dhash_dist(pool_dhashes, battery_dhashes):
-    """For each pool dhash (hex str), the minimum Hamming distance to any battery dhash."""
+    """Minimum Hamming distance from each pool dhash to any battery dhash."""
     b = np.array([int(h, 16) for h in battery_dhashes], dtype=np.uint64)
     out = []
     for i in range(0, len(pool_dhashes), 2000):
@@ -39,7 +39,7 @@ def min_dhash_dist(pool_dhashes, battery_dhashes):
 
 
 def attach_hashes(records):
-    """records: dicts with img_bytes. Adds image_sha / image_dhash / ext, hashing each distinct image once."""
+    """Add image_sha, image_dhash and ext to each record, hashing each distinct image once."""
     cache, rows = {}, []
     for r in records:
         key = hashlib.sha256(r["img_bytes"]).hexdigest()
@@ -50,7 +50,7 @@ def attach_hashes(records):
 
 
 def overlap_counts(rows, bat_sha, bat_dhash_list, bat_nq, max_dist):
-    """How many pool ITEMS touch the battery, counted independently (no pass order)."""
+    """How many pool items touch the battery, by any rule."""
     dists = dict(zip(*_uniq_dists(rows, bat_dhash_list)))
     exact_sha = sum(r["image_sha"] in bat_sha for r in rows)
     d0 = sum(dists[r["image_dhash"]] == 0 for r in rows)
@@ -67,9 +67,7 @@ def _uniq_dists(rows, bat_dhash_list):
 
 
 def dedup(rows, battery_hashes: dict, battery_questions, max_dist=4):
-    """The proposal's dedup, in order: (0) exact duplicates inside the pool, (1) image content against the battery's
-    images, (2) normalised question text against the battery's questions. Returns (kept_rows, report).
-    battery_hashes: {image_key: {"sha256":..., "dhash":...}} exactly as e0 writes battery_images.json."""
+    """Dedup in order: duplicates inside the pool, battery images, battery question text. Returns (kept_rows, report)."""
     bat_sha = {v["sha256"] for v in battery_hashes.values()}
     bat_dh = sorted({v["dhash"] for v in battery_hashes.values()})
     bat_nq = {norm_q(q) for q in battery_questions}
@@ -110,22 +108,17 @@ def _removed(before, after):
 
 
 def assign_ids(rows):
-    """Stable ids that do not depend on download order: source + qid."""
+    """Ids that do not depend on download order: source + qid."""
     out = [{**r, "pool_id": f"{r['source']}|{r['qid']}"} for r in rows]
     assert len({r["pool_id"] for r in out}) == len(out), "duplicate pool ids"
     return sorted(out, key=lambda r: r["pool_id"])
 
 
 def select_rung(rows, n, seed=0, ratio=None):
-    """Nested rungs with a fixed mix.
+    """Nested rungs with a fixed source mix.
 
-    ratio=None: one seeded order of the whole pool, each rung is its prefix (pool-native mix, which
-    drifts at small n). ratio={"SLAKE": 0.10} given: SLAKE gets exactly round(n * 0.10) items and every
-    source NOT named in ratio (PathVQA and VQA-RAD here) shares the remainder in proportion to its pool
-    size; the last of them absorbs the rounding. Each source takes a prefix of its own seeded order, so
-    every rung keeps the mix and stays nested. PathVQA is never a quota key (it is always one of the
-    remainder sources), so "PathVQA" in ratio raises. Raises if a requested source count cannot be met.
-    """
+    ratio={"SLAKE": 0.10} gives SLAKE exactly round(n * 0.10) items; the other sources share the rest in pool proportion.
+    ratio=None takes prefixes of one seeded order. Raises if a count cannot be met or PathVQA is given a quota."""
     assert 0 < n <= len(rows), f"pool has {len(rows)} items, cannot take {n}"
     by_source = collections.defaultdict(list)
     for r in rows: by_source[r["source"]].append(r)

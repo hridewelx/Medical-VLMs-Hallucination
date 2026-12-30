@@ -1,13 +1,9 @@
-"""Names from the old train_margin.py. NOT used by the new code.
-
-Kept only so old imports and old tests of these names keep working (train_margin.py re-exports them). The id-level,
-five-string, single-token sets below do not match the evaluation's classes; classes.py replaces them.
-"""
+"""Old names from the first train_margin.py, kept only for old imports."""
 from __future__ import annotations
 
 
 def other_answers(gold_id, yes_ids, no_ids, letter_ids):
-    """Return the valid answer tokens that are not the gold answer, or None if gold is not a valid answer."""
+    """Valid answer tokens that are not gold, or None if gold is not a valid answer."""
     gold_id = int(gold_id)
     if gold_id in yes_ids:
         return sorted(int(i) for i in no_ids if i not in yes_ids)

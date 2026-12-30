@@ -1,4 +1,4 @@
-"""CPU tests for the R2 memorization verdict rule. No data, no GPU."""
+"""The R2 memorization verdict rule."""
 import argparse
 
 import pytest
@@ -20,7 +20,7 @@ def test_null_when_no_interval_excludes_zero():
 def test_memorization_needs_ci_above_zero_and_the_minimum_size():
     big = M.verdict(RAW, did(conf=(0.08, 0.03, 0.13)))
     assert big["headline"].startswith("MEMORIZATION SIGNATURE")
-    small = M.verdict(RAW, did(conf=(0.03, 0.01, 0.05)))      # excludes 0 but below MEM_CONF_DID
+    small = M.verdict(RAW, did(conf=(0.03, 0.01, 0.05)))  # excludes 0 but below MEM_CONF_DID
     assert small["headline"].startswith("NO CONFIDENCE INFLATION")
 
 
@@ -77,7 +77,7 @@ def test_raw_work_order_rule_is_reported_but_does_not_decide():
     assert v["headline"].startswith("NULL")
 
 
-# ---- `eval --run <rung>`: which adapter a run name resolves to (no model is loaded)
+# `eval --run <rung>`: which adapter a run name resolves to
 class FakePaths:
     def rung(self, name):
         return (f"/m/{name}", f"/m/{name}/pilot_work", f"/m/{name}/adapter", f"/m/{name}/eval")

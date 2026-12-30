@@ -1,9 +1,7 @@
-"""OE scoring review (exploratory, not registered; PREREG_NOTE_OE_OPEN_ENDED.md, 23 December 2026). CPU.
+"""OE scoring review (exploratory): C's rise without the errors tagged right, and without the debatable ones.
 
   py analysis_code/oe_scoring_review.py
-
-Reads the tag given to every confident error (scoring_review_marks.csv: right, debatable or wrong) and recomputes the rise of C
-over R0 with the answers tagged right removed from the errors, and with the debatable ones removed as well."""
+"""
 from pathlib import Path
 
 import numpy as np

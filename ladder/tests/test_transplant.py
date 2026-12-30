@@ -32,7 +32,7 @@ def test_identity_and_counts():
 
 
 def test_pure_confidence_inflation():
-    # same 40 errors in both models; R0 is unsure on them, FT is sure on them
+    # the same 40 errors; only FT is sure on them
     n = 200
     correct = np.ones(n, int); correct[:40] = 0
     f0 = np.full(n, 0.9); f0[:40] = 0.6
@@ -43,12 +43,12 @@ def test_pure_confidence_inflation():
 
 
 def test_pure_accuracy_loss():
-    # FT makes twice as many errors, with the same confidence behaviour on errors as R0 (half confident)
+    # twice as many errors, same confidence on errors
     n = 200
     c0 = np.ones(n, int); c0[:40] = 0
-    f0 = np.full(n, 0.6); f0[:20] = 0.9                   # 20 of 40 errors confident
+    f0 = np.full(n, 0.6); f0[:20] = 0.9  # 20 of 40 errors confident
     c1 = np.ones(n, int); c1[:80] = 0
-    f1 = np.full(n, 0.6); f1[:40] = 0.9                   # 40 of 80 errors confident
+    f1 = np.full(n, 0.6); f1[:40] = 0.9  # 40 of 80 errors confident
     d = decompose(totals(c0, f0), totals(c1, f1), 0)
     assert np.isclose(d["infl"], 0.0) and np.isclose(d["frac"], 0.0)
     assert np.isclose(d["acc_loss"], d["total"]) and d["total"] > 0

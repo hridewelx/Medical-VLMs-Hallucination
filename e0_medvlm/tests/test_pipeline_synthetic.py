@@ -1,4 +1,4 @@
-"""Passes (resume), report and the paired guard end to end on fake model output. No model, no GPU."""
+"""Passes (resume), report and the paired guard on fake model output."""
 import json
 import sys
 from pathlib import Path
@@ -12,7 +12,7 @@ from e0.passes import jl_read, run_pass
 
 
 def _fake_run(tmp_path, model, seed, dtype="torch.bfloat16", sha="x"):
-    """Writes greedy/consistency/verbalised JSONL for 400 fake items on 100 images, plus run_info.json."""
+    """Fake passes for 400 items on 100 images, plus run_info.json."""
     cfg = Config(model=model, out_dir=str(tmp_path)); paths = Paths(cfg)
     rng = np.random.default_rng(seed)
     items = []
@@ -52,10 +52,10 @@ def test_report_and_paired(tmp_path):
     assert len(D) == 400 and (paths.run / "predictions.csv").exists() and (paths.run / "reliability.png").exists()
     assert {"conf_cons", "conf_verb"} <= set(D.columns)
     cfg2, paths2, _ = _fake_run(tmp_path, "medgemma_4b_it", 2)
-    run_report(items, subs, cfg2, paths2)            # writes predictions.csv for the second run
+    run_report(items, subs, cfg2, paths2)  # predictions.csv for the second run
     P = compare(paths, "gemma3_4b_it", "medgemma_4b_it", boots=50)
     assert len(P) == 8 and (paths.e0 / "paired_gemma3_4b_it_vs_medgemma_4b_it.png").exists()
     assert "both answered" in P["stat (medical minus base)"].iloc[-1], "the format-controlled accuracy row is missing"
-    _fake_run(tmp_path, "medgemma_4b_it", 2, dtype="torch.float16")      # rewrites run_info.json with a different dtype; must be refused
+    _fake_run(tmp_path, "medgemma_4b_it", 2, dtype="torch.float16")  # a different dtype must be refused
     with pytest.raises(AssertionError, match="dtype"):
         compare(paths, "gemma3_4b_it", "medgemma_4b_it", boots=50)

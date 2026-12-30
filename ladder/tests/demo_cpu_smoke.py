@@ -1,5 +1,7 @@
-"""Prints what a 12-example smoke run does, on the tiny CPU model (the same wiring as test_end_to_end_cpu.py).
-  E0_OUT=<e0_medvlm/outputs> python tests/demo_cpu_smoke.py"""
+"""Print a 12-example run on the tiny CPU model.
+
+  E0_OUT=<e0_medvlm/outputs> python tests/demo_cpu_smoke.py
+"""
 import sys, tempfile, warnings
 from pathlib import Path
 warnings.filterwarnings("ignore")
@@ -7,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent)); import conftest  # noq
 import pytest
 import test_end_to_end_cpu as T
 
-class MP:   # tiny stand-in for pytest's monkeypatch
+class MP:  # stands in for pytest's monkeypatch
     def __init__(self): self.undo = []
     def setattr(self, obj, name, val):
         self.undo.append((obj, name, getattr(obj, name))); setattr(obj, name, val)

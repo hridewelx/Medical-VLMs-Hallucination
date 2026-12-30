@@ -1,4 +1,4 @@
-"""E1 (OM7-1400) helpers: the registered draw, pHash, item conversion, freezing and the pass rule. CPU only, no data files."""
+"""E1 helpers: draw, pHash, item conversion, freezing and the pass rule. CPU, no data files."""
 import random
 
 import numpy as np
@@ -15,7 +15,7 @@ def rec(qid, img, mod="X-Ray", ds="Mura", gt="b", opts=("a", "b", "c", "d"), qty
     return r
 
 
-# ----------------------------------------------------------------------------- records -> items
+# records -> items
 def test_modality_field_fallback():
     assert E.modality_type({"modality": "CT(Computed Tomography)"}) == "CT(Computed Tomography)"
     assert E.modality_type({"modality_type": "X-Ray", "modality": "other"}) == "X-Ray"
@@ -49,17 +49,17 @@ def test_pool_applies_exclusions_and_maps_modalities():
     pool = E.pool_by_modality(recs)
     assert [r["question_id"] for r in pool["X-ray"]] == ["a_2"]
     assert [r["question_id"] for r in pool["OCT"]] == ["a_4"]
-    assert sum(len(v) for v in pool.values()) == 2          # COVID source excluded, microscopy not a modality here
+    assert sum(len(v) for v in pool.values()) == 2  # COVID source excluded; microscopy is not a modality here
     assert set(E.MODALITIES) == {"CT", "MRI", "X-ray", "ultrasound", "fundus", "dermoscopy", "OCT"}
 
 
-# ----------------------------------------------------------------------------- draw
+# draw
 def test_draw_is_deterministic_one_per_image_and_skips_unopenable():
-    recs = [rec(f"q_{i:03d}", f"img{i // 2}.png") for i in range(60)]      # two items per image
+    recs = [rec(f"q_{i:03d}", f"img{i // 2}.png") for i in range(60)]  # two items per image
     bad = {"img3.png", "img7.png"}
     c1, f1 = E.draw_candidates(recs, lambda p: p not in bad, n=10)
     c2, f2 = E.draw_candidates(list(reversed(recs)), lambda p: p not in bad, n=10)
-    assert [r["question_id"] for r in c1] == [r["question_id"] for r in c2]           # input order does not matter
+    assert [r["question_id"] for r in c1] == [r["question_id"] for r in c2]  # input order does not matter
     assert len(c1) == 10 and len({r["image_path"] for r in c1}) == 10
     assert not ({r["image_path"] for r in c1} & bad)
     order = sorted(recs, key=lambda r: r["question_id"]); random.Random(0).shuffle(order)
@@ -67,9 +67,9 @@ def test_draw_is_deterministic_one_per_image_and_skips_unopenable():
     assert f1 == f2
 
 
-# ----------------------------------------------------------------------------- pHash
+# pHash
 def _phash_reference(gray):
-    """imagehash.phash, written out with scipy.fftpack as that package does it."""
+    """imagehash.phash written out with scipy.fftpack."""
     import scipy.fftpack
     d = scipy.fftpack.dct(scipy.fftpack.dct(np.asarray(gray, float), axis=0), axis=1)[:8, :8]
     return (d > np.median(d)).flatten()
@@ -86,7 +86,7 @@ def test_phash_matches_imagehash_algorithm():
 def test_phash_small_for_near_copies_large_for_different_images():
     from PIL import Image
     rng = np.random.default_rng(2)
-    # smooth blobs (an 8x8 random field upsampled), so the low-frequency DCT block carries real structure
+    # smooth blobs, so the low-frequency block has structure
     base = np.asarray(Image.fromarray(rng.integers(0, 256, size=(8, 8)).astype(np.uint8)).resize((128, 128), Image.Resampling.BICUBIC))
     a = Image.fromarray(base).convert("RGB")
     b = Image.fromarray(np.clip(base.astype(int) + rng.integers(-3, 4, base.shape), 0, 255).astype(np.uint8)).convert("RGB")
@@ -102,7 +102,7 @@ def test_min_hamming_vectorised():
     assert E.hamming(0b1011, 0b0001) == 2
 
 
-# ----------------------------------------------------------------------------- freezing
+# freezing
 def test_items_hash_is_order_and_content_sensitive(tmp_path, monkeypatch):
     items = [E.to_item(rec(f"m_{i}", f"{i}.png"), "X-ray") for i in range(3)]
     sha = E.items_sha256(items)
@@ -128,7 +128,7 @@ def test_image_paths_requires_every_image(tmp_path):
     assert E.image_paths(items, root=tmp_path) == {"OM7|Images/a/1.png": str(p / "1.png")}
 
 
-# ----------------------------------------------------------------------------- arms and rule
+# arms and rule
 def test_run_order_has_the_19_registered_runs_r0_and_c_first():
     assert len(E.RUN_ORDER) == 19 and len(set(E.RUN_ORDER)) == 19
     assert E.RUN_ORDER[:4] == ["R0", "CRT", "C1RT", "C2RT"]
@@ -148,10 +148,10 @@ def test_bootstrap_ci_is_seeded_and_brackets_the_mean():
 
 @pytest.mark.parametrize("pooled,lo,hi,mods,expected", [
     (6.0, 3.0, 9.0, 5, "pass"),
-    (6.0, 3.0, 9.0, 4, "partial"),      # sign rule missed
-    (6.0, -0.5, 12.0, 7, "partial"),    # interval includes zero
-    (4.9, 2.0, 7.0, 7, "partial"),      # below 5 points
-    (2.0, 0.5, 3.5, 7, "partial"),      # 2.0 is not below 2.0
+    (6.0, 3.0, 9.0, 4, "partial"),  # sign rule missed
+    (6.0, -0.5, 12.0, 7, "partial"),  # interval includes zero
+    (4.9, 2.0, 7.0, 7, "partial"),  # below 5 points
+    (2.0, 0.5, 3.5, 7, "partial"),  # 2.0 is not below 2.0
     (1.99, 0.5, 3.5, 7, "fail"),
     (-3.0, -5.0, -1.0, 0, "fail"),
 ])

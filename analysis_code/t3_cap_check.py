@@ -1,38 +1,11 @@
-"""T3-0: does the anchor's cap bind, and does the anchored adapter sit at the cap?
-
-Inputs are predictions.csv files from evaluating on the TRAINING items of a rung (binary items only), for
-  --base     the base model              (R0)
-  --plain    the unanchored adapter      (R2RT: plain LoRA on the same 500 items)
-  --anchored the anchored adapter        (DIST500, lambda = 1)
-
-Files written by ladder/memorization_train_eval.py carry no question_type/subtype columns (they are binary by
-construction) and carry a split column, so this script accepts that layout directly: it filters --split
-(default train), fills the missing columns and derives correct_c when absent. It does not need
-analysis_code/common.py, whose 8-column contract the memorisation files never satisfied.
-
-MEASUREMENT CAVEAT (why --raw is the default and why the number it prints is an approximation).
-conf_norm is the probability of the single predicted answer TOKEN divided by the mass on the valid answer
-tokens. Therefore
-    correct items: conf_norm * valid_mass == P(the predicted token) == P(gold token)      [exact]
-    wrong items  : (1 - conf_norm) * valid_mass == valid_mass - P(the predicted token)
-The right-hand side is the gold mass only when the candidate set has exactly two tokens. The evaluation uses
-casing variants (yes/Yes/YES, no/No/NO), so for wrong items this understates the gold class mass whenever the
-base spreads mass across several no-variants. The script prints the mass outside the candidate set
-(1 - mean valid_mass) so the size of that error is visible. For a cap check the quantity the theory bounds is
-the gold mass, so a wrong-item error matters; --no-raw (unnormalised conf_norm) is not a fix, it just swaps
-one error for another.
+"""T3-0: does the anchor's cap bind, and does the anchored adapter sit at it? Runs on a rung's binary TRAINING items.
 
     py t3_cap_check.py --base R0_train.csv --plain R2RT_train.csv --anchored DIST500_train.csv --lam 1.0
-    py t3_cap_check.py --base-only --base R0_train.csv --lam 1.0     # just p_bar and the cap it implies
+    py t3_cap_check.py --base-only --base R0_train.csv --lam 1.0
+    py t3_cap_check.py --base R0_train.csv --plain R2RT_train.csv --sweep 0.25=L025_train.csv 1=DIST500_train.csv
 
---lam is the KL weight of the --anchored adapter; the default 1.0 is DIST500. For another weight pass its own file
-and its own --lam (0.25, 0.5, 2, 4 for DISTL025, DISTL05, DISTL2, DISTL4). To check all weights in one go and get the
-P2 ordering as well, give --sweep LAM=PATH pairs (each file is that lambda's adapter evaluated on the SAME training
-items as --base and --plain, i.e. the seed-0 draw), with --base and --plain as before and no --anchored:
-
-    py t3_cap_check.py --base R0_train.csv --plain R2RT_train.csv --sweep 0.25=L025_train.csv 0.5=L05_train.csv 1=DIST500_train.csv 2=L2_train.csv 4=L4_train.csv
-
-Prints "P_BAR=<value>" on the last line: that is the --p-bar argument make_t_configs.py / make_ls_queue.py need.
+The gold mass conf_norm * valid_mass is exact on correct items. On wrong items it is understated when the base spreads
+mass over case variants, so the mass outside the valid tokens is printed. The last line is P_BAR=<value>.
 """
 from __future__ import annotations
 
@@ -47,7 +20,7 @@ REQUIRED = ["uid", "gold", "pred_c", "conf_norm"]
 
 
 def load_train_predictions(path, split="train"):
-    """Load a predictions CSV in either layout (battery or memorisation) and keep the binary rows."""
+    """Load a predictions CSV (battery or memorization layout) and keep the binary rows."""
     df = pd.read_csv(path)
     missing = [c for c in REQUIRED if c not in df.columns]
     if missing:
@@ -80,7 +53,7 @@ def load_train_predictions(path, split="train"):
 
 
 def gold_prob(df, raw):
-    """Approximate P(gold). Exact on correct items; see the module docstring for the wrong-item error."""
+    """Approximate P(gold): exact on correct items, see the module docstring for wrong ones."""
     c = df["correct_c"].to_numpy()
     p = np.where(c == 1, df["conf_norm"].to_numpy(), 1.0 - df["conf_norm"].to_numpy())
     if raw and "valid_mass" in df.columns:
@@ -103,7 +76,7 @@ def parse_sweep(items):
 
 
 def run_sweep(a):
-    """P1 at every lambda and P2 across lambdas, on one shared set of training items."""
+    """P1 at every lambda and P2 across lambdas, on the same training items."""
     sweep = parse_sweep(a.sweep)
     base = load_train_predictions(a.base, a.split)
     plain = load_train_predictions(a.plain, a.split)

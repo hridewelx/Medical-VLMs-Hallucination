@@ -1,4 +1,4 @@
-"""CPU checks for k_sharpening.py on synthetic predictions only (tests/synth.py); they carry no real result."""
+"""CPU checks for k_sharpening.py on synthetic predictions."""
 import json
 import sys
 from pathlib import Path
@@ -35,14 +35,13 @@ def write_run(d: Path, df: pd.DataFrame, train: dict | None = None):
 
 
 def make_tree(tmp: Path, bat, held_k_from_loss=True):
-    """A synthetic repository: base, EPG/LSG grids, held-out arms, D2 runs and an all-multiple-choice E1 set."""
+    """A synthetic repository with every run set the analysis reads."""
     P = K.Paths(ladder=tmp / "ladder", e0=tmp / "e0", e1=tmp / "e1", out=tmp / "out")
     for model in ["qwen25vl_3b", *K.D2_MODELS, "internvl35_2b"]:
         (P.e0 / model).mkdir(parents=True, exist_ok=True)
         run_from_latent(bat, 1.0).to_csv(P.e0 / model / "predictions.csv", index=False)
     q = P.ladder / "qwen25vl_3b"
-    # EPG: losses fall with epochs, k follows Eq. 2 exactly; LSG: losses floor out and k stays flat
-    # kept above 0.1 so that k stays below about 2.7 and no synthetic confidence reaches the logit clip
+    # EPG losses fall and k follows Eq. 2; LSG losses floor and k stays flat. Losses above 0.1 avoid the logit clip.
     epg_losses = [L1, 0.9, 0.5, 0.3, 0.2, 0.16, 0.13, 0.12, 0.11, 0.1]
     for s, run in enumerate(K.EPG_RUNS):
         tr = {"rung": run, "epochs": 10, "first_epoch_loss": L1, "last_epoch_loss": epg_losses[-1], "epoch_losses": epg_losses}
@@ -126,16 +125,16 @@ def test_labelfree_fix_restores_the_base_scale_on_binary_items(bat):
 def test_folds_are_stable_and_roughly_balanced(bat):
     f1, f2 = K.fold_of(bat.image_key), K.fold_of(bat.image_key)
     assert (f1 == f2).all() and 0.3 < f1.mean() < 0.7
-    assert len(set(zip(bat.image_key, f1))) == bat.image_key.nunique()      # one fold per image
+    assert len(set(zip(bat.image_key, f1))) == bat.image_key.nunique()  # one fold per image
 
 
 def test_verdicts():
     arms = pd.DataFrame({"arm": list(K.HELD_OUT), "k_obs": [2.0] * 12, "k_pred": [2.0] * 10 + [3.0, 3.0]})
     assert K.p1_verdict(arms)["pass"]
     arms.loc[arms.arm == "C", "k_pred"] = 3.0
-    assert not K.p1_verdict(arms)["pass"]                                    # C must be within tolerance
+    assert not K.p1_verdict(arms)["pass"]  # C must be within tolerance
     arms2 = pd.DataFrame({"arm": list(K.HELD_OUT), "k_obs": [2.0] * 12, "k_pred": [2.0] * 9 + [3.0] * 3})
-    assert K.p1_verdict(arms2)["n_within"] == 9 and not K.p1_verdict(arms2)["pass"]      # 9 of 12 is not enough
+    assert K.p1_verdict(arms2)["n_within"] == 9 and not K.p1_verdict(arms2)["pass"]  # 9 of 12 is not enough
     cw = pd.DataFrame({"cw_obs": np.linspace(0.03, 0.25, 12)})
     assert K.p2_verdict(cw.assign(cw_pred=cw.cw_obs + 0.019))["pass"]
     assert not K.p2_verdict(cw.assign(cw_pred=cw.cw_obs + 0.021))["pass"]

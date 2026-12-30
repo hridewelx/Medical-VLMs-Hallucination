@@ -1,4 +1,4 @@
-"""What every later stage needs: the frozen battery (re-verified) and the image paths."""
+"""The verified battery and image paths, as every later stage needs them."""
 from __future__ import annotations
 
 from .battery import read_battery

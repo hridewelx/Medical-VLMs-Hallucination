@@ -1,9 +1,8 @@
-"""OE: run the seven registered open-ended evaluations one after another, each in its own process. Finished runs are
-skipped and an interrupted run resumes, so the same command continues after a stop.
+"""OE: run the seven registered open-ended evaluations, one process each. Finished runs are skipped.
 
-  py run_oe.py              # all runs
-  py run_oe.py --only R0    # a subset
-  py run_oe.py --dry-run    # print what would run
+  py run_oe.py
+  py run_oe.py --only R0
+  py run_oe.py --dry-run
 """
 import argparse
 import json

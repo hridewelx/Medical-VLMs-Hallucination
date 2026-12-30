@@ -1,17 +1,7 @@
-"""Evaluate R0 and the S1000 adapter on the memorization sets. GPU.
-
-The two sets are built by `build_memorization_sets.py`: 476 PathVQA closed items the S1000 adapter
-was trained on, and 476 class-matched PathVQA closed items whose images are absent from every
-training draw. Only the greedy pass is run; the consistency and verbalised passes are irrelevant to
-the train-vs-held-out question and would triple the cost.
-
-Run each model in its own process so the base weights are freed before the adapter is loaded:
+"""Evaluate R0 or S1000 on the memorization sets, greedy pass only. GPU, resume-safe.
 
   python run_memorization_eval.py --config configs/scale_1000x1.json --run R0
   python run_memorization_eval.py --config configs/scale_1000x1.json --run S1000
-
-Writes outputs/ladder/qwen25vl_3b/memorization/{greedy_<run>.jsonl,predictions_<run>.csv,
-run_info_<run>.json}. The JSONL is resume-safe.
 """
 import json
 import sys

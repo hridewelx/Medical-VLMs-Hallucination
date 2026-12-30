@@ -1,12 +1,8 @@
-"""Stage: train one rung with the pilot's cmd_train on the first N items of the seeded pool order. GPU.
+"""Train one rung with the pilot's cmd_train on the first N items of the seeded pool order. GPU.
 
   python train_rung.py --config configs/ladder.json --rung R1 [--seed 0] [--save-epochs 1,2,5]
 
-Adapter weights are kept by default (~230 MB per run): pass `--no-keep-adapter` only when you have
-decided you will never need to re-evaluate that run.
-
---save-epochs keeps the adapter after those epochs of THIS run under <rung>/checkpoints/ep<N>/adapter (the last epoch is the
-rung's own adapter) and lists them in train.json. They are checkpoints of the long run, not separate short runs.
+Weights are kept unless --no-keep-adapter is given. --save-epochs copies those epochs to <rung>/checkpoints/ep<N>/adapter.
 """
 import argparse
 import json
@@ -28,7 +24,7 @@ def extra(ap):
 
 
 def parse_save_epochs(text, epochs):
-    """'1,2,5' -> [1, 2, 5]; None or '' -> None. Checked here so a typo fails before the model is loaded."""
+    """'1,2,5' -> [1, 2, 5]; None or '' -> None."""
     if not text:
         return None
     eps = sorted({int(x) for x in text.split(",") if x.strip()})
@@ -60,7 +56,7 @@ def main():
     n = cfg.rungs[args.rung]
     rows = PL.select_rung(pool, n, cfg.seed, comp_requested or None)
     comp = PL.composition(rows)
-    # exact-count check: every source named in the composition arm gets exactly round(n * fraction)
+    # each named source must have exactly round(n * fraction) items
     for source, frac in (comp_requested or {}).items():
         want = int(round(n * float(frac)))
         got = comp.get(source, 0)

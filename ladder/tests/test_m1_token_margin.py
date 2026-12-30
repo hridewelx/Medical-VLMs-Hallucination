@@ -1,6 +1,4 @@
-"""CPU tests for the token-level margin and the per-row normaliser (ladder/m1/margin.py). Tensors only, no model.
-
-The default call of penalty_term must stay what it was: class-level margin, penalty divided by supervised tokens."""
+"""Token-level margin and per-row normaliser of m1/margin.py. The default must stay class level, per supervised token."""
 import math
 import sys
 from pathlib import Path
@@ -10,11 +8,11 @@ import pytest
 torch = pytest.importorskip("torch")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from m1.classes import AnswerSpace                                              # noqa: E402
-from m1.margin import IGNORE, class_margin, penalty_term, token_margin          # noqa: E402
+from m1.classes import AnswerSpace  # noqa: E402
+from m1.margin import IGNORE, class_margin, penalty_term, token_margin  # noqa: E402
 
 V, END = 40, 39
-YES, NO = [10, 11], [20, 21]          # two casing variants per class; the gold tokens below are 10 (yes) and 20 (no)
+YES, NO = [10, 11], [20, 21]  # two casing variants per class; gold is 10 or 20
 
 
 def space():
@@ -22,12 +20,11 @@ def space():
 
 
 def batch():
-    """3 sequences, 4 positions. Rows 0 and 1 are answer rows (gold yes id 10, gold no id 20); row 2 is not (id 5 is in no class).
-    The distribution that produced the first supervised token sits at position 1 (labels are shifted by one)."""
+    """Rows 0 and 1 are answer rows (gold ids 10 and 20); row 2 is not. Labels are shifted by one position."""
     labels = torch.tensor([[IGNORE, IGNORE, 10, END], [IGNORE, IGNORE, 20, END], [IGNORE, IGNORE, 5, END]])
     student, teacher = torch.zeros(3, 4, V), torch.zeros(3, 4, V)
-    student[0, 1, 10], teacher[0, 1, 10] = 3.0, 1.0         # row 0: the student is 2 sharper than the teacher
-    student[1, 1, 20], teacher[1, 1, 20] = 2.0, 2.0         # row 1: equal, no penalty
+    student[0, 1, 10], teacher[0, 1, 10] = 3.0, 1.0  # row 0: 2 sharper than the teacher
+    student[1, 1, 20], teacher[1, 1, 20] = 2.0, 2.0  # row 1: equal, no penalty
     return student, teacher, labels
 
 
@@ -35,16 +32,16 @@ def test_token_margin_is_gold_logit_minus_best_competing_token_and_ignores_gold_
     z = torch.zeros(V)
     z[10], z[11], z[20], z[21] = 3.0, 5.0, 1.0, 2.0
     assert float(token_margin(z, space(), "yes", 10)) == pytest.approx(3.0 - 2.0)
-    z[11] = 100.0                                            # a casing variant of the gold class: not a competitor
+    z[11] = 100.0  # a casing variant of gold does not compete
     assert float(token_margin(z, space(), "yes", 10)) == pytest.approx(1.0)
-    assert float(class_margin(z, space(), "yes")) > 90.0     # whereas the class margin does see it
+    assert float(class_margin(z, space(), "yes")) > 90.0  # the class margin does see it
 
 
 def test_merging_adds_probability_mass_not_logits():
     z = torch.zeros(V)
     z[10], z[11], z[20], z[21] = 0.0, 0.0, -1.0, -1.0
-    assert float(token_margin(z, space(), "yes", 10, merge_ids=[11])) == pytest.approx(math.log(2) + 1.0)   # log(p+p) - log(p_other)
-    z2 = z + 7.0                                             # the log-softmax normaliser: a constant on every logit
+    assert float(token_margin(z, space(), "yes", 10, merge_ids=[11])) == pytest.approx(math.log(2) + 1.0)  # log(p + p) - log(p_other)
+    z2 = z + 7.0  # a constant on every logit cancels
     assert float(token_margin(z2, space(), "yes", 10, merge_ids=[11])) == pytest.approx(math.log(2) + 1.0)
     assert float(token_margin(z2, space(), "yes", 10)) == pytest.approx(float(token_margin(z, space(), "yes", 10)))
 
@@ -63,7 +60,7 @@ def test_default_call_is_class_level_per_supervised_token():
 def test_token_level_matches_the_hand_computation():
     s, t, labels = batch()
     pen_token, info = penalty_term(s, t, labels, space(), level="token", norm="token")
-    # row 0: (3 - 0) - (1 - 0) = 2 -> 4.0; row 1: no gap -> 0; 6 supervised tokens
+    # row 0: 2^2 = 4; row 1: 0; 6 supervised tokens
     assert float(pen_token) == pytest.approx(4.0 / 6)
     assert info["pen_sum"] == pytest.approx(4.0) and info["gap_sum"] == pytest.approx(2.0)
     assert info["base_gold_share"] == pytest.approx([math.e / (math.e + 1), math.exp(2) / (math.exp(2) + 1)])
@@ -77,10 +74,10 @@ def test_row_norm_divides_by_answer_rows_not_supervised_tokens():
 
 def test_token_level_refuses_a_base_that_writes_the_other_casing():
     s, t, labels = batch()
-    t[0, 1, 11] = 6.0                                        # the base's mass is on id 11, not on the labelled id 10
+    t[0, 1, 11] = 6.0  # the base's mass is on id 11, not on the labelled id 10
     with pytest.raises(ValueError, match="casing"):
         penalty_term(s, t, labels, space(), level="token")
-    pen, _ = penalty_term(s, t, labels, space(), level="class")     # the class margin has no such problem
+    pen, _ = penalty_term(s, t, labels, space(), level="class")  # the class margin is unaffected
     assert pen is not None
 
 
@@ -95,7 +92,7 @@ def test_token_level_refuses_mc_letters():
 
 def test_no_answer_rows_gives_no_penalty_for_either_option():
     s, t, labels = batch()
-    labels[:2, 2] = 5                                        # no row has a gold answer token any more
+    labels[:2, 2] = 5  # no answer row left
     for level in ("class", "token"):
         for norm in ("token", "row"):
             pen, info = penalty_term(s, t, labels, space(), level=level, norm=norm)

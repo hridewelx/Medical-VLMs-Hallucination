@@ -1,41 +1,14 @@
-"""Train-vs-held-out memorization check for the R2 arm (500 items x 2 passes, PathVQA-heavy).
+"""Memorization check for R2: is it more confident on its own training items than on held-out ones, relative to R0?
 
-Same question as the S1000 check, asked on the arm where the confidence shift is large: is the
-adapter more confident / more accurate on the PathVQA closed items it trained on than on closed
-items whose images never appear in any training draw? R0 (the stock model) is the difficulty
-control, so the estimand is the difference-in-differences against R0, not the raw gap.
+  py memorization_r2.py build  --config configs/ladder_all.json                                  # CPU
+  py run_rung.py --config configs/memorization_r2.json --rung R2RT --seed 0 --skip-eval          # retrain R2
+  py memorization_r2.py verify --config configs/ladder_all.json                                  # retrain matches R2?
+  py memorization_r2.py eval --run R0   --config configs/ladder_all.json                         # GPU
+  py memorization_r2.py eval --run R2RT --config configs/ladder_all.json                         # GPU
+  py memorization_r2.py table  --config configs/ladder_all.json                                  # verdict
 
-Nothing here edits the S1000 scripts or their outputs. It imports their helpers
-(build_memorization_sets, memorization_table, run_memorization_eval) and writes only to
-outputs/ladder/qwen25vl_3b/memorization_R2/.
-
-The original R2 seed-0 adapter was deleted, so the check needs a retrain. The retrain goes into a
-SEPARATE rung, R2RT (configs/memorization_r2.json: same n, seed, ratio, epochs as R2), so the
-committed R2/ train.json and eval outputs are never overwritten. R2RT draws exactly the same 500
-items as R2 (select_rung depends on n, seed and ratio, not on the rung name); `verify` proves it.
-
-Order of work (CPU = no GPU):
-
-  1. python memorization_r2.py build  --config configs/ladder_all.json          CPU
-  2. python run_rung.py --config configs/memorization_r2.json --rung R2RT --seed 0 --skip-eval
-  3. python memorization_r2.py verify --config configs/ladder_all.json          CPU  (gate A)
-  4. python memorization_r2.py eval --run R0   --config configs/ladder_all.json         GPU
-     python memorization_r2.py eval --run R2RT --config configs/ladder_all.json         GPU
-  5. python memorization_r2.py table  --config configs/ladder_all.json          CPU  (verdict)
-  Optional gate B, ~15-25 min GPU, reruns the battery for R2RT only (no consistency/verbalised):
-     python run_rung.py --config configs/memorization_r2.json --rung R2RT --seed 0 --skip-train \
-         --set run_consistency=false --set run_verbalised=false
-     python memorization_r2.py verify --config configs/ladder_all.json
-
-Extra evaluations (T3-0 at the other lambdas). `eval --run <rung>` also accepts any rung that has saved adapter weights
-(for example DISTL025). It evaluates that adapter on the same items.csv and writes greedy_<rung>.jsonl,
-predictions_<rung>.csv and run_info_<rung>.json next to the existing files; it never overwrites R0, R2RT or the two
-files written by memorization_train_eval.py (DIST500anch, DIST500off_base). `table` still reads only R0 and R2RT.
-The items are the R2 draw (seed 0), so only seed-0 adapters of arms trained on R2's draw (R2, DIST*, DISTL*) are checked
-against their own training items.
-
-PRE-DECLARED RULES. These constants are fixed before any R2RT prediction exists. Change them
-now, or not at all.
+R2's adapter was deleted, so R2RT retrains the same draw. `eval --run` accepts any rung with saved weights.
+The rule constants below were fixed before any R2RT prediction existed.
 """
 import argparse
 import json
@@ -52,25 +25,25 @@ import build_memorization_sets as B
 from memorization_table import METRICS, REPS, SEED, metrics
 from metrics_primary import fit_temperature_fast
 
-ARM = "R2"                    # the committed draw whose training items are checked
-RETRAIN = "R2RT"              # the rung the retrained adapter lives in
+ARM = "R2"  # draw whose training items are checked
+RETRAIN = "R2RT"  # rung of the retrained adapter
 MODELS = ["R0", RETRAIN]
 OUT = "memorization_R2"
 SAMPLE_SEED = 0
-PROTECTED = ("DIST500anch", "DIST500off_base")    # tags written by memorization_train_eval.py; not rung names
+PROTECTED = ("DIST500anch", "DIST500off_base")  # tags from memorization_train_eval.py
 
-# Gate A: the retrain must reproduce the committed R2 seed-0 run.
+# Gate A: the retrain reproduces R2 seed 0.
 EXACT_KEYS = ["n_train", "epochs", "optimizer_steps", "first_ids", "composition", "pool_sha256"]
-LOSS_TOL = {"first_epoch_loss": 0.01, "last_epoch_loss": 0.02}    # about half the seed-to-seed spread (0.04)
-# Gate B (optional): battery behaviour of the retrain against the committed R2 eval.
-BATTERY_T_TOL = 0.10          # |delta T_nll|; committed R2 seeds span 2.22-2.35
-BATTERY_PRED_AGREE = 0.97     # share of battery items with the same constrained answer
+LOSS_TOL = {"first_epoch_loss": 0.01, "last_epoch_loss": 0.02}  # about half the seed spread
+# Gate B (optional): battery behaviour against R2's eval.
+BATTERY_T_TOL = 0.10  # |delta T_nll|
+BATTERY_PRED_AGREE = 0.97  # share of items with the same answer
 
-# Verdict rules, on the difference-in-differences (R2RT gap minus R0 gap), image-cluster bootstrap.
-WORK_ORDER_CONF_GAP, WORK_ORDER_ACC_GAP = 0.10, 0.10   # the original raw-gap rule, kept for comparison only
-MEM_CONF_DID = 0.05           # DiD(conf) CI above 0 AND point >= this: memorization signature
-BORDERLINE_EPS = 0.005        # borderline level: point > 0 and lo > -EPS; a null-straddling negative point is not borderline
-SECONDARY = ["auroc", "cw08"]  # item-specific sharpening shows up here first (it did for S1000)
+# Verdict rules on the difference-in-differences against R0.
+WORK_ORDER_CONF_GAP, WORK_ORDER_ACC_GAP = 0.10, 0.10  # raw-gap rule, for comparison only
+MEM_CONF_DID = 0.05  # interval above 0 and point >= this: memorization
+BORDERLINE_EPS = 0.005  # borderline: point > 0 and lo > -EPS
+SECONDARY = ["auroc", "cw08"]  # item-specific effects
 METRIC_LABEL = {"auroc": "AUROC", "cw08": "cw@0.8"}
 
 
@@ -81,19 +54,18 @@ def extra(ap):
 
 
 def run_adapter(paths, run):
-    """The adapter folder for an `eval --run` name: R2RT, or any rung with a saved adapter. R0 has none (it is the stock
-    model) and the two tags written by memorization_train_eval.py are refused so their committed files are never overwritten."""
+    """Adapter folder for `eval --run`. R0 has none; the protected tags are refused."""
     assert run and re.fullmatch(r"[A-Za-z0-9_]+", run), f"--run {run!r} is not a rung name"
     assert run != "R0", "R0 is the stock model and has no adapter"
     assert run not in PROTECTED, f"{run} is written by memorization_train_eval.py; use the rung name of the adapter instead"
     return paths.rung(run)[2]
 
 
-# ---------------------------------------------------------------- build (CPU)
+# build (CPU)
 def cmd_build(paths):
     mem = paths.model / OUT
     pool = B.load_pool(paths)
-    draws = B.reconstruct_draws(pool, paths.model)          # also asserts every draw matches its train.json
+    draws = B.reconstruct_draws(pool, paths.model)  # checks every draw against its train.json
     used = {r["image_path"] for d in draws.values() for r in d}
     train = [r for r in draws[ARM] if r["source"] == "PathVQA" and B.closed(r)]
     n_yes = sum(B.is_yes(r) for r in train)
@@ -117,7 +89,7 @@ def cmd_build(paths):
     print(json.dumps(summary, indent=2)); print("wrote", mem / "items.csv")
 
 
-# ---------------------------------------------------------------- verify (CPU)
+# verify (CPU)
 def cmd_verify(paths):
     a = json.loads((paths.rung(ARM)[0] / "train.json").read_text(encoding="utf-8"))
     b_path = paths.rung(RETRAIN)[0] / "train.json"
@@ -149,7 +121,7 @@ def cmd_verify(paths):
     return ok and gate_b
 
 
-# ---------------------------------------------------------------- eval (GPU)
+# eval (GPU)
 def cmd_eval(cfg, paths, args):
     assert args.run, "--run R0, --run R2RT or --run <rung with a saved adapter> is required for eval"
     add_import_paths(paths)
@@ -192,13 +164,13 @@ def cmd_eval(cfg, paths, args):
     print(d.groupby("split").agg(n=("uid", "size"), acc=("correct_c", "mean"), conf=("conf_norm", "mean")).round(4).to_string())
 
 
-# ---------------------------------------------------------------- table + verdict (CPU)
+# table + verdict (CPU)
 def excludes_zero(t):
     return t[1] > 0 or t[2] < 0
 
 
 def verdict(raw, did, raw_ci=None):
-    """raw: {metric: R2RT train-minus-held-out gap}. did: {metric: (point, lo, hi)} for R2RT minus R0."""
+    """raw: {metric: R2RT gap}. did: {metric: (point, lo, hi)} for R2RT minus R0."""
     read = {}
     for k in ("conf", "acc", *SECONDARY):
         t = did[k]

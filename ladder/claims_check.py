@@ -1,13 +1,8 @@
-"""Drift guard for CLAIMS.md. CPU only, committed aggregate tables only, no network, no MedVH item data.
+"""Recompute every number in CLAIMS.md from the committed tables. Exit code 1 on any mismatch. CPU.
 
-Every canonical number is recomputed from the tables named in its line and compared with the value written in EXPECTED.
-Each check prints PASS or FAIL with the table and column it read. Exit code 1 on any FAIL, so the script fails when
-  - a generator is re-run and a value moves (the table no longer matches EXPECTED), or
-  - CLAIMS.md no longer contains the text it should (TEXT_CHECKS), i.e. the document drifted from the tables.
-When a number legitimately changes, edit EXPECTED and CLAIMS.md in the same commit; that is the point.
+  py claims_check.py [--no-text]
 
-  py claims_check.py
-  py claims_check.py --no-text        # tables only
+When a number changes, edit EXPECTED and CLAIMS.md together.
 """
 from __future__ import annotations
 
@@ -24,7 +19,7 @@ from transplant_decomp import seed_interval  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 BATTERY = REPO / "ladder/outputs/ladder/qwen25vl_3b"
 MEDVH = REPO / "ladder/outputs/medvh"
-TOL = 5e-5          # tolerance for values stored to 4 decimals; looser entries state their own
+TOL = 5e-5  # for values stored to 4 decimals
 
 # kind, args..., expected, tolerance
 EXPECTED = [
@@ -40,9 +35,9 @@ EXPECTED = [
     ("count", "battery_items", 3471),
     ("holm", "F3", 0.014, 1e-3),
 ]
-# fragments CLAIMS.md must contain (best-effort wording anchors; adjust together with the document)
+# fragments CLAIMS.md must contain
 TEXT_CHECKS = ["0.014", "9.5%", "10.8%", "2.46%", "[-8.9, -3.1]", "[-0.6, +13.3]"]
-SHARE_EXCLUDE = {"R1", "LRA500"}      # rises unresolved at three seeds; their shares exceed 1 and are quoted separately
+SHARE_EXCLUDE = {"R1", "LRA500"}  # rises unresolved at three seeds
 
 
 def read(path):
@@ -87,7 +82,7 @@ def paired(t, a, b, fn):
 
 
 def evaluate(t, check):
-    """-> (ok, description of what was read, observed)"""
+    """-> (ok, what was read, observed)"""
     kind = check[0]
     if kind == "arm_cw_mean":
         _, arm, exp, tol = check

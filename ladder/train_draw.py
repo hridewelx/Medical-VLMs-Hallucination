@@ -1,14 +1,8 @@
-"""Train one arm from an explicit draw file (draws/<name>.json from make_draw.py), then evaluate it. GPU.
+"""Train one arm from a draw file (make_draw.py), then evaluate it. GPU.
 
-Same wrappers as train_rung.py (the pilot's cmd_train via train_wrap), same pool guards, same eval
-(eval_rung.py). Only the row selection differs: pool_ids come from the draw file instead of
-select_rung. Output goes to outputs/ladder/qwen25vl_3b/<rung>/ exactly like every other rung.
+  py train_draw.py --config configs/ladder_scale.json --rung RADC500 --draw draws/RADC500.json --seed 0 [--skip-eval]
 
-  py train_draw.py --config configs/ladder_scale.json --rung RADC500 --draw draws/RADC500.json --seed 0
-  py train_draw.py --config configs/ladder_scale.json --rung RADC500 --draw draws/RADC500.json --seed 0 --skip-eval
-
-Match the optimizer-step count of the arm you compare against (R2 = 63 steps = 500 items x 2 epochs / 16);
-the step count is printed and recorded in train.json.
+Same training, guards and evaluation as train_rung.py; only the row selection differs.
 """
 import argparse
 import hashlib

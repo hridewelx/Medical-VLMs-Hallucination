@@ -1,10 +1,7 @@
-"""E1M: apply ladder/PREREG_NOTE_E1M_OTHER_MODELS.md to the unexposed-set runs of the three added models. CPU.
+"""E1M: apply ladder/PREREG_NOTE_E1M_OTHER_MODELS.md to the unexposed-set runs of the added models.
 
-  py analysis_code/e1m_analysis.py        # -> ladder/outputs/e1/e1m_summary.json and e1m_runs.csv
-
-Every quantity reuses a registered function unchanged: E1's contrast and verdict (e1_lib), CT from ct_coverage_transfer.ct_run,
-coverage matching from cm_coverage_match.cm_fix, and D3's rules for both (d3_qwen7b.d32, d33). A rule whose runs are not all
-present is "not completed"; a rule on a model that fails its gate is "not testable"."""
+  py analysis_code/e1m_analysis.py    # -> ladder/outputs/e1/e1m_summary.json and e1m_runs.csv
+"""
 from __future__ import annotations
 
 import json
@@ -16,12 +13,12 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parent / "ladder"))
-import e1_lib as E                                                       # noqa: E402
-from cm_coverage_match import cm_fix                                     # noqa: E402
-from common import auroc, cw_rate                                        # noqa: E402
-from ct_coverage_transfer import ct_run                                  # noqa: E402
-from d3_qwen7b import d32, d33                                           # noqa: E402
-from run_e1m import MODELS, queue                                               # noqa: E402
+import e1_lib as E  # noqa: E402
+from cm_coverage_match import cm_fix  # noqa: E402
+from common import auroc, cw_rate  # noqa: E402
+from ct_coverage_transfer import ct_run  # noqa: E402
+from d3_qwen7b import d32, d33  # noqa: E402
+from run_e1m import MODELS, queue  # noqa: E402
 
 TAU, N_ITEMS = 0.8, 1225
 GATE = {"at_risk_min": 0.10, "mean_conf_max": 0.90, "format_fail_max": 0.05}
@@ -44,8 +41,8 @@ def gate(b: pd.DataFrame) -> dict:
 
 
 def effect(b: pd.DataFrame, runs: list, n_boot: int = E.N_BOOT) -> dict:
-    """E1's rule: seed-mean confident-wrong indicator minus the base's, item bootstrap, and the sign in each modality."""
-    hit = lambda d: E.cw(d.conf_norm, d.correct_c)                       # noqa: E731
+    """E1's rule: seed-mean confident-wrong minus the base's, with an item bootstrap and the sign per modality."""
+    hit = lambda d: E.cw(d.conf_norm, d.correct_c)  # noqa: E731
     d = np.mean([hit(r) for r in runs], axis=0) - hit(b); m, lo, hi = (100 * v for v in E.bootstrap_mean_ci(d, n_boot=n_boot))
     mod = (100 * pd.Series(d).groupby(b.subtype.to_numpy()).mean()).reindex(list(E.MODALITIES)); pos = int((mod > 0).sum())
     return {"points": m, "lo": lo, "hi": hi, "per_seed": [100 * float(np.mean(hit(r) - hit(b))) for r in runs], "per_modality": mod.to_dict(),

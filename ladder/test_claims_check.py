@@ -43,9 +43,9 @@ def test_self_consistent_expectations_pass_and_a_moved_value_fails(tmp_path):
               ("count", "arms", 15), ("count", "runs", 45), ("count", "temperature_rows", 46), ("count", "medvh_arms", 8),
               ("count", "battery_items", 3471), ("holm", "F3", 0.014, 1e-9)]
     assert all(C.evaluate(t, c)[0] for c in checks)
-    assert not C.evaluate(t, ("count", "runs", 44))[0]                        # a wrong count fails
+    assert not C.evaluate(t, ("count", "runs", 44))[0]  # a wrong count fails
     t_moved = C.load_tables(*make_in(tmp_path, "moved", bump=0.01))
-    assert not C.evaluate(t_moved, checks[1])[0]                              # a generator moved PATH500: the contrast fails
+    assert not C.evaluate(t_moved, checks[1])[0]  # a moved PATH500 fails
 
 
 def make_in(tmp, name, bump=0.0):

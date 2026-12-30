@@ -1,4 +1,4 @@
-"""Shared fakes for the m1 tests: tokenizer, PEFT-like model, small batches. Imported by every test file."""
+"""Fakes for the m1 tests: tokenizer, PEFT-like model, small batches."""
 import contextlib
 import types
 
@@ -13,7 +13,7 @@ YES, NO, LETTER_A = [1, 2, 3, 4, 7], [10, 11, 12, 13, 14, 16], [20, 21, 22, 23]
 
 
 class FakeTok:
-    """"YES" is two tokens (Y, ES), so the first-token rule excludes it; " YES" is one token and is included."""
+    """"YES" is two tokens, so the first-token rule excludes it; " YES" is one and is included."""
     ENC = {"yes": [1], " yes": [2], "Yes": [3], " Yes": [4], "YES": [5, 6], " YES": [7],
            "no": [10], " no": [11], "No": [12], " No": [13], "NO": [14], " NO": [16],
            "A": [20], " A": [21], "a": [22], " a": [23], "B": [24], " B": [25], "b": [26], " b": [27],
@@ -41,7 +41,7 @@ class FakeTok:
 
 
 class FakeVLM(torch.nn.Module):
-    """logits = base(h) + bias. disable_adapter() drops the bias, as PEFT drops the LoRA branch."""
+    """logits = base(h) + bias. disable_adapter() drops the bias."""
 
     def __init__(self, dropout=0.0):
         super().__init__()
@@ -77,7 +77,7 @@ def space(letters="ABCD"):
 
 
 def batch4():
-    """yes row, open-ended 3-token answer, one-token open answer with no class, no row."""
+    """A yes row, a 3-token answer, a one-token answer with no class, and no row."""
     ids = torch.tensor([[0, 8, 9, 3, END]] * 4)
     labels = torch.tensor([[-100, -100, -100, 3, END], [-100, -100, 50, 60, END],
                            [-100, -100, -100, 50, END], [-100, -100, -100, 12, END]])

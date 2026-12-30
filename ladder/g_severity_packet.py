@@ -1,26 +1,10 @@
-"""G: build the blinded clinician severity-rating packets from the battery's confident errors.
+"""G: build the blinded severity-rating packets from the battery's confident errors (PREREG_NOTE_G_SEVERITY.md).
 
-Two strata, sampled once with a fixed seed (see PREREG_NOTE_G_SEVERITY.md):
-  S  the base model's confident errors (R0, cw@0.8): 139 items, 135 of them also confident errors of C with the same answer.
-  N  confident errors that only the matched-steps control makes (C seed 0 minus R0): 607 items.
-100 items are drawn from each, stratified proportionally by battery tag x question type. The two samples are disjoint by
-construction. Packet A holds all 200 in a random order with random codes. Packet B (the retest, sent at least 7 days later)
-holds 20 of them, 10 per stratum, re-coded and reshuffled. Raters never see the stratum or the model.
+    py g_severity_packet.py            # -> ladder/g_severity/
+    py g_severity_packet.py --check    # compare a rebuild with the committed key, sheets and set
 
-Since 24 December 2026 (note, section 9) packet_A.html shows 100 of the 200 cards, 50 per stratum, in two parts of 50. The cards
-keep their registered codes, so key.csv, the sheets and packet B are unchanged. set_100.csv lists them in display order.
-
-    py g_severity_packet.py            # writes ladder/g_severity/
-    py g_severity_packet.py --check    # rebuilds in memory and compares with the committed key and sheets
-
-Outputs (ladder/g_severity/):
-  key.csv              code -> uid, stratum, packet (commit; do not give the repository to raters)
-  sheet_A.csv          rating sheet for raters who prefer a spreadsheet (no model or stratum information)
-  sheet_B.csv          the retest sheet
-  set_100.csv          the 100 cards raters see: position, part, code (no stratum)
-  packet_A.html        self-contained rating packet with images (git-ignored, rebuilt by this script)
-  packet_B.html        the retest packet (git-ignored)
-  manifest.json        seeds, counts, and sha256 of every output
+Strata: S, the base's confident errors (139 items); N, those only C seed 0 makes (607). 100 of each are drawn. Packet A
+shows 100 of the 200, packet B repeats 20. Do not give raters the repository: key.csv holds stratum and model.
 """
 from __future__ import annotations
 
@@ -48,7 +32,7 @@ SEED = 20261214
 MAX_SIDE = 640
 SET_PER_STRATUM = 50
 SET_SEED = 20261224
-SET_EXCLUDED = ("A-001",)   # shown as an example in a draft information sheet
+SET_EXCLUDED = ("A-001",)  # shown as an example in a draft information sheet
 EXPECT = {"S": 139, "N": 607, "shared": 135}
 
 
@@ -68,7 +52,7 @@ def strata(base, c):
 
 
 def proportional_sample(df, k, rng):
-    """Stratified by subtype x question_type, proportional allocation, largest-remainder rounding."""
+    """Proportional allocation over subtype x question_type, largest-remainder rounding."""
     cells = df.groupby(["subtype", "question_type"]).size().sort_index()
     exact = cells / cells.sum() * k
     alloc = np.floor(exact).astype(int)
@@ -135,10 +119,9 @@ def build(base, c):
 
 
 def pick_100(items, retest):
-    """Section 9: 50 cards per stratum from the registered 200, the 20 retest cards included, proportional over the cells.
+    """Section 9: 50 cards per stratum, the 20 retest cards included, in two parts with 25 per stratum each.
 
-    A cell gets its largest-remainder share of 50, or its number of retest cards if that is larger; the excess comes off the
-    stratum's largest cell. Two parts of 50 hold 25 cards per stratum each. The order inside a part is random."""
+    A cell gets its largest-remainder share or its number of retest cards, if larger; the excess comes off the largest cell."""
     rng = random.Random(SET_SEED)
     keep, parts, alloc = set(retest.retest_of), ([], []), {}
     for st in ("S", "N"):
@@ -179,7 +162,7 @@ TEMPLATE = Path(__file__).resolve().parent / "g_severity_packet_template.html"
 
 
 def packet_html(df, pid, parts=1):
-    """One card per screen (g_severity_packet_template.html). df is in display order; parts > 1 adds a break between equal parts."""
+    """One card per screen, df in display order; parts > 1 adds a break between equal parts."""
     cards = [{"code": r.code, "q": str(r.question), "opts": options_text(r), "ai": answer_text(r, "pred"), "ref": answer_text(r, "gold"),
               "img": image_b64(image_path(r))} for r in df.itertuples()]
     n = len(cards)

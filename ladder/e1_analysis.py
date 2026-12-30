@@ -1,13 +1,8 @@
-"""E1: apply PREREG_NOTE_E1_OM7.md section 7 to the OM7 evaluations. CPU.
+"""E1: apply PREREG_NOTE_E1_OM7.md section 7 to the unexposed-set runs. CPU.
 
-  py e1_analysis.py
+  py e1_analysis.py    # -> outputs/e1/<model>/e1_runs.csv, e1_contrasts.csv, e1_by_modality.csv
 
-Reads outputs/e1/<model>/<run>/predictions.csv and run_info.json, and each run's report_overall.csv (constrained
-instrument). Every run must be the full frozen item set (hash and count checked). Writes, under outputs/e1/<model>/:
-  e1_runs.csv        one row per run: acc, mean_conf, ece10, cw@0.8 and AUROC (constrained instrument), from report_overall.csv
-  e1_contrasts.csv   each registered contrast: pooled difference in points, bootstrap interval, positive modalities, per seed
-  e1_by_modality.csv cw@0.8 per arm (seed mean) and modality, in percent, and every contrast per modality
-Prints the verdict for C minus R0. Arms with missing runs are skipped and listed; the verdict needs R0 and all three C runs.
+Every run must cover the full frozen item set. Arms with missing runs are skipped and listed.
 """
 import csv
 import json
@@ -40,7 +35,7 @@ def load_run(run, root, expect_sha, n_items):
 
 
 def arm_items(arm, runs):
-    """Per-item confident-wrong indicator averaged over the arm's seeds (section 7), or None if a run is missing."""
+    """Per-item confident-wrong averaged over the arm's seeds, or None if a run is missing."""
     frames = [runs.get(r) for r in E.ARMS[arm]]
     if any(f is None for f in frames):
         return None

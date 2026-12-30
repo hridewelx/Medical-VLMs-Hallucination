@@ -1,21 +1,12 @@
-"""SW and MC, as registered in ladder/PREREG_NOTE_SW_SWAP_DECOMPOSITION.md.
+"""SW and MC (ladder/PREREG_NOTE_SW_SWAP_DECOMPOSITION.md).
 
-    py analysis_code/sw_swap_decomposition.py
+    py analysis_code/sw_swap_decomposition.py    # from the repository root -> ladder/outputs/sw/
 
-Run from the repository root. Outputs go to ladder/outputs/sw/.
-
-Part SW (note, section 2). At coverage q, with m = floor(q n + 0.5), T_b and T_f the top-m items by base and fine-tuned
-confidence (stable sort, as ct_coverage_transfer.errors_top), IN = T_f \\ T_b and OUT = T_b \\ T_f:
-    r      = E_f(q) - E_b(q)                                  the in-sample CT error at q = kappa_f(tau)
-    d_ans  = (1/n) sum_{T_f} (e_f - e_b)                      answer changes inside the confident set
-    d_rank = (1/n) [sum_{IN} e_b - sum_{OUT} e_b]
-    r = d_ans + d_rank                                         (identity)
-    S      = (1/n) [sum_{IN} rho(s) - sum_{OUT} rho(s)]       swap cost; rho is the base's isotonic error curve in base
-                                                               coverage position s, fitted on the other image fold
-    C = S_strat - S_pool;  I = S_strat - d_rank;  r = S_strat - I + d_ans   (identity)
-Part MC (note, section 3). For each fix: the floor H_f*(tau) (errors among the k_b(tau) most confident fine-tuned items,
-ties in expectation, as a12_recalibration_floor.split), the not-removable part H_f*(0.8) - H_b(0.8), AURC with ties in
-expectation, and the cross-fitted CM rate.
+SW splits the CT error at coverage q. T_b and T_f are the top items of base and fine-tuned, IN = T_f - T_b, OUT = T_b - T_f:
+    r = E_f(q) - E_b(q) = d_ans + d_rank
+    d_ans = (1/n) sum_{T_f} (e_f - e_b),  d_rank = (1/n) [sum_{IN} e_b - sum_{OUT} e_b]
+    S = (1/n) [sum_{IN} rho(s) - sum_{OUT} rho(s)], rho the base's isotonic error curve in coverage position s
+MC compares the fixes at matched coverage: floor H_f*, not-removable part, AURC and the cross-fitted CM rate.
 """
 from __future__ import annotations
 
@@ -38,16 +29,16 @@ from common import binary_mask, cw_rate, paired, run_name, t_interval
 
 TAU = 0.8
 SECONDARY_TAUS = (0.7, 0.9)
-MIN_STRATUM = 20            # fold-A items a stratum needs for its own curve
-WINDOW = 0.05               # +- window in coverage position for the local slope E'
-PT = 0.01                   # one point of confident-wrong
+MIN_STRATUM = 20  # smallest fold-A stratum that gets its own curve
+WINDOW = 0.05  # half-width in coverage position for the local slope E'
+PT = 0.01  # one point
 SW3_RISE, SW3_MU, SW3_SHARE = 3 * PT, 2 * PT, 0.80
 MC3_ACC = 0.005
 
 TERMS = ["r", "d_ans", "d_rank", "S_strat", "S_pool", "C", "I", "mu", "D", "D_over_mu", "phi_cap", "phi_in",
          "E1", "S2", "S_strat_in", "I_in", "flips", "q"]
 
-# ----------------------------------------------------------------------------- Part MC arms (note, section 3)
+# Part MC arms (note, section 3)
 MC_ROWS = {
     "R2": [(r, None) for r in ("R2", "R2s1", "R2s2")],
     "EP1": [(r, None) for r in ("EP1", "EP1s1", "EP1s2")],
@@ -60,7 +51,7 @@ MC_ROWS = {
     "LSB": [(r, None) for r in ("LSB", "LSBs1", "LSBs2")],
     "R2_a050": [(r, None) for r in ("R2RT_a050", "R2s1RT_a050", "R2s2RT_a050")],
 }
-# Training-time rows are the schedule, loss and target rows of the paper's fixes table; early stopping is the reference.
+# Training-time rows of the fixes table; early stopping is the reference.
 MC_TRAINING = ["EP1", "LRA500", "DIST500", "DISTL4", "M1REG", "LSA", "LSB"]
 MC_REFERENCE = "ES1"
 MC_SECONDARY = {
@@ -70,7 +61,7 @@ MC_SECONDARY = {
     "DISTC": [(r, None) for r in ("DISTC", "DISTCs1", "DISTCs2")],
     "C_a050": [(r, None) for r in ("CRT_a050", "C1RT_a050", "C2RT_a050")],
 }
-# Floor arms at kappa_b (note, section 4): the A12 arms over five seeds, and CM's set A.
+# Floor arms at kappa_b (note, section 4)
 A12_ARMS = {"R2": [("R2" if s == 0 else f"R2s{s}", None) for s in range(5)],
             "C": [(r, None) for r in ("C", "C1", "C2", "C3", "C4")],
             **{a: [(a if s == 0 else f"{a}s{s}", None) for s in range(5)] for a in ("DIST500", "DISTL4", "LSA")}}
@@ -80,11 +71,11 @@ CM_A_ARMS = {a: [(run_name(a, s), None) for s in range(n)] for a, n in CM_SET_A.
 @dataclass
 class Paths(K.Paths):
     out: Path = Path("ladder/outputs/sw")
-    ct_dir: Path = Path("ladder/outputs/ct")          # committed CT outputs, read for SW0
-    cm_dir: Path = Path("ladder/outputs/cm")          # committed CM outputs, read for MC0
+    ct_dir: Path = Path("ladder/outputs/ct")  # read for SW0
+    cm_dir: Path = Path("ladder/outputs/cm")  # read for MC0
 
 
-# ----------------------------------------------------------------------------- building blocks
+# building blocks
 def order_desc(conf) -> np.ndarray:
     return np.argsort(-np.asarray(conf, float), kind="stable")
 
@@ -97,7 +88,7 @@ def top_mask(conf, m: int) -> np.ndarray:
 
 
 def positions(conf) -> np.ndarray:
-    """Base coverage position: rank in the stable descending sort (1 = most confident), divided by n."""
+    """Rank in the descending sort (1 = most confident) over n."""
     n = len(conf)
     pos = np.empty(n)
     pos[order_desc(conf)] = np.arange(1, n + 1) / n
@@ -105,7 +96,7 @@ def positions(conf) -> np.ndarray:
 
 
 def pava(y) -> np.ndarray:
-    """Non-decreasing least-squares fit of y in the given order (pool adjacent violators, unit weights)."""
+    """Non-decreasing least-squares fit (pool adjacent violators)."""
     vals, wts = [], []
     for v in np.asarray(y, float):
         vals.append(v)
@@ -119,7 +110,7 @@ def pava(y) -> np.ndarray:
 
 
 def isotonic_curve(pos, wrong):
-    """rho(s): isotonic regression of wrong on position, evaluated by linear interpolation, clipped at the ends."""
+    """rho(s): isotonic fit of wrong on position, interpolated, clipped at the ends."""
     pos, wrong = np.asarray(pos, float), np.asarray(wrong, float)
     o = np.argsort(pos, kind="stable")
     xs, fit = pos[o], pava(wrong[o])
@@ -127,7 +118,7 @@ def isotonic_curve(pos, wrong):
 
 
 def strata_of(m: pd.DataFrame):
-    """0: binary, base answered yes; 1: binary, base answered no; 2: every other item. None if no binary item."""
+    """0: binary, base said yes. 1: binary, base said no. 2: other. None if no binary item."""
     is_bin = binary_mask(m)
     if not is_bin.any():
         return None
@@ -136,7 +127,7 @@ def strata_of(m: pd.DataFrame):
 
 
 def crossfit_rho(conf_b, wrong_b, fold, strata=None, min_n: int = MIN_STRATUM):
-    """Each item gets the curve fitted on the other fold, at its whole-run position. Own labels never enter."""
+    """Each item gets the curve fitted on the other fold, so its own label never enters."""
     conf_b, wrong_b = np.asarray(conf_b, float), np.asarray(wrong_b, int)
     s = positions(conf_b)
     pooled, strat = np.full(len(s), np.nan), np.full(len(s), np.nan)
@@ -159,7 +150,7 @@ def crossfit_rho(conf_b, wrong_b, fold, strata=None, min_n: int = MIN_STRATUM):
 
 
 def insample_rho(conf_b, wrong_b, strata=None, min_n: int = MIN_STRATUM):
-    """Secondary 6: the same curves fitted on every item of the run."""
+    """Secondary 6: the same curves fitted on every item."""
     s = positions(conf_b)
     wrong_b = np.asarray(wrong_b, int)
     pooled = isotonic_curve(s, wrong_b)(s)
@@ -202,7 +193,7 @@ def decompose(conf_b, wrong_b, conf_f, wrong_f, changed, q, rho_pool, rho_strat,
 
 
 def sw_run(base: pd.DataFrame, ft: pd.DataFrame, tau: float = TAU, kind: str = "kf", items: str = "all") -> dict:
-    """All Part SW terms for one run. kind 'kf': q = kappa_f(tau), CT's coverage; 'kb': q = kappa_b(tau), the floor's."""
+    """Part SW terms for one run. 'kf': q = kappa_f(tau), CT's coverage. 'kb': q = kappa_b(tau), the floor's."""
     m = paired(base, ft)
     if items == "binary":
         m = m[binary_mask(m)].reset_index(drop=True)
@@ -219,9 +210,9 @@ def sw_run(base: pd.DataFrame, ft: pd.DataFrame, tau: float = TAU, kind: str = "
     return d
 
 
-# ----------------------------------------------------------------------------- Part MC
+# Part MC
 def aurc(conf, wrong) -> float:
-    """Mean over k = 1..n of the expected selective risk among the top k, ties broken at random in expectation."""
+    """Mean expected selective risk over k = 1..n, random tie-breaks in expectation."""
     conf, wrong = np.asarray(conf, float), np.asarray(wrong, float)
     n = len(conf)
     o = order_desc(conf)
@@ -300,7 +291,7 @@ def mc3_reading(runs: pd.DataFrame, rows=MC_TRAINING, ref=MC_REFERENCE) -> dict:
     return {"per_row": out, "beating": [r for r, v in out.items() if v["beats"]]}
 
 
-# ----------------------------------------------------------------------------- readings of Part SW
+# readings of Part SW
 def sw1_reading(arms_q: pd.DataFrame) -> dict:
     med = {"abs_d_ans": float(np.median(arms_q.d_ans.abs())), "S_strat": float(np.median(arms_q.S_strat)),
            "abs_I": float(np.median(arms_q.I.abs())), "I": float(np.median(arms_q.I))}
@@ -330,7 +321,7 @@ def sw3_reading(arms_q: pd.DataFrame, cw_base: float) -> dict:
             "arms": rose[["arm", "obs", "mu"]].to_dict("records")}
 
 
-# ----------------------------------------------------------------------------- the registered sets
+# the registered sets
 def _battery(P, model="qwen25vl_3b"):
     return lambda: K.base_preds(P, model)
 
@@ -379,7 +370,7 @@ def sw_sets(P: Paths, tau=TAU, kind="kf", items="all", with_d=True) -> pd.DataFr
 
 
 def floor_sets(P: Paths) -> pd.DataFrame:
-    """Part SW at q = kappa_b(0.8): the A12 arms, CM's set A, C on OmniMedVQA and the Part MC arms."""
+    """Part SW at q = kappa_b(0.8)."""
     kw = {"tau": TAU, "kind": "kb"}
     parts = [collect(P, A12_ARMS, "A12", "qwen25vl_3b", _battery(P), q_loader(P), sw_run, **kw),
              collect(P, CM_A_ARMS, "CM_A", "qwen25vl_3b", _battery(P), q_loader(P), sw_run, **kw),
@@ -419,7 +410,7 @@ def correlations(arms_q: pd.DataFrame) -> dict:
     return {c: float(spearmanr(y, arms_q[c]).correlation) for c in ("mu", "phi_cap", "phi_in", "S_strat", "C", "flips")}
 
 
-# ----------------------------------------------------------------------------- run
+# run
 def run(P: Paths) -> dict:
     P.out.mkdir(parents=True, exist_ok=True)
     ct_arms = pd.concat([pd.read_csv(f) for f in (P.ct_dir / "ct_arms.csv", P.ct_dir / "ct_arms_D.csv") if f.exists()])

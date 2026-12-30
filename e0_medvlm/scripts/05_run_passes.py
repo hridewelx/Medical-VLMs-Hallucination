@@ -1,4 +1,4 @@
-"""Stage 5: load the model, smoke test, then greedy / consistency / verbalised passes. Resume-safe: rerun it after a crash."""
+"""Stage 5: smoke test, then the greedy, consistency and verbalised passes. Resume-safe."""
 import json
 
 import _bootstrap  # noqa: F401

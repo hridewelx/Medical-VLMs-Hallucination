@@ -1,5 +1,4 @@
-"""run_queue: in-process trainers (distill, margin, labelsmooth) train with --skip-eval, and the queue evaluates them in a
-new process after training exits (DISTL4s3 ran out of GPU memory when the trainer started the evaluation itself)."""
+"""In-process trainers run with --skip-eval, and the queue evaluates them in a new process."""
 import json
 import sys
 from pathlib import Path
@@ -27,8 +26,8 @@ def test_in_process_trainers_get_skip_eval_once():
 
 def test_split_eval_rules():
     assert run_queue.split_eval({"kind": "distill", "rung": "D"})
-    assert not run_queue.split_eval({"kind": "distill", "rung": "D", "extra": ["--skip-eval"]})   # train-only job
-    assert not run_queue.split_eval({"rung": "R2"})                                               # run_rung.py splits itself
+    assert not run_queue.split_eval({"kind": "distill", "rung": "D", "extra": ["--skip-eval"]})  # train-only job
+    assert not run_queue.split_eval({"rung": "R2"})  # run_rung.py splits itself
     assert not run_queue.split_eval({"kind": "draw", "rung": "X"})
 
 
@@ -41,7 +40,7 @@ def test_eval_command_keeps_smoke_only_when_asked():
 
 @pytest.fixture
 def queue(tmp_path, monkeypatch):
-    """A fake ladder root: run_queue.main() reads the jobs file and writes queue_log.jsonl here; subprocess.call is faked."""
+    """A fake ladder root; subprocess.call is faked."""
     def rung(name):
         d = tmp_path / "out" / name
         return d, d / "pilot_work", d / "adapter", d / "eval"

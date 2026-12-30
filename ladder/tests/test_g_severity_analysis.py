@@ -1,4 +1,4 @@
-"""CPU checks for the G severity analysis, on synthetic ratings only (no clinician data is used or needed)."""
+"""G severity analysis on synthetic ratings."""
 import json
 
 import numpy as np
@@ -28,7 +28,7 @@ def write_html_export(folder, key, packet, rater, rating_of):
 
 
 def write_sheet(folder, key, packet, rater, rating_of):
-    """The spreadsheet format (sheet_A.csv / sheet_B.csv filled in)."""
+    """The spreadsheet format."""
     sheet = pd.read_csv(G.OUT / f"sheet_{packet}.csv", dtype=str, keep_default_na=False)
     by_code = key.set_index("code")
     sheet = sheet[sheet.code.isin(by_code.index)].copy()
@@ -127,8 +127,7 @@ def test_cards_outside_the_hundred_are_rejected(tmp_path, key):
 
 
 def test_quadratic_kappa_matches_hand_value():
-    # pairs (1,1) x2, (1,3), (3,3): observed weighted disagreement 0.25; marginals (0.75, 0.25) and (0.5, 0.5) give an
-    # expected weighted disagreement of 0.375 + 0.125 = 0.5, so kappa = 1 - 0.25 / 0.5
+    # observed disagreement 0.25, expected 0.375 + 0.125 = 0.5, so kappa = 0.5
     assert A.quadratic_kappa([1, 1, 1, 3], [1, 1, 3, 3]) == pytest.approx(0.5)
 
 

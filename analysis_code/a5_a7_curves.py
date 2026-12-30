@@ -1,7 +1,4 @@
-"""A5 + A7: risk-coverage curves and AURC, confident-wrong against threshold (threshold drift), reliability diagrams.
-
-The thesis is that the confidence scale moves while ranking mostly does not. Risk at fixed coverage tests ranking;
-cw(tau) shows what a fixed threshold means after fine-tuning.
+"""A5 + A7: risk-coverage curves, AURC, cw against threshold, and reliability diagrams.
 
     python a5_a7_curves.py --arms R2 C DIST500 --seed 0 --out out/a5_a7
 """

@@ -1,11 +1,10 @@
-"""OE: one run's open-ended answers (PREREG_NOTE_OE_OPEN_ENDED.md). GPU.
+"""OE: one run's open-ended answers (PREREG_NOTE_OE_OPEN_ENDED.md). GPU. Normally started by run_oe.py.
 
-  py eval_oe.py --rung R0       # the base model
-  py eval_oe.py --rung CRT      # outputs/ladder/qwen25vl_3b/CRT/adapter
+  py eval_oe.py --rung R0
+  py eval_oe.py --rung CRT
 
-Per item: the greedy answer and its sequence probability, then N_SAMPLES answers sampled at temperature 1. The prompt is
-the one the models were trained with. Writes outputs/oe/qwen25vl_3b/<rung>/answers.jsonl, one line per item, and resumes
-from it. Nothing is scored here. Normally started by run_oe.py.
+Per item: the greedy answer with its sequence probability, then N_SAMPLES answers at temperature 1. Writes
+outputs/oe/qwen25vl_3b/<rung>/answers.jsonl and resumes from it.
 """
 import argparse
 import hashlib
@@ -35,7 +34,7 @@ def answer_item(runner, it: dict, n: int = L.N_SAMPLES) -> dict:
         out = runner.model.generate(**enc, max_new_tokens=L.MAX_NEW_TOKENS, output_logits=True, return_dict_in_generate=True, **GEN_GREEDY)
         gen = out.sequences[0, k:].tolist()
         text, m = runner._decode(gen)
-        used = min(m + 1, len(gen))                                  # the answer's tokens and its end token, if it ended
+        used = min(m + 1, len(gen))  # answer tokens and the end token
         lp = sum(float(torch.log_softmax(out.logits[t][0].float(), -1)[gen[t]]) for t in range(used))
         torch.manual_seed(sample_seed(it["uid"]))
         s = runner.model.generate(**enc, max_new_tokens=L.MAX_NEW_TOKENS, do_sample=True, temperature=L.TEMPERATURE, top_p=1.0, top_k=0,

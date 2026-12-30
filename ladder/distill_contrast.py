@@ -1,16 +1,8 @@
-"""Distillation contrast, exactly as fixed in the distillation prereg addendum. CPU only.
-
-  DIST500 (base-anchored KL, weight 1.0)  versus  R2 (plain LoRA), same 500-item draws, paired by seed.
-
-Decisions (the addendum's three predictions, nothing added):
-  (1) cw@0.8 rise over R0 is smaller than R2's: the seed t-interval (df = 2) of DIST500 - R2 lies below zero.
-      (The rise is cw(run) - cw(R0) and R0 is the same for both, so the difference of rises is the difference of cw.)
-  (2) accuracy is no more than 1 point below R2's (arm mean of the paired differences; per-seed values shown).
-  (3) after cross-fitted temperature scaling the two are indistinguishable: the seed t-interval of the scaled
-      cw@0.8 difference crosses zero (needs the DIST500 rows in temperature_xfit_table.csv).
-If (1) fails the reading is "no reduction beyond plain LoRA at this strength", reported as such.
+"""The pre-registered distillation contrast: DIST500 minus R2, paired by seed. CPU.
 
   py distill_contrast.py
+
+(1) cw@0.8: seed t-interval below zero. (2) Accuracy at most 1 point below R2. (3) Scaled cw@0.8: interval crosses zero.
 """
 from __future__ import annotations
 

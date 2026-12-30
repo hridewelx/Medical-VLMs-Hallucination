@@ -15,7 +15,7 @@ def test_rank_ties_and_spearman():
 
 
 def test_p_value_df2_matches_the_critical_value():
-    assert abs(p_t_df2(4.303) - 0.05) < 1e-3          # the t critical value used for 3 seeds
+    assert abs(p_t_df2(4.303) - 0.05) < 1e-3  # critical value for 3 seeds
     assert p_t_df2(0.0) == 1.0 and p_t_df2(100.0) < 1e-3
 
 

@@ -1,10 +1,6 @@
-"""A1: is the confidence change a rescaling or a prior shift? (binary items only)
+"""A1: is the confidence change a rescaling or a prior shift? (binary items)
 
-For each fine-tuned run, fit z_ft = k * z_base + b, where z is the signed log-odds of 'yes'.
-  k > 1 and b near 0 : rescaling (temperature scaling undoes it)
-  b > 0              : a shift toward 'yes' on every item, i.e. a label prior
-Also reports the mean shift z_ft - z_base separately for gold-yes and gold-no items.
-Intervals are image-clustered bootstrap over the paired items.
+Fits z_ft = k * z_base + b on signed log-odds of 'yes'. k > 1 is a rescaling, b > 0 a shift toward 'yes'.
 
     python a1_scale_vs_prior.py --arms R2 C DIST500 --seeds 0 1 2 --out out/a1
 """
@@ -41,7 +37,7 @@ def stat(m: pd.DataFrame) -> np.ndarray:
 
 
 def stat_kb(m: pd.DataFrame) -> np.ndarray:
-    """Slope and intercept of z_ft on z_base for one gold group (the plan asks for each separately)."""
+    """Slope and intercept within one gold group."""
     if len(m) < 2 or m["zb"].nunique() < 2:
         return np.array([np.nan, np.nan])
     return np.polyfit(m["zb"].to_numpy(), m["zf"].to_numpy(), 1)

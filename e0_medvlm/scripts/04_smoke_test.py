@@ -1,4 +1,4 @@
-"""Stage 4 (optional on its own, 05 runs it too): load the model and smoke test 24 items. Fastest way to debug dtype / NaN problems."""
+"""Stage 4: load the model and check 24 items. Stage 5 runs it too."""
 import _bootstrap  # noqa: F401
 from e0.cli import setup
 from e0.model import Runner

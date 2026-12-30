@@ -1,9 +1,4 @@
-"""Legacy one-scalar temperature scaling per rung, on the primary instrument by default.
-
-Reads each run's predictions.csv, fits one scalar T on a random half of the *images* (so the
-held-out half is untouched), applies it to the held-out half, and reports raw vs scaled ECE plus
-AUROC on all items. This is the linear-probability scaling (`p / T`) kept for provenance;
-`temperature_xfit.py` is the logit-space, cross-fitted version the README reports. No GPU.
+"""Legacy temperature scaling (p / T, one split), kept for provenance. Use temperature_xfit.py.
 
   python temperature.py --config configs/ladder_all.json [--instrument conf_norm|conf_first]
 """
@@ -25,7 +20,7 @@ def extra(ap):
 
 
 def fit_temperature(conf, correct, grid=np.arange(0.20, 5.001, 0.05)):
-    """One scalar minimising ECE on the given items."""
+    """One scalar minimising ECE."""
     from e0.metrics import ece
     best, bt = float("inf"), 1.0
     for T in grid:
@@ -53,7 +48,7 @@ def main():
         d = pd.read_csv(pred).dropna(subset=[conf_col, ok_col])
         conf = d[conf_col].values.astype(float)
         ok = d[ok_col].values.astype(int)
-        # split by image, not by item: items on one image are not independent
+        # split by image
         keys = d.image_key.values
         uniq = list(pd.unique(keys))
         np.random.default_rng(0).shuffle(uniq)

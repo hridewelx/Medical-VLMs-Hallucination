@@ -1,12 +1,8 @@
-"""D2 GPU dry run: the PRODUCTION pilot loader and masking on a couple of battery items. GPU.
+"""Check the training loader and masking of a replication model on a few battery items. GPU, trains nothing.
 
   py dry_run_d2.py --model internvl35_2b [--items 2]
 
-What smoke_lora_d1.py cannot show: pilot/src/common.py load_base for a non-Qwen registry key (d2_kind, d2_call_kw), the
-production build_inputs path (prompt masked, supervised span = answer + end-of-turn), the image-token count per image, and
-one forward pass with labels (finite loss, memory). It uses the pilot's TRAINING prompt (PROMPT), not E0's eval prompt, so
-it is not an R0 run and nothing is scored. No training, no adapter, no battery evaluation beyond the probe items.
-Writes outputs/screen_d1/dry_run_<model>.json and prints a PASTE line.
+Reports the supervised span, image tokens, loss and memory. Writes outputs/screen_d1/dry_run_<model>.json.
 """
 from __future__ import annotations
 
@@ -21,7 +17,7 @@ from screen_d1 import OUT_ROOT  # noqa: E402
 
 
 def image_token_candidates(model, proc):
-    """Ids that may be the per-image placeholder token; the count of each is reported so the right one can be read off."""
+    """Ids that may be the image placeholder; the count of each is reported."""
     tok = proc.tokenizer
     out = set()
     for obj, attr in ((proc, "image_token_id"), (proc, "image_token"), (getattr(model, "config", None), "image_token_id"),

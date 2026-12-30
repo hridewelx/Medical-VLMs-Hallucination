@@ -1,4 +1,4 @@
-"""CPU checks for fc_forecast.py on synthetic linear models only; they carry no real result."""
+"""CPU checks for fc_forecast.py on synthetic linear models."""
 import json
 import random
 import sys
@@ -16,7 +16,7 @@ from ct_coverage_transfer import errors_top  # noqa: E402
 
 
 def cmd_train_order(n, epochs, seed):
-    """The loop of pilot/src/cli.py cmd_train, copied: one shuffle per epoch with seed + ep."""
+    """The shuffle loop of pilot cmd_train."""
     out = []
     for ep in range(epochs):
         order = list(range(n)); random.Random(seed + ep).shuffle(order); out += order
@@ -24,7 +24,7 @@ def cmd_train_order(n, epochs, seed):
 
 
 def explicit(G, H, P, d0, w, sched, ref_norm2=None, vscale=False):
-    """Frozen-feature training in parameter space with a fixed diagonal preconditioner: the reference implementation."""
+    """Frozen-feature training in parameter space: the reference implementation."""
     n, p = G.shape
     theta, m, acc = np.zeros(p), np.zeros(p), np.zeros(p)
     V, step, batch, losses, ep_loss, ep_delta = 0.0, 0, 0, [], [], []
@@ -108,7 +108,7 @@ def test_first_epoch_loss_starts_at_the_base_loss_and_training_lowers_it():
     sim = F.simulate(Ktt, d0, w, sched, Ket=Ket, vscale=False)
     order = F.micro_order(64, 4, 1)
     first = order[0]
-    # nothing has been applied before the first accumulation batch completes
+    # nothing is applied before the first full batch
     assert np.isclose(w[first] * np.logaddexp(0, -d0[first]), F.softplus(-d0[first]) * w[first])
     assert sim["epoch_loss"][-1] < sim["epoch_loss"][0]
 
@@ -134,10 +134,10 @@ def test_readouts_recover_a_pure_stretch():
     kappa = np.mean(np.where(kind == "binary", expit(1.6 * np.abs(v0)), expit(1.6 * v0)) >= 0.8)
     assert np.isclose(out["kappa"], kappa)
     assert np.isclose(out["cw_ct"], errors_top(conf_b, 1 - correct, kappa))
-    # a pure stretch keeps every answer, so the direct route is the base's errors at the stretched confidence
+    # a pure stretch keeps every answer
     conf1 = np.where(kind == "binary", expit(1.6 * np.abs(v0)), expit(1.6 * v0))
     assert np.isclose(out["cw_direct"], np.mean((conf1 >= 0.8) & (correct == 0)))
-    # with no change, the CT route and the direct route both return the base's own rate
+    # no change: both routes return the base's rate
     still = F.readouts(kind, v0, np.zeros(n), conf_b, correct, gold_yes)
     base_cw = np.mean((conf_b >= 0.8) & (correct == 0))
     assert np.isclose(still["cw_direct"], base_cw) and abs(still["cw_ct"] - base_cw) < 2 / n and abs(still["k"] - 1) < 1e-9
@@ -169,7 +169,7 @@ def test_pass_rules():
             {"k_obs": 1.0, "k_pred": 1.05, "cw_obs": 0.045, "cw_pred": 0.03, "cw_base": 0.04, "no_change": 0.04}]
     r = F.pass_rules(arms)
     assert r["k_ok"] and r["sign_ok"] and r["n_moved"] == 2 and r["mae_ok"] and r["beats_baselines"] and r["pass"]
-    arms[1]["cw_pred"] = 0.03                      # wrong sign on a moved arm
+    arms[1]["cw_pred"] = 0.03  # wrong sign on a moved arm
     assert not F.pass_rules(arms)["sign_ok"]
 
 
@@ -184,7 +184,7 @@ def test_schedule_defaults_match_the_ladder_config():
 
 
 def test_kernels_from_packed_sketches(tmp_path):
-    """Units written as fc_gradients.py writes them load back, and exact norms replace the sketched diagonals."""
+    """Units load back as written, and exact norms replace the sketched diagonals."""
     rng = np.random.default_rng(0)
     pre = rng.normal(size=(5, 64)).astype(np.float32); raw = rng.normal(size=(3, 64)).astype(np.float32)
     scale_p = np.abs(pre).max(1, keepdims=True) / 60000.0; scale_r = np.abs(raw).max(1, keepdims=True) / 60000.0
@@ -202,7 +202,7 @@ def test_kernels_from_packed_sketches(tmp_path):
 
 
 def test_half_sketch_kernels(tmp_path):
-    """half=0/1 read one half of the buckets, times 2; the full kernel is their mean (off the diagonal)."""
+    """The full kernel is the mean of the two half-sketch kernels, off the diagonal."""
     rng = np.random.default_rng(1)
     pre = rng.normal(size=(4, 8)).astype(np.float32); raw = rng.normal(size=(2, 8)).astype(np.float32)
     sp = np.abs(pre).max(1, keepdims=True) / 60000.0; sr = np.abs(raw).max(1, keepdims=True) / 60000.0

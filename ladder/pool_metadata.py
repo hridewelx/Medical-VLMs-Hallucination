@@ -1,13 +1,8 @@
-"""Sidecar with SLAKE's own metadata (modality, location, ...) for the deduplicated pool. CPU only.
+"""Write slake_meta.csv (modality, location) for the pool's SLAKE items and print the cell counts. CPU.
 
-The pool keeps only source / qid / question / answer, so "all-common vs balanced" and "X-ray only"
-(proposal Table 3, R2-R5) cannot even be defined yet. This writes outputs/ladder/pool/slake_meta.csv
-keyed by pool_id WITHOUT touching train_pool.jsonl, so pool_sha256 and every committed guard stay valid,
-and prints how many items each modality / location / cell actually has in the pool, which decides
-which arms are feasible. Run it before writing the pre-registration for the balance arms.
+  py pool_metadata.py [--slake-json train.json]
 
-  py pool_metadata.py
-  py pool_metadata.py --slake-json C:\\path\\to\\train.json     # if you already have SLAKE's train.json
+The pool file and its hash stay untouched.
 """
 import argparse
 import collections

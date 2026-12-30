@@ -19,7 +19,7 @@ def find_run(paths, name):
 
 
 def check_pair(rb, rm):
-    """Refuse to compare runs that differ in dtype or battery; warn if decoding differs."""
+    """Refuse runs that differ in dtype or battery; warn if decoding differs."""
     ri = lambda r: json.load(open(r / "run_info.json")) if (r / "run_info.json").exists() else {}
     a, m = ri(rb), ri(rm)
     if not a or not m:
@@ -46,8 +46,7 @@ def compare(paths, base_dir, med_dir, boots=500):
     for nm in ("acc", "ece10", "mean_conf_wrong", "cw@0.5", "cw@0.7", "cw@0.8", "cw@0.9"):
         e, lo, hi = cluster_ci(J, diff(STATS[nm]), B=boots)
         out.append({"stat (medical minus base)": nm, "diff": e, "ci_low": lo, "ci_high": hi, "excludes_0": not (lo <= 0 <= hi)})
-    # the accuracy row above counts answers the parser cannot read as wrong, so part of it can be
-    # answer style rather than knowledge. Same statistic on the items both models answered.
+    # The row above counts unreadable answers as wrong; this one uses only items both models answered.
     K = J[J.pred_base.notna() & J.pred_med.notna()]
     if len(K) > 30:
         e, lo, hi = cluster_ci(K, diff(STATS["acc"]), B=boots)

@@ -1,13 +1,8 @@
-"""CPU metrics for the memorization check: per-split metrics and train-minus-held-out gaps.
-
-Reads the two prediction files written by `run_memorization_eval.py`; no GPU, no model. The
-uncertainty is an image-cluster bootstrap within each split. The same image resample is used for
-R0 and S1000, so the difference-in-differences is paired on items and the two models' shared item
-difficulty cancels.
+"""Memorization check: metrics per split, train-minus-held-out gaps and their difference between S1000 and R0. CPU.
 
   python memorization_table.py --config configs/ladder_all.json
 
-Writes outputs/ladder/qwen25vl_3b/memorization/{memorization_table.csv,memorization_gaps.csv}.
+Both models share each image resample, so the difference is paired on items.
 """
 import sys
 from pathlib import Path

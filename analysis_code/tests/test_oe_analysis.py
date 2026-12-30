@@ -1,4 +1,4 @@
-"""CPU checks for oe_analysis.py on synthetic answers only; they carry no real result."""
+"""CPU checks for oe_analysis.py on synthetic answers."""
 import sys
 from pathlib import Path
 
@@ -13,7 +13,7 @@ WORDS = ["liver", "lung", "heart", "brain", "spleen", "kidney"]
 
 
 def world(boost, n=1200, seed=0):
-    """Two sets of items; `boost` stretches each run's agreement log-odds without changing any answer."""
+    """Two sets of items; `boost` stretches agreement log-odds without changing answers."""
     rng = np.random.default_rng(seed); items, frames = [], {}
     z = rng.normal(0.2, 1.1, 2 * n); right = rng.random(2 * n) < 1 / (1 + np.exp(-z)); gold = rng.choice(WORDS, 2 * n)
     for i in range(2 * n):

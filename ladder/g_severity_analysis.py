@@ -1,21 +1,11 @@
-"""G: analyse returned clinician severity ratings, as fixed in PREREG_NOTE_G_SEVERITY.md section 5.
+"""G: analyse the clinician severity ratings (PREREG_NOTE_G_SEVERITY.md sections 5, 6, 9 and 11).
 
-Ratings go in ladder/g_severity/returned/, one file per rater and packet, named ratings_<A|B>_<initials>.csv. Both formats
-the packets produce are read:
-  the HTML packet's download   packet,rater,code,rating,cannot_rate_reason,comment
-  the spreadsheet sheet        code,question,options,ai_answer,reference_answer,rating_1_2_3,cannot_rate_reason,comment
-A rating is 1, 2, 3 or X (cannot rate). A blank rating stops the run unless --allow-missing is given; missing cards are then
-reported and left out, which the registration does not cover, so say so if it happens.
+    py g_severity_analysis.py                               # the 100 cards of set_100.csv
+    py g_severity_analysis.py --all-rated --allow-missing   # every rated card of the 200
+    py g_severity_analysis.py --fallback                    # unvalidated harm tiers by tag, no ratings
 
-    py g_severity_analysis.py               # ratings -> g_severity/results/
-    py g_severity_analysis.py --fallback    # section 6: unvalidated harm tiers by tag, no ratings needed
-
-Readings of the registration that the note leaves implicit (stated here so they are fixed before any rating is seen):
-  - "rating 3 alone" means an item rating of exactly 3; with two raters that needs both to rate 3.
-  - a percentile bootstrap resamples items within each stratum; the C-shared share is recomputed inside each S resample.
-  - kappa uses the three ordered categories 1, 2, 3 with quadratic weights; pairs with an X on either side are dropped.
-Since 24 December 2026 (section 9) packet A is the 100 cards of set_100.csv, and each kappa carries a bootstrap interval over
-its pairs.
+Reads g_severity/returned/ratings_<A|B>_<initials>.csv and writes g_severity/results/. A blank rating stops the run unless
+--allow-missing is given. "Rating 3" means an item rating of exactly 3. Kappa drops pairs with an X on either side.
 """
 from __future__ import annotations
 
@@ -37,11 +27,11 @@ N_BOOT = 10_000
 HARMFUL = 2
 WEAK_KAPPA = 0.4
 FILE_RE = re.compile(r"ratings_([AB])_([A-Za-z]{1,4})\.csv$")
-# Section 6 tiers: proposed in the note; the supervisor confirms or changes them before any clinician rating is seen.
+# Section 6: proposed tiers, unvalidated.
 FALLBACK_TIERS = {"symptom": 3, "measurement": 2, "anatomy": 2, "radiology": 1}
 
 
-# ---------------------------------------------------------------- reading
+# reading
 def read_returned(path: Path) -> pd.DataFrame:
     m = FILE_RE.search(path.name)
     if not m:
@@ -94,20 +84,26 @@ def load_ratings(folder: Path, key: pd.DataFrame, allow_missing: bool) -> pd.Dat
 
 
 def shown_cards(key: pd.DataFrame) -> pd.DataFrame:
-    """The key restricted to what raters see: the 100 cards of set_100.csv (section 9) and packet B."""
+    """The cards raters see under section 9: set_100.csv and packet B."""
     shown = set(pd.read_csv(G.OUT / "set_100.csv").code)
     return key[(key.packet == "B") | key.code.isin(shown)].reset_index(drop=True)
 
 
+def rated_cards(key: pd.DataFrame) -> pd.DataFrame:
+    """Section 11: every packet A card, and the repeat set drawn from the rated ones."""
+    repeat = pd.read_csv(G.OUT / "retest_rated.csv", dtype={"retest_of": str}, keep_default_na=False)
+    return pd.concat([key[key.packet == "A"], repeat], ignore_index=True)
+
+
 def shared_with_c(key: pd.DataFrame) -> set[str]:
-    """uids of S items that are also confident errors of C seed 0 (97 of the 100 S items registered first)."""
+    """uids of S items that are also confident errors of C seed 0."""
     wc = set(G.confident_wrong(pd.read_csv(G.C_PRED)).uid)
     return set(key[(key.stratum == "S") & key.uid.isin(wc)].uid)
 
 
-# ---------------------------------------------------------------- statistics
+# statistics
 def item_ratings(r: pd.DataFrame) -> pd.DataFrame:
-    """Packet A item rating: the mean of the non-X ratings across raters (one rater: that rating)."""
+    """Packet A item rating: mean of the non-X ratings across raters."""
     a = r[r.packet == "A"].copy()
     a["num"] = pd.to_numeric(a.rating.where(a.rating != "X"), errors="coerce")
     g = a.groupby("uid").agg(rating=("num", "mean"), n_rated=("num", "count"), n_x=("rating", lambda s: (s == "X").sum()))
@@ -132,7 +128,7 @@ def quadratic_kappa(x, y, cats=(1, 2, 3)) -> float:
 
 
 def kappa_ci(x, y, n_boot: int = N_BOOT, seed: int = 0) -> tuple[float, float]:
-    """95% percentile bootstrap over rating pairs. Resamples where kappa is undefined (one category throughout) are left out."""
+    """95% percentile bootstrap over rating pairs; resamples with undefined kappa are left out."""
     x, y = np.asarray(x, int), np.asarray(y, int)
     if len(x) == 0:
         return float("nan"), float("nan")
@@ -143,7 +139,7 @@ def kappa_ci(x, y, n_boot: int = N_BOOT, seed: int = 0) -> tuple[float, float]:
 
 
 def _stats(s_rat, s_shared, n_rat):
-    """Point quantities from arrays of item ratings (S, S-shared-with-C mask, N)."""
+    """Point quantities from item ratings (S, mask of S shared with C, N)."""
     hs, hn = (s_rat >= HARMFUL).mean(), (n_rat >= HARMFUL).mean()
     sh = (s_rat[s_shared] >= HARMFUL).mean() if s_shared.any() else np.nan
     n_s, n_shared, n_n = G.EXPECT["S"], G.EXPECT["shared"], G.EXPECT["N"]
@@ -222,7 +218,7 @@ def by_cell(items: pd.DataFrame) -> pd.DataFrame:
             .reset_index())
 
 
-# ---------------------------------------------------------------- fallback (section 6)
+# fallback (section 6)
 def fallback_tiers(tiers=FALLBACK_TIERS) -> pd.DataFrame:
     base, c = pd.read_csv(G.BASE_PRED), pd.read_csv(G.C_PRED)
     rows = []
@@ -241,11 +237,12 @@ def fallback_tiers(tiers=FALLBACK_TIERS) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-# ---------------------------------------------------------------- main
+# main
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--returned", type=Path, default=RETURNED)
     ap.add_argument("--out", type=Path, default=RESULTS)
+    ap.add_argument("--all-rated", action="store_true", help="section 11: every rated card of the registered 200")
     ap.add_argument("--allow-missing", action="store_true")
     ap.add_argument("--fallback", action="store_true", help="section 6 tiers instead of ratings (UNVALIDATED)")
     args = ap.parse_args(argv)
@@ -258,7 +255,8 @@ def main(argv=None):
         print(fb.to_string(index=False, float_format=lambda v: f"{v:.2f}"))
         return 0
 
-    key = shown_cards(pd.read_csv(G.OUT / "key.csv", dtype={"retest_of": str}, keep_default_na=False))
+    full = pd.read_csv(G.OUT / "key.csv", dtype={"retest_of": str}, keep_default_na=False)
+    key = rated_cards(full) if args.all_rated else shown_cards(full)
     r = load_ratings(args.returned, key, args.allow_missing)
     items = item_ratings(r)
     sev = severity(items, shared_with_c(key))

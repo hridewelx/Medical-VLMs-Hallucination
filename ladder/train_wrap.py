@@ -1,13 +1,7 @@
-"""Runs the pilot's own `cmd_train` on a pool subset. Needs torch + GPU (through the pilot code).
+"""Run the pilot's cmd_train on a pool subset. GPU.
 
-The pilot's cmd_train loads VQA-RAD itself (`load_vqarad`) and writes to relative paths (runs/pilot_s<seed>/adapter,
-results/pilot/train_s<seed>.json). To reuse it unchanged this module (1) swaps `load_vqarad` for the pool subset for the
-duration of the call and (2) runs it inside a per-rung work folder so those relative paths land there. Everything else
-(seeding, per-epoch shuffle seed seed+ep, warmup, grad clip, LoRA wrapping, loss masking) is the pilot's code.
-
-Optional `save_epochs` (a list of 1-based epochs): the pilot saves the adapter after those epochs and this module copies each
-one to <rung>/checkpoints/ep<N>/adapter. The last epoch is the rung's own adapter; it is listed (final: true) but not copied.
-Without `save_epochs` nothing here changes.
+It swaps the pilot's load_vqarad for the subset and runs in a per-rung work folder, so the pilot's relative output paths
+land there. With save_epochs, the pilot's checkpoints are copied to <rung>/checkpoints/ep<N>/adapter.
 """
 from __future__ import annotations
 
@@ -23,7 +17,7 @@ from PIL import Image
 
 
 class PoolDataset:
-    """What cmd_train needs from a dataset: len(), and ds[i] -> {"image": PIL, "question": str, "answer": str}."""
+    """What cmd_train needs from a dataset: len() and ds[i] -> {"image", "question", "answer"}."""
 
     def __init__(self, rows, pool_dir):
         self.rows, self.pool_dir = rows, Path(pool_dir)
@@ -46,7 +40,7 @@ def train_rung(cfg, rows, pool_dir, work_dir, adapter_dir, pilot_dir, save_epoch
     args = Namespace(seed=cfg.seed, max_visual_tokens=cfg.max_visual_tokens, n_train=len(ds), epochs=cfg.epochs,
                      accum=cfg.accum, lr=cfg.lr, rank=cfg.rank, model=cfg.model)
     if save_epochs:
-        args.save_epochs = sorted(set(save_epochs))     # only set when asked, so every other caller builds the same Namespace as before
+        args.save_epochs = sorted(set(save_epochs))  # only set when asked
     work_dir = Path(work_dir).resolve(); work_dir.mkdir(parents=True, exist_ok=True)
     orig_loader, cwd = pilot_cli.load_vqarad, os.getcwd()
     pilot_cli.load_vqarad = lambda n_train, n_eval, seed: (ds, None)
@@ -71,7 +65,7 @@ def train_rung(cfg, rows, pool_dir, work_dir, adapter_dir, pilot_dir, save_epoch
         if dst.exists(): shutil.rmtree(dst)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(src, dst)
-        ckpts.append({**c, "path": f"checkpoints/ep{c['epoch']}/adapter"})       # relative to the rung folder
+        ckpts.append({**c, "path": f"checkpoints/ep{c['epoch']}/adapter"})  # relative to the rung folder
     if cfg.epochs in save_epochs:
         ckpts.append({"epoch": cfg.epochs, "micro_steps": res["micro_steps"], "optimizer_steps": -(-res["micro_steps"] // cfg.accum),
                       "pending_microbatches": 0, "path": "adapter", "final": True})

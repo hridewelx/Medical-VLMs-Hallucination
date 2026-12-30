@@ -1,5 +1,4 @@
-"""E1 evaluation path: run_e1 skip logic, e1_analysis on synthetic predictions, and eval_e1 on real OM7 items with the tiny
-random Qwen2.5-VL on CPU (E0's greedy pass and report on multiple-choice-only items)."""
+"""E1 evaluation path: run_e1 skip logic, e1_analysis on synthetic runs, and eval_e1 on real items with a tiny model."""
 import json
 import sys
 from pathlib import Path
@@ -14,7 +13,7 @@ SHA = "f" * 64
 MODS = list(E.MODALITIES)
 
 
-# ----------------------------------------------------------------------------- run_e1
+# run_e1
 def test_finished_requires_all_items(tmp_path, monkeypatch):
     import run_e1
     monkeypatch.setattr(E, "OUT_ROOT", tmp_path)
@@ -34,10 +33,10 @@ def test_run_e1_dry_run_and_unknown_run(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "eval_e1.py" in out and "--rung R0" in out and "--rung CRT" in out and "--rung R2RT" not in out
     with pytest.raises(AssertionError):
-        run_e1.main(["--dry-run", "--only", "R2"])            # arms are run by folder name; R2's folders are R2RT...
+        run_e1.main(["--dry-run", "--only", "R2"])  # arms run by folder name
 
 
-# ----------------------------------------------------------------------------- e1_analysis on synthetic runs
+# e1_analysis on synthetic runs
 def write_run(root, run, cw, correct, subtype, sha=SHA):
     d = root / run; d.mkdir(parents=True)
     n = len(cw)
@@ -60,7 +59,7 @@ def synthetic(tmp_path, c_rate, r0_rate=0.04, drop=(), shift_mods=None):
         rate = c_rate if run in E.ARMS["C"] else r0_rate
         cw = (rng.random(n) < rate).astype(int)
         if shift_mods is not None and run in E.ARMS["C"]:
-            cw[np.isin(subtype, shift_mods)] = 0                # C lower than R0 in these modalities
+            cw[np.isin(subtype, shift_mods)] = 0  # C below R0 in these modalities
         correct = np.where(cw == 1, 0, (rng.random(n) < 0.6).astype(int))
         write_run(tmp_path, run, cw, correct, subtype)
     return n
@@ -81,7 +80,7 @@ def test_analysis_fail_and_partial(tmp_path):
     import e1_analysis as A
     n = synthetic(tmp_path / "f", c_rate=0.05)
     assert A.analyse(tmp_path / "f", SHA, n, n_boot=500)[3] == "fail"
-    n = synthetic(tmp_path / "p", c_rate=0.25, shift_mods=MODS[:3])          # big rise in 4 modalities, none in 3
+    n = synthetic(tmp_path / "p", c_rate=0.25, shift_mods=MODS[:3])  # a rise in 4 modalities, none in 3
     _, con, _, verdict, _ = A.analyse(tmp_path / "p", SHA, n, n_boot=500)
     assert con.set_index("contrast").loc["C - R0"].positive_modalities == 4 and verdict == "partial"
 
@@ -102,7 +101,7 @@ def test_analysis_refuses_other_item_sets(tmp_path):
         A.analyse(tmp_path, SHA, n, n_boot=200)
 
 
-# ----------------------------------------------------------------------------- eval_e1 on CPU
+# eval_e1 on CPU
 def test_eval_e1_on_real_om7_items_with_tiny_model(tmp_path, monkeypatch):
     pytest.importorskip("transformers")
     import torch
@@ -121,7 +120,7 @@ def test_eval_e1_on_real_om7_items_with_tiny_model(tmp_path, monkeypatch):
     items_all = json.load(open(E.ITEMS_JSON, encoding="utf-8"))
     assert E.items_sha256(items_all) == E.EXPECT_ITEMS_SHA256
     picks = []
-    for m in MODS:                                   # one item per modality, plus a two-option item
+    for m in MODS:  # one item per modality, plus a two-option item
         picks.append(next(i for i in items_all if i["subtype"] == m))
     picks.append(next(i for i in items_all if len(i["options"]) == 2))
     paths = {}
@@ -135,7 +134,7 @@ def test_eval_e1_on_real_om7_items_with_tiny_model(tmp_path, monkeypatch):
     assert len(D) == len(picks) and set(D.question_type) == {"multi-choice"}
     assert D.pred_c.isin(["A", "B", "C", "D"]).all() and D.conf_norm.between(0, 1).all()
     two = D[D.uid == picks[-1]["uid"]].iloc[0]
-    assert two.pred_c in ("A", "B")                  # constrained over the item's own options only
+    assert two.pred_c in ("A", "B")  # only the item's own options
     info = json.load(open(out / "run_info.json"))
     assert info["partial"] and info["items_sha256"] == E.EXPECT_ITEMS_SHA256 and info["adapter"] is None
     rep = pd.read_csv(out / "report_overall.csv")

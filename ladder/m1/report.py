@@ -1,10 +1,4 @@
-"""The train.json `margin` block and post-run sanity checks. No torch, no model.
-
-Imports:     hashlib, pathlib.
-Imported by: train_margin.py.
-The seven keys kind, weight, teacher, n_answer_rows, mean_penalty, mean_margin_gap, script_sha256 are read by
-downstream parsers: do not rename them. script_sha256 covers train_margin.py AND every m1/*.py. The rest is diagnostics.
-"""
+"""The `margin` block of train.json and post-run checks. The first seven keys are read downstream; do not rename them."""
 from __future__ import annotations
 
 import hashlib
@@ -12,7 +6,7 @@ from pathlib import Path
 
 
 def source_hash(script_file):
-    """Hash of the entry script plus every m1/*.py next to it: a change to any module changes the recorded hash."""
+    """Hash of the entry script and every m1/*.py."""
     script = Path(script_file)
     h = hashlib.sha256(script.read_bytes())
     for p in sorted((script.parent / "m1").glob("*.py")):
@@ -22,8 +16,7 @@ def source_hash(script_file):
 
 
 def margin_block(stats, weight, script_file, level="class", norm="token"):
-    """level and norm describe the arm that ran. They are recorded as given, because literals here would label a
-    token-level run as class_level and defeat the point of recording it."""
+    """level and norm are recorded as given, so the block names the arm that ran."""
     n = max(stats["answer_rows"], 1)
     return {
         "kind": "one_sided",
@@ -46,6 +39,6 @@ def margin_block(stats, weight, script_file, level="class", norm="token"):
 
 
 def suspect_skips(stats):
-    """Single-token answers that matched no class although their text IS a label: a class missed a variant."""
+    """Skipped single-token answers whose text is a label: a class missed a variant."""
     labels = {l.lower() for l in stats["labels"]}
     return sorted(t for t in stats["skipped_tokens"] if t.strip().lower() in labels)

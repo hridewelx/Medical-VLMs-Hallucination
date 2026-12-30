@@ -1,8 +1,4 @@
-"""A9: confident false-yes against confident false-no, by content tag (binary items only).
-
-false-yes: gold 'no', predicted 'yes', confidence >= tau (an invented finding). false-no: the reverse.
-Rates are shares of the binary items in the group. Differences against base use image-clustered bootstrap.
-The committed report_slices.csv may already hold some of this, so compare before trusting either.
+"""A9: confident false-yes against confident false-no, by content tag (binary items).
 
     python a9_direction_by_tag.py --arms R2 C DIST500 --seeds 0 --out out/a9
 """

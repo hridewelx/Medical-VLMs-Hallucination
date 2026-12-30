@@ -1,7 +1,4 @@
-"""E1 (OM7-1400): constants and pure helpers shared by e1_build_om7.py, eval_e1.py, run_e1.py and e1_analysis.py.
-
-Everything here follows PREREG_NOTE_E1_OM7.md (registered 14 December 2026, before any draw). No GPU and no torch import.
-"""
+"""E1: constants and helpers for the unexposed set (PREREG_NOTE_E1_OM7.md). No GPU, no torch."""
 from __future__ import annotations
 
 import hashlib
@@ -11,16 +8,16 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent                     # ladder/
+ROOT = Path(__file__).resolve().parent  # ladder/
 REPO = ROOT.parent
 ZIP_PATH = REPO / "data" / "omnimedvqa" / "OmniMedVQA.zip"
-EXTRACT_ROOT = REPO / "data" / "omnimedvqa" / "extract"    # chosen images only, same relative paths as inside the zip
-E1_DIR = ROOT / "e1"                                        # committed: items, subsets, manifest, candidate table
+EXTRACT_ROOT = REPO / "data" / "omnimedvqa" / "extract"  # same relative paths as in the zip
+E1_DIR = ROOT / "e1"  # committed item files
 ITEMS_JSON = E1_DIR / "om7_items.json"
 SUBSETS_JSON = E1_DIR / "om7_subsets.json"
 MANIFEST_JSON = E1_DIR / "om7_manifest.json"
 CANDIDATES_CSV = E1_DIR / "om7_candidates.csv"
-OUT_ROOT = ROOT / "outputs" / "e1"                          # outputs/e1/<model>/<run>/
+OUT_ROOT = ROOT / "outputs" / "e1"  # outputs/e1/<model>/<run>/
 
 HF_REPO = "foreverbeliever/OmniMedVQA"
 HF_REVISION = "1ba51c28fc0773bdf7efb8396e5bcfd4227e22da"
@@ -32,7 +29,7 @@ QA_DIR = "OmniMedVQA/QA_information/Open-access/"
 CLIP_ID = "openai/clip-vit-base-patch16"
 CLIP_REVISION = "57c216476eefef5ab752ec549e440a49ae4ae5f3"
 
-# short name -> the `modality_type` value in the open-access JSON (section 3 of the note; OCT replaces endoscopy)
+# short name -> `modality_type` in the open-access JSON
 MODALITIES = {
     "CT": "CT(Computed Tomography)",
     "MRI": "MR (Mag-netic Resonance Imaging)",
@@ -46,24 +43,22 @@ EXCLUDED_DATASETS = ("Covid CT", "CoronaHack", "Covid19 heywhale", "COVIDx CXR-4
 N_CANDIDATES = 240
 N_KEEP = 200
 DRAW_SEED = 0
-PHASH_MAX_DIST = 6           # removed if Hamming distance <= 6
-CLIP_MIN_COS = 0.95          # removed if cosine >= 0.95
+PHASH_MAX_DIST = 6  # removed if <=
+CLIP_MIN_COS = 0.95  # removed if >=
 LETTERS = "ABCD"
 
-# The frozen hash of om7_items.json, computed the way E0 hashes its battery (manifest_sha below). Empty until the build
-# has run; it is then written here and into a dated section of PREREG_NOTE_E1_OM7.md, and committed before any
-# evaluation. eval_e1.py refuses to run while it is empty or when the item file does not match it.
-EXPECT_ITEMS_SHA256 = "48a1697bc664a3e8bbc970eacb327e2727c5b299b222c910326baf732c28fff5"   # built 14 Dec 2026, 1,225 items
+# Hash of the frozen om7_items.json. eval_e1.py refuses any other item file.
+EXPECT_ITEMS_SHA256 = "48a1697bc664a3e8bbc970eacb327e2727c5b299b222c910326baf732c28fff5"  # 1,225 items
 
 
-# ----------------------------------------------------------------------------- records -> items
+# records -> items
 def modality_type(rec: dict):
-    """The modality label. One open-access record (`Chest CT Scan_0000`) names the field `modality`."""
+    """The modality label; one record names the field `modality`."""
     return rec.get("modality_type", rec.get("modality"))
 
 
 def options_of(rec: dict) -> dict:
-    """{'A': text, ...} for the options that are present and non-empty, in letter order."""
+    """{'A': text, ...} for the options that are present, in letter order."""
     out = {}
     for k in LETTERS:
         v = rec.get(f"option_{k}")
@@ -81,7 +76,7 @@ def gold_letter(rec: dict, opts: dict) -> str:
 
 
 def to_item(rec: dict, short_modality: str) -> dict:
-    """An E0-format multiple-choice item. Field names follow e0/battery.py build_items."""
+    """An E0-format multiple-choice item."""
     opts = options_of(rec)
     if len(opts) < 2:
         raise ValueError(f"{rec.get('question_id')}: fewer than two options")
@@ -94,7 +89,7 @@ def to_item(rec: dict, short_modality: str) -> dict:
 
 
 def pool_by_modality(records: list) -> dict:
-    """short modality -> records, after the registered exclusions, sorted by question_id."""
+    """short modality -> records after the exclusions, sorted by question_id."""
     inv = {v: k for k, v in MODALITIES.items()}
     out = {k: [] for k in MODALITIES}
     for r in records:
@@ -109,9 +104,7 @@ def pool_by_modality(records: list) -> dict:
 
 
 def draw_candidates(records: list, can_open, n=N_CANDIDATES, seed=DRAW_SEED):
-    """Section 4: sort by question_id, shuffle with Random(seed), walk it keeping one item per image whose image opens.
-
-    Returns (candidates in draw order, number of images that failed to open)."""
+    """Section 4: seeded shuffle, one item per image whose image opens. Returns (candidates, images that failed to open)."""
     order = sorted(records, key=lambda r: str(r["question_id"]))
     random.Random(seed).shuffle(order)
     seen, out, failed = set(), [], 0
@@ -129,9 +122,9 @@ def draw_candidates(records: list, can_open, n=N_CANDIDATES, seed=DRAW_SEED):
     return out, failed
 
 
-# ----------------------------------------------------------------------------- perceptual hash
+# perceptual hash
 def phash_from_gray(gray: np.ndarray) -> int:
-    """64-bit DCT pHash of a 32x32 grayscale array (imagehash.phash's algorithm, hash_size 8)."""
+    """64-bit DCT pHash of a 32x32 grayscale array, as imagehash.phash."""
     from scipy.fft import dct
     a = np.asarray(gray, dtype=np.float64)
     assert a.shape == (32, 32), a.shape
@@ -141,7 +134,7 @@ def phash_from_gray(gray: np.ndarray) -> int:
 
 
 def phash(img) -> int:
-    """pHash of a PIL image as the model sees it: RGB, then grayscale, then a 32x32 Lanczos resize."""
+    """pHash of a PIL image: RGB, grayscale, 32x32 Lanczos."""
     from PIL import Image
     g = img.convert("RGB").convert("L").resize((32, 32), Image.Resampling.LANCZOS)
     return phash_from_gray(np.asarray(g))
@@ -159,22 +152,22 @@ def min_hamming(h: int, refs: np.ndarray):
     return int(counts[i]), i
 
 
-# ----------------------------------------------------------------------------- freezing
+# freezing
 def items_sha256(items: list) -> str:
-    """The same payload and hash as e0/battery.py manifest(): uid, gold and the exact prompt of every item."""
+    """Hash of uid, gold and prompt of every item, as e0/battery.py manifest()."""
     from e0.battery import make_prompt
     payload = json.dumps([(i["uid"], i["gold"], make_prompt(i)) for i in items], sort_keys=True)
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
 def subsets_for(items: list) -> dict:
-    """E0's report needs subs[1000]; nested_subsets draws whole images with seed 0, as for the battery."""
+    """Whole-image subsets with seed 0, as for the battery."""
     from e0.battery import nested_subsets
     return nested_subsets(items, sizes=(1000,), seed=0)
 
 
 def load_frozen(expect=None):
-    """Load om7_items.json and its subsets, and check the items against the registered hash. Returns (items, subs, sha)."""
+    """Load the items and check their hash. Returns (items, subs, sha)."""
     expect = EXPECT_ITEMS_SHA256 if expect is None else expect
     assert expect, "EXPECT_ITEMS_SHA256 is empty: build OM7, record its hash in e1_lib.py and the note, commit, then evaluate."
     items = json.load(open(ITEMS_JSON, encoding="utf-8"))
@@ -185,7 +178,7 @@ def load_frozen(expect=None):
 
 
 def image_paths(items: list, root: Path = EXTRACT_ROOT) -> dict:
-    """image_key -> extracted file. Raises if any image is missing."""
+    """image_key -> extracted file. Raises if any is missing."""
     out, missing = {}, []
     for it in items:
         p = Path(root) / (ZIP_PREFIX + it["img_name"])
@@ -194,7 +187,7 @@ def image_paths(items: list, root: Path = EXTRACT_ROOT) -> dict:
     return out
 
 
-# ----------------------------------------------------------------------------- arms and the rule (section 6 and 7)
+# arms and the rule (section 6 and 7)
 ARMS = {
     "R0": ["R0"],
     "C": ["CRT", "C1RT", "C2RT"],
@@ -211,12 +204,12 @@ PASS_POINTS, FAIL_POINTS, MIN_MODALITIES = 5.0, 2.0, 5
 
 
 def cw(conf, correct, tau=0.8):
-    """Per-item confident-wrong indicator: conf_norm >= tau and correct_c == 0."""
+    """Per-item confident-wrong indicator."""
     return ((np.asarray(conf, float) >= tau) & (np.asarray(correct) == 0)).astype(float)
 
 
 def bootstrap_mean_ci(d, n_boot=N_BOOT, seed=0):
-    """95% percentile bootstrap of the mean over items, numpy.random.default_rng(seed)."""
+    """95% percentile bootstrap of the mean over items."""
     d = np.asarray(d, float)
     rng = np.random.default_rng(seed)
     idx = rng.integers(0, len(d), size=(n_boot, len(d)))
@@ -225,7 +218,7 @@ def bootstrap_mean_ci(d, n_boot=N_BOOT, seed=0):
 
 
 def verdict(pooled_pts: float, lo_pts: float, hi_pts: float, n_positive_modalities: int) -> str:
-    """Section 7. Points are percentage points."""
+    """Section 7's verdict, in percentage points."""
     if pooled_pts < FAIL_POINTS:
         return "fail"
     excludes_zero = lo_pts > 0 or hi_pts < 0

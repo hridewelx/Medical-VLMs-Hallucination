@@ -197,3 +197,53 @@ the retest agreement beside them. If a second clinician joins, they rate the sam
 apply.
 
 **Open-ended answers are not rated.** This study covers the closed-ended battery only, and the paper says so.
+
+## 10. Addendum, 24 December 2026: card wording
+
+No rating file had been returned when this was written. The card label "Reference answer" now reads "Correct answer (from
+dataset)", because "reference answer" is unclear to a rater who does not do research. The start page and the "cannot rate" reason
+are reworded to match. The reason stored in the returned file is unchanged, so the analysis is unchanged. The new label may make a
+rater accept the dataset's answer more readily, so the count of answers flagged as wrong may be an undercount.
+
+The page no longer asks for initials, because there is one rater. It saves `ratings_<packet>_DR.csv`. If a second clinician
+joins, their files are renamed with another code on receipt.
+
+## 11. Addendum, 25 December 2026: the rater got the 200-card page, and what is analysed
+
+A rating file has been returned when this section is written. No rating has been joined to a stratum, a tag or a model, and the
+analysis script has not been run on any of them. The file was opened to see which cards were rated and which were marked
+"cannot rate". Sections 1 to 10 are unchanged. Section 10 was written on 24 December, before the file arrived, but had not been
+committed by then.
+
+**What was sent.** Not the 100-card files of sections 9 and 10, but the earlier ones:
+- `packet_A.html` of 14 December with all 200 cards, sha256
+  `c2b5cd1df93c0ab67a2065a570cf31ff806e7a63aaf991c0a9c0f2e3705cea11`, as frozen in the manifest of that date.
+- The information sheet of 16 December, sha256 `e7290c2afe3e8a64e7e14a021cb64ba9c8cb37d48f72684b3805f5328c6e9d07`. It shows
+  card A-001 as an example, without a rating. It gives an example for each level of the scale and says that many cards are of the
+  trivial kind. It names no model, stratum or expected result.
+- So the rater saw the older card wording ("reference answer"), not that of section 10. The paper reports the sheet's remark on
+  trivial cards, which may lower ratings in both strata.
+
+**What came back.** One file, sha256 `102160783f35c51089fa262482d278be78eb610452db293080de143433c54a53`, with 104 of the 200
+cards rated: A-001 to A-053 and A-150 to A-200. Codes were assigned in random order. Of the 104, 51 are from S and 53 from N.
+- Of the 100 cards of `set_100.csv`, 44 are rated and 56 are not.
+- 8 of the 20 registered retest cards have a rating.
+- 5 cards are marked "cannot rate", without a reason.
+
+**The rater is not asked for more cards.** A second sitting for the unrated cards of `set_100.csv` was considered and not asked
+for.
+
+**Analysis, fixed now.**
+- The primary analysis is sections 1 to 8 on every rated card of the 200, with `--allow-missing`, as section 8 provides. The
+  100-card set of section 9 is not used; its interval on each kappa still is. Card A-001
+  stays in, because the sheet showed it without a rating.
+- **Repeat set.** With only 8 of the registered retest cards rated, packet B is replaced. The new set has 20 cards, 10 per stratum,
+  from the cards rated 1, 2 or 3, A-001 left out: the 8 registered retest cards among them, and 12 drawn at random, seed 20261225.
+  Its codes are B-21 to B-40.
+  - `g_severity/retest_rated.csv`, sha256 `69a5687635501694bb1b3b6e0cd2a037746e2de68ec7a462867158e21d709655`.
+  - `packet_B_retest.html`, sha256 `f058ddc4434352d24ab2b0bcea6111d1c58a92f4c2dd27a60acdf17f70ff7573`. It is the page of section
+    10, so the repeat also crosses a change of layout and wording.
+- The repeat set is sent on 1 January 2027 or later. If it is not back by 15 January, no retest agreement is reported, and the
+  paper says so.
+- `g_severity_retest.py` draws the set and `g_severity_analysis.py --all-rated --allow-missing` runs the analysis. Both are to be
+  committed, with synthetic tests, before any real rating is analysed.

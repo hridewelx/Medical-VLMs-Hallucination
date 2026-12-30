@@ -1,11 +1,8 @@
-"""A2: temperature against how far the adapter moved. Uses only adapters that exist on disk.
+"""A2: fitted temperature against the size of the LoRA update.
 
-||B A||_F^2 = trace((B^T B)(A A^T)) with both factors r x r, so the large product is never formed.
-The norm is summed over all LoRA modules and multiplied by scale = lora_alpha / r (from adapter_config.json).
-Spearman is reported on ARM means, not runs, because seeds inside an arm are not independent.
+||B A||_F^2 = trace((B^T B)(A A^T)), summed over modules and scaled by lora_alpha / r. Spearman uses arm means.
 
     python a2_update_norm.py --root ladder/outputs/ladder/qwen25vl_3b --temps <temperature_xfit_table.csv> --out out/a2
-Open the temperature CSV first and set --run-col / --t-col if the names differ (the script lists the columns).
 """
 from __future__ import annotations
 
@@ -25,7 +22,7 @@ def load_tensors(path: Path) -> dict:
         from safetensors.numpy import load_file
 
         return load_file(str(path))
-    except Exception:  # bf16 cannot be read by the numpy backend
+    except Exception:  # numpy backend cannot read bf16
         from safetensors.torch import load_file as load_t
 
         return {k: v.float().numpy() for k, v in load_t(str(path)).items()}

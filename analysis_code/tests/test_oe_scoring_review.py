@@ -1,4 +1,4 @@
-"""Synthetic checks of the OE scoring review: tags are removed from the errors as described, and coverage of the tags is enforced."""
+"""The review removes tagged errors correctly and requires a tag for every error."""
 import sys
 from pathlib import Path
 

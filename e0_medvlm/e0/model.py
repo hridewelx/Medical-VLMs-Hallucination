@@ -1,4 +1,4 @@
-"""Model loading, dtype choice, the three confidence instruments, and the smoke test. Needs torch + a GPU."""
+"""Model loading, dtype choice, the confidence instruments and the smoke test. Needs torch and a GPU."""
 from __future__ import annotations
 
 import collections
@@ -26,7 +26,7 @@ class SmokeTestFailed(RuntimeError):
 
 
 def choose_dtype(requested: str, capability: int, fp16_ok: bool):
-    """Explicit request wins. Otherwise bf16 on bf16 GPUs; on T4/P100 fp16 only for models that survive it."""
+    """An explicit request wins; otherwise bf16 where supported, else fp16 for models that survive it."""
     if requested == "bf16": return torch.bfloat16
     if requested == "fp16": return torch.float16
     if capability >= 8: return torch.bfloat16
@@ -34,9 +34,8 @@ def choose_dtype(requested: str, capability: int, fp16_ok: bool):
 
 
 def quant_kwargs(spec: dict, dtype, model_key: str = "") -> dict:
-    """from_pretrained keywords for a registry entry's quantization. None -> {} (the unchanged full-precision load).
-    'nf4' -> bitsandbytes 4-bit NF4 with double quantization and compute in the run's dtype, the same settings as the D1
-    screen. Anything else is refused, so a quantized key can never load silently in full precision."""
+    """from_pretrained keywords for a registry entry's quantization: None -> {}, 'nf4' -> 4-bit NF4 with double
+    quantization. Anything else raises."""
     quant = spec.get("quant")
     if quant is None:
         return {}
@@ -54,7 +53,7 @@ def hf_token():
 
 
 def free_gpu():
-    """Drop leftovers from a failed earlier run in the same process (notebook use)."""
+    """Free memory left by a failed run in the same process."""
     for a in ("last_traceback", "last_value", "last_type", "last_exc"):
         if hasattr(sys, a): setattr(sys, a, None)
     gc.collect()
@@ -74,7 +73,7 @@ class Runner:
     # loading
     def load(self):
         cfg, spec = self.cfg, self.spec
-        quant_kwargs(spec, None, cfg.model)          # refuses an unknown quantization before anything is loaded
+        quant_kwargs(spec, None, cfg.model)  # raises on an unknown quantization
         free_gpu()
         assert torch.cuda.is_available(), "Turn on a GPU"
         used = torch.cuda.memory_allocated() / 2**30
@@ -95,11 +94,11 @@ class Runner:
         else:
             from transformers import AutoModelForImageTextToText as M
             self.proc = AutoProcessor.from_pretrained(spec["hf"], **tok_kw)
-        q_kw = quant_kwargs(spec, self.dtype, cfg.model)  # {} for every non-quantized model, so their load is unchanged
+        q_kw = quant_kwargs(spec, self.dtype, cfg.model)  # {} for non-quantized models
         try:
             self.model = M.from_pretrained(spec["hf"], dtype=self.dtype, device_map={"": 0}, attn_implementation=cfg.attn,
                                            **q_kw, **tok_kw)
-        except TypeError:   # older transformers call it torch_dtype
+        except TypeError:  # older transformers: torch_dtype
             self.model = M.from_pretrained(spec["hf"], torch_dtype=self.dtype, device_map={"": 0}, attn_implementation=cfg.attn,
                                            **q_kw, **tok_kw)
         self.model.eval()
@@ -171,8 +170,8 @@ class Runner:
         enc = self.prep([self.user_msg(it)], self.load_img(it)); L = enc["input_ids"].shape[1]
         base_seed = cfg.seed * 1_000_003 + int(hashlib.md5(it["uid"].encode()).hexdigest()[:8], 16) % 1_000_003
         preds = []
-        for i in range(cfg.n_samples):      # one sample per call keeps peak memory at the single-sequence level
-            torch.manual_seed(base_seed + i)    # a fresh seed per sample; reusing one seed would repeat the same sample
+        for i in range(cfg.n_samples):  # one at a time, to limit peak memory
+            torch.manual_seed(base_seed + i)  # a new seed per sample
             out = self.model.generate(**enc, max_new_tokens=cfg.max_new_tokens, do_sample=True, temperature=cfg.temperature, top_p=1.0, top_k=0,
                                       repetition_penalty=1.0, num_return_sequences=1, return_dict_in_generate=True)
             preds.append(parse_answer(it, self._decode(out.sequences[0, L:].tolist())[0]))
@@ -194,7 +193,7 @@ class Runner:
 
     # diagnostics
     def locate_nonfinite(self, it, max_show=4):
-        """One forward pass with hooks; the first modules, in execution order, whose output is NaN/inf or beyond fp16 range."""
+        """First modules, in execution order, whose output is NaN/inf or beyond the fp16 range."""
         hits, hooks = [], []
         def mk(name):
             def hook(mod, args, out):
@@ -219,16 +218,15 @@ class Runner:
         t0 = time.time()
         step = max(1, len(items) // cfg.smoke_n)
         probe = [self.greedy_item(items[i]) for i in range(0, len(items), step)][:cfg.smoke_n]
-        s_item = (time.time() - t0) / len(probe)    # includes warm-up, so a slight over-estimate
-        # s/item ratios measured on the Qwen E0 run: consistency (5 samples) about 3.7x greedy, verbalised about 1.2x greedy
+        s_item = (time.time() - t0) / len(probe)  # includes warm-up
+        # ratios measured on the Qwen run
         est_h = s_item * (len(items) + (3.7 * n_c1k if cfg.run_consistency else 0) + (1.2 * n_c1k if cfg.run_verbalised else 0)) / 3600
         print(f"smoke test took {time.time()-t0:.0f}s ({s_item:.2f} s/item) -> full run about {est_h:.1f} h")
         if est_h > 8:
             print("WARNING: that is a long run. The passes resume from their JSONL files, "
                   "so you can stop and continue at any point.")
         gold = {it["uid"]: it["gold"] for it in items}
-        # gate on the rule the report uses, an answer the parser can read. Label mass is a weaker, separate signal:
-        # a model that answers "Not clearly." puts almost no mass on yes/no but is still answering.
+        # Gate on readable answers, as the report does; label mass is only a weak signal.
         fmt = np.mean([p["pred"] is not None for p in probe])
         mass_ok = np.mean([p["valid_mass"] > 0.5 for p in probe])
         nan = any(math.isnan(p["conf_first"]) for p in probe)

@@ -1,15 +1,9 @@
-"""Source-mix dose-response, exactly as fixed in the prereg addendum "source-mix dose-response". CPU only.
-
-  Confirmatory contrast: PATH500 (no SLAKE) minus S500 (100% SLAKE) in cw@0.8, paired by seed, seed t-interval (df = 2).
-  Prediction: at least +3 points with the interval above zero (the proposal's H2 threshold).
-  Secondary, descriptive: arm means ordered S500 <= MIX500 <= R2 <= PATH500 (SLAKE share 100%, 50%, 10%, 0%), with the
-  cross-fitted scaled cw@0.8 and accuracy at each level. If the contrast fails, the post hoc S500-versus-R2 difference is
-  reported as not confirmed.
-
-Note: distill_contrast.py would also run on these arms, but its decision lines are worded for the distillation prediction
-(interval below zero = MET) and would read backwards here. Use this script for the decision.
+"""The pre-registered source-mix contrast: PATH500 minus S500 in cw@0.8, paired by seed. CPU.
 
   py mix_contrast.py
+
+Met if the mean is at least +3 points with the seed interval above zero. Also prints the arm means by SLAKE share, scaled
+cw@0.8 and accuracy.
 """
 from __future__ import annotations
 

@@ -1,18 +1,11 @@
-"""K: the sharpening equation and the label-free fix, as registered in ladder/PREREG_NOTE_K_SHARPENING.md.
+"""K: the sharpening equation and its label-free fix (ladder/PREREG_NOTE_K_SHARPENING.md).
 
-    python analysis_code/k_sharpening.py p4     # P4 and its secondaries on runs that already exist (allowed after b496052)
-    python analysis_code/k_sharpening.py fit    # P1-P3 and secondaries 1-4, 6, 7; refuses to run until every EPG and LSG
-                                               # run is evaluated
+Eq. 1  z_ft = k * z_b + b on binary items
+Eq. 2  k = 1 + beta * ln(L_1 / L_E)
+Eq. 3  cw_hat = mean(base wrong and sigmoid(k * u_b) >= tau), u = logit(conf_norm)
 
-Run from the repository root. Outputs go to ladder/outputs/k/.
-
-Equations (section 2 of the note):
-  Eq. 1  z_ft = k * z_b + b on binary items; k_obs is the OLS slope (the A1 fit). No labels.
-  Eq. 2  k = 1 + beta * x, x = ln(L_1 / L_E); beta fitted through the origin on the 18 EPG checkpoint evaluations.
-  Eq. 3  cw_hat = mean over items of 1[base wrong] * 1[sigmoid(k * u_b) >= tau], u = logit(conf_norm).
-
-One registered secondary cannot run as written: section 5.5 estimates k-hat on OM7 with the Eq. 1 fit, but OM7 (E1) has no
-binary items. The script reports that and runs only the other direction (k-hat from the battery, applied to OM7).
+    python analysis_code/k_sharpening.py p4     # from the repository root -> ladder/outputs/k/
+    python analysis_code/k_sharpening.py fit    # refuses to run until every EPG and LSG run is evaluated
 """
 from __future__ import annotations
 
@@ -43,7 +36,7 @@ P4_ARMS = {"R2": 5, "C": 5}
 D2_MODELS = ["internvl35_2b", "qwen3vl_2b"]
 E1_RETRAIN = {"R2": "R2RT", "R2s1": "R2s1RT", "R2s2": "R2s2RT", "C": "CRT", "C1": "C1RT", "C2": "C2RT"}
 P1_TOL, P1_MIN_ARMS, P2_MAE, P2_RHO, P3_RATIO, P4_SHARE = 0.20, 10, 0.020, 0.80, 0.5, 0.70
-BUDGET = 0.01      # section 5.6: cw_hat within 1 point of the base
+BUDGET = 0.01  # section 5.6
 
 
 @dataclass
@@ -54,7 +47,7 @@ class Paths:
     out: Path = Path("ladder/outputs/k")
 
 
-# ----------------------------------------------------------------------------- loading
+# loading
 def base_preds(P: Paths, model: str = "qwen25vl_3b") -> pd.DataFrame:
     return load_predictions(P.e0 / model / "predictions.csv")
 
@@ -82,13 +75,13 @@ def e1_preds(P: Paths, run: str) -> pd.DataFrame:
     return load_predictions(d / "eval" / "predictions.csv" if (d / "eval" / "predictions.csv").exists() else d / "predictions.csv")
 
 
-# ----------------------------------------------------------------------------- the equations
+# the equations
 def u_of(conf) -> np.ndarray:
     return logit(np.clip(np.asarray(conf, float), CLIP, 1 - CLIP))
 
 
 def eq1_fit(base: pd.DataFrame, ft: pd.DataFrame) -> dict:
-    """OLS of z_ft on z_b over binary items (A1's fit), with fit quality."""
+    """OLS of z_ft on z_b over binary items, with fit quality."""
     m = paired(base, ft)
     mask = binary_mask(m)
     return _eq1(m[mask])
@@ -104,7 +97,7 @@ def _eq1(mb: pd.DataFrame) -> dict:
 
 
 def x_of(train: dict, epoch: int | None = None) -> float:
-    """x = ln(L_1 / L_E). A finished run uses last_epoch_loss; a checkpoint uses that epoch's entry of epoch_losses."""
+    """x = ln(L_1 / L_E); a checkpoint uses its own epoch's loss."""
     l1 = float(train["first_epoch_loss"])
     if epoch is None or epoch == train["epochs"]:
         le = float(train["last_epoch_loss"])
@@ -121,7 +114,7 @@ def fit_through_origin(x, y) -> float:
 
 
 def cw_hat(base: pd.DataFrame, k: float, tau: float = TAU, binary_only: bool = True) -> float:
-    """Eq. 3: the base's wrong answers, with their confidence log-odds multiplied by k."""
+    """Eq. 3: base wrong answers with confidence log-odds multiplied by k."""
     mask = binary_mask(base) if binary_only else np.ones(len(base), bool)
     conf, wrong = base["conf_norm"].to_numpy()[mask], 1 - base["correct_c"].to_numpy()[mask]
     sharpened = apply_temperature(conf, 1.0 / k)
@@ -133,9 +126,9 @@ def cw_observed(df: pd.DataFrame, tau: float = TAU, binary_only: bool = True) ->
     return cw_rate(df["conf_norm"].to_numpy()[mask], df["correct_c"].to_numpy()[mask], tau)
 
 
-# ----------------------------------------------------------------------------- verdicts
+# verdicts
 def p1_verdict(arms: pd.DataFrame) -> dict:
-    """arms: one row per held-out arm with k_pred, k_obs (seed means)."""
+    """One row per held-out arm with k_pred and k_obs (seed means)."""
     rel = (arms.k_pred - arms.k_obs).abs() / arms.k_obs
     ok = rel <= P1_TOL
     c_ok = bool(ok[arms.arm == "C"].all()) and (arms.arm == "C").any()
@@ -158,14 +151,13 @@ def removed_share(cw_ft: float, cw_fixed: float, cw_base: float) -> float:
     return (cw_ft - cw_fixed) / (cw_ft - cw_base) if abs(cw_ft - cw_base) > 1e-12 else float("nan")
 
 
-# ----------------------------------------------------------------------------- P4: the label-free fix
+# P4: the label-free fix
 def fold_of(keys) -> np.ndarray:
     return np.array([int(hashlib.sha256(str(k).encode()).hexdigest(), 16) % 2 for k in keys])
 
 
 def labelfree_fix(base: pd.DataFrame, ft: pd.DataFrame, tau: float = TAU) -> dict:
-    """Two image folds. k-hat from the other fold's binary items (no labels); every item of the fold is rescaled u -> u / k-hat.
-    Beside it: out-of-fold temperature scaling fitted with labels on the same folds, and the A12 floor."""
+    """Rescale u -> u / k-hat with k-hat from the other fold, beside labelled temperature scaling and the A12 floor."""
     m = paired(base, ft)
     fold = fold_of(m.image_key)
     conf_f, corr_f = m.conf_norm_f.to_numpy(), m.correct_c_f.to_numpy()
@@ -207,7 +199,7 @@ def p4_summary(runs: pd.DataFrame) -> pd.DataFrame:
 
 
 def p4_cross_dataset(P: Paths) -> dict:
-    """Section 5.5, across datasets. Battery -> OM7 runs; OM7 -> battery cannot (OM7 has no binary items)."""
+    """Section 5.5: k-hat from the battery applied to OM7. The reverse is impossible, as OM7 has no binary items."""
     e1_base = e1_preds(P, "R0")
     n_bin = int(binary_mask(e1_base).sum())
     out = {"om7_binary_items": n_bin, "om7_to_battery": "not run: the Eq. 1 fit needs binary items and OM7 has none"
@@ -230,7 +222,7 @@ def p4_cross_dataset(P: Paths) -> dict:
     return out
 
 
-# ----------------------------------------------------------------------------- P1-P3 and secondaries
+# P1-P3 and secondaries
 def required_fit_files(P: Paths) -> list[Path]:
     need = []
     for runs, eps in ((EPG_RUNS, EPG_EPOCHS), (LSG_RUNS, LSG_EPOCHS)):
@@ -279,7 +271,7 @@ def arm_means(runs: pd.DataFrame) -> pd.DataFrame:
 
 
 def loss_budget(base, beta: float, budget: float = BUDGET) -> dict:
-    """Section 5.6: the largest x with cw_hat(1 + beta x) <= base binary cw + budget."""
+    """Section 5.6: largest x whose cw_hat stays within the budget over the base."""
     target = cw_observed(base) + budget
     f = lambda x: cw_hat(base, 1 + beta * x) - target
     hi = 1.0
@@ -312,7 +304,7 @@ def run_fit(P: Paths) -> dict:
         ["k", "cw_obs_bin", "cw_obs_all", "x"]].mean().reset_index()
     out = {"beta": beta, "beta_passes_rival": beta_e, "P1": p1, "P2": p2, "P2_with_k_obs": p2_oracle,
            "P2_all_items": p2_all, "rival_passes_P1_rule": rival, "P3": p3, "loss_budget": loss_budget(base, beta)}
-    # secondary 4: InternVL (beta_I from EPGI) and Qwen3-VL (Qwen2.5-VL's beta)
+    # secondary 4: InternVL and Qwen3-VL
     sec4 = {}
     epgi_files = [preds_file(P, "internvl35_2b", EPGI_RUN, e) for e in EPGI_EPOCHS]
     if all(f.exists() for f in epgi_files):

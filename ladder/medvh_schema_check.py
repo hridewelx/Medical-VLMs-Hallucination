@@ -1,8 +1,6 @@
-"""Schema check of the MedVH multiple-choice and text-generation files. CPU only. Prints no question,
-choice or answer text; only types, counts, shapes and whether images resolve. Use the output to write the
-loader. Do not paste MedVH rows anywhere (data use agreement).
+"""Schema check of the MedVH files: types, counts and whether images resolve. Never prints item text.
 
-  py medvh_schema_check.py --root E:\\medical-vlm-hallucination\\data\\medvh
+  py medvh_schema_check.py --root data/medvh
 """
 import argparse
 import collections

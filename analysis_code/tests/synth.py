@@ -1,5 +1,4 @@
-"""Synthetic stand-ins for the committed outputs, used only to test that the scripts run and are arithmetically right.
-They mimic the predictions.csv columns; they carry no information about the real results."""
+"""Synthetic predictions.csv stand-ins for the tests; they say nothing about the real results."""
 from __future__ import annotations
 
 import json
@@ -23,7 +22,7 @@ def make_battery(n_images=100, per_image=8, seed=0):
                          "question": f"is there a finding {rng.integers(0, 50)} ?",
                          "chance": 0.5 if binary else 0.25})
     df = pd.DataFrame(rows)
-    # latent base log-odds of yes with a yes bias; gold from a calibrated link
+    # latent base log-odds with a yes bias
     z = rng.normal(0.3, 1.3, len(df))
     gold_yes = rng.random(len(df)) < expit(z / 1.5)
     df["z_base"] = z

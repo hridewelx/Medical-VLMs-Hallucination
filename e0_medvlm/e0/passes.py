@@ -1,4 +1,4 @@
-"""Resume-safe passes. Each writes one JSONL line per item as it goes, so a dead session keeps its progress."""
+"""Resume-safe passes: one JSONL line per item, written as it goes."""
 from __future__ import annotations
 
 import json
@@ -28,7 +28,7 @@ def run_pass(path, todo_items, fn, name=None, timings=None):
 
 
 def record_pass_seconds(run_info, timings):
-    """Merge per-pass elapsed seconds into run_info.json without touching the JSONL passes."""
+    """Merge per-pass seconds into run_info.json."""
     info = json.load(open(run_info)) if Path(run_info).exists() else {}
     info.setdefault("pass_seconds", {}).update(timings)
     with open(run_info, "w") as fh:

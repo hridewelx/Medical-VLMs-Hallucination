@@ -1,11 +1,7 @@
-"""Assemble the per-rung rows (plus R0 from E0) into one CSV.
+"""One row per rung plus R0, on the first-token instrument.
 
   python ladder_table.py --config configs/ladder_all.json
-  python ladder_table.py --config configs/ladder_all.json --check   # refuse a stale table
-
-`--check` compares the table already on disk with the configured rung list and exits nonzero if a
-rung that has `train.json` and `eval/predictions.csv` is missing from it. Without `--check` the
-table is regenerated and then checked the same way, so a stale row set cannot be written silently.
+  python ladder_table.py --config configs/ladder_all.json --check   # exit 1 if a finished rung is missing
 """
 import json
 import sys
@@ -26,7 +22,7 @@ def extra(ap):
 
 
 def expected_rungs(cfg, paths):
-    """Configured rungs that have both a train.json and eval predictions, minus marked-partial runs."""
+    """Configured rungs with train.json and eval predictions, without partial runs."""
     out, partial = [], []
     for name in cfg.rungs:
         rd, _, _, ed = paths.rung(name)
@@ -41,7 +37,7 @@ def expected_rungs(cfg, paths):
 
 
 def check_table(table_path: Path, expected):
-    """Exit nonzero naming every configured rung that is absent from `table_path`."""
+    """Exit nonzero naming every configured rung missing from the table."""
     if not table_path.exists():
         sys.exit(f"ladder_table.csv is missing at {table_path}")
     have = set(pd.read_csv(table_path).rung)
@@ -52,7 +48,7 @@ def check_table(table_path: Path, expected):
 
 
 def row_from_run(name, n_examples, pred_csv, overall_csv, run_info, train=None, B=500):
-    """One table row from a run folder's predictions.csv / report_overall.csv / run_info.json (E0 layout, same for R0 and rungs)."""
+    """One row from a run folder's E0 outputs."""
     from e0.metrics import cluster_ci, ece
     D = pd.read_csv(pred_csv); rep = pd.read_csv(overall_csv).set_index("instrument"); ri = json.load(open(run_info))
     acc, alo, ahi = cluster_ci(D, lambda d: float(d.correct.mean()), B=B)
@@ -64,8 +60,8 @@ def row_from_run(name, n_examples, pred_csv, overall_csv, run_info, train=None, 
     r.update(battery_n=len(D), manifest_sha8=ri.get("manifest_sha", "")[:8], dtype=ri.get("dtype"), gpu=ri.get("gpu"),
              acc=acc, acc_lo=alo, acc_hi=ahi, ece10=e, ece_lo=elo, ece_hi=ehi,
              mean_conf=rep.loc["token_prob_raw", "mean_conf"], cw_at_0_8=rep.loc["token_prob_raw", "cw@0.8"], auroc=rep.loc["token_prob_raw", "auroc"],
-             format_ok=1 - D.format_fail.mean(),                       # E0's definition: the answer parsed
-             format_ok_rate=float((D.valid_mass > 0.5).mean()))        # the pilot's: first-token mass on the answer labels > 0.5
+             format_ok=1 - D.format_fail.mean(),  # the answer parsed (E0)
+             format_ok_rate=float((D.valid_mass > 0.5).mean()))  # label mass > 0.5 (pilot)
     for inst, tag in INSTR_COLS.items():
         if inst != "token_prob_raw" and inst in rep.index: r[f"ece10_{tag}"] = rep.loc[inst, "ece10"]; r[f"n_{tag}"] = rep.loc[inst, "n"]
     return r

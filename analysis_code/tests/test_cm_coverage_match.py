@@ -1,4 +1,4 @@
-"""CPU checks for cm_coverage_match.py on synthetic predictions only (tests/synth.py); they carry no real result."""
+"""CPU checks for cm_coverage_match.py on synthetic predictions."""
 import sys
 from pathlib import Path
 
@@ -24,7 +24,7 @@ def bat():
 
 
 def sharpen_all(df, k):
-    """Stretch every item's confidence by k on the logit scale (run_from_latent leaves multiple-choice items alone)."""
+    """Stretch every item's confidence by k on the logit scale."""
     out = df.copy()
     out["conf_norm"] = expit(k * logit(np.clip(out.conf_norm.to_numpy(float), 1e-6, 1 - 1e-6)))
     return out
@@ -67,7 +67,7 @@ def test_matched_threshold_matches_the_base_coverage():
 
 
 def test_in_sample_matching_lands_exactly_on_the_floor(bat):
-    """The proposition: matching the base's coverage on the scored items gives the A12 floor H_f*, exactly (no ties)."""
+    """Matching the base's coverage on the scored items gives the A12 floor exactly (no ties)."""
     base = run_from_latent(bat, 1.0)
     for k, noise, seed in ((2.0, 0.6, 4), (1.4, 0.3, 5), (3.0, 1.0, 6)):
         m = paired(base, run_from_latent(bat, k, noise=noise, seed=seed))
@@ -122,7 +122,7 @@ def test_verdicts():
     assert not CM.cm1_verdict(arms([0.9] * 6 + [0.5, 0.69], [0] * 8), arms([0.8], [0.1]))["pass"]
     assert not CM.cm1_verdict(a7, arms([0.69], [0.1]))["pass"]
     assert CM.cm2_verdict(arms([0.8] * 8, [0.7] * 6 + [0.9, 0.9]))["pass"]
-    assert not CM.cm2_verdict(arms([0.8] * 8, [0.7] * 5 + [0.9, 0.9, 0.8]))["pass"]   # a tie does not count as better
+    assert not CM.cm2_verdict(arms([0.8] * 8, [0.7] * 5 + [0.9, 0.9, 0.8]))["pass"]  # a tie is not better
 
 
 def test_end_to_end_on_a_synthetic_tree(tmp_path, bat):
@@ -132,12 +132,12 @@ def test_end_to_end_on_a_synthetic_tree(tmp_path, bat):
     a, b = out["arms_A"], out["arms_B"]
     assert list(a.arm) == list(CM.SET_A) and list(b.arm) == ["C"]
     assert (a.n_seeds.to_numpy() == np.array(list(CM.SET_A.values()))).all()
-    # label-free matching cannot beat the floor by much: only out-of-fold estimation separates them
+    # only out-of-fold noise separates matching from the floor
     assert (a.cm_minus_floor > -0.03).all()
     assert (a.coverage_cm - a.coverage_base).abs().max() < 0.06
     for f in ("cm_runs.csv", "cm_arms.csv", "cm_secondary_tau.csv", "cm_secondary_transfer.csv", "cm_summary.json"):
         assert (P.out / f).exists(), f
-    assert len(out["secondary_4_missing"]) > 0          # the synthetic tree has no exploratory runs
+    assert len(out["secondary_4_missing"]) > 0  # no exploratory runs in the synthetic tree
 
 
 def test_eligibility_guard_stops_on_a_mismatch(tmp_path, bat):

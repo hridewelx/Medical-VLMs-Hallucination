@@ -1,13 +1,9 @@
-"""E1: draw and deduplicate OM7-1400 from the open-access OmniMedVQA zip (PREREG_NOTE_E1_OM7.md, sections 2 to 5).
+"""E1: draw and deduplicate the unexposed set from the OmniMedVQA zip (PREREG_NOTE_E1_OM7.md, sections 2 to 5).
 
-  py e1_build_om7.py                 # verify the zip, draw, extract the candidates, deduplicate, write ladder/e1/
-  py e1_build_om7.py --extract-only  # on another machine: extract the images of the committed om7_items.json
+  py e1_build_om7.py                 # draw, deduplicate, write ladder/e1/
+  py e1_build_om7.py --extract-only  # only extract the images of the committed items
 
-CPU by default; CLIP uses the GPU if one is free (--device cpu forces CPU). Reads data/omnimedvqa/OmniMedVQA.zip without
-unpacking it, and writes only the 1,680 candidate images to data/omnimedvqa/extract/ (git-ignored).
-
-Writes ladder/e1/om7_items.json, om7_subsets.json, om7_manifest.json and om7_candidates.csv. It refuses to overwrite an existing
-om7_items.json unless --force is given, because that file is frozen once its hash is registered.
+Reads data/omnimedvqa/OmniMedVQA.zip. The item file is frozen, so it is overwritten only with --force.
 """
 import argparse
 import csv
@@ -27,7 +23,7 @@ POOL_IMAGES = E.ROOT / "outputs" / "ladder" / "pool" / "images"
 SLAKE_DIR = E0_DIR / "data" / "slake" / "imgs"
 VQARAD_DIR = E0_DIR / "data" / "vqarad"
 BATTERY_IMAGE_PATHS = E0_DIR / "outputs" / "e0" / "image_paths.json"
-# Items per modality after the exclusions, as tallied in the note (section 3). A mismatch means a different zip or code.
+# Items per modality after exclusions (note, section 3); a mismatch means a different zip.
 EXPECT_POOL = {"CT": 15610, "MRI": 31877, "X-ray": 6057, "ultrasound": 10991, "fundus": 5398, "dermoscopy": 6679, "OCT": 4646}
 
 
@@ -63,9 +59,7 @@ def open_rgb(data: bytes):
 
 
 def reference_files():
-    """Section 4: training-pool images, all SLAKE source images, all VQA-RAD images. Byte-identical files counted once.
-
-    Also checks that every battery image is covered (by sha256)."""
+    """Training-pool, SLAKE and VQA-RAD images, each file once. Checks that every battery image is covered."""
     files = sorted(POOL_IMAGES.glob("*")) + sorted(SLAKE_DIR.glob("*/source.jpg")) + sorted(VQARAD_DIR.glob("*.jpg"))
     counts = {"pool": len(list(POOL_IMAGES.glob("*"))), "slake": len(list(SLAKE_DIR.glob("*/source.jpg"))),
               "vqarad": len(list(VQARAD_DIR.glob("*.jpg")))}
@@ -89,7 +83,7 @@ def load_clip(device):
 
 
 def features(paths, model, proc, device, bs=64):
-    """pHash and L2-normalised CLIP image embedding of every file, in batches so that only bs images are open at once."""
+    """pHash and normalised CLIP embedding of every file, in batches."""
     import torch
     from PIL import Image
     ph, emb = [], []
@@ -98,7 +92,7 @@ def features(paths, model, proc, device, bs=64):
             ims = [Image.open(p).convert("RGB") for p in paths[i:i + bs]]
             ph += [E.phash(im) for im in ims]
             f = model.get_image_features(**proc(images=ims, return_tensors="pt").to(device))
-            f = f if isinstance(f, torch.Tensor) else f.pooler_output     # transformers 5 returns an output object
+            f = f if isinstance(f, torch.Tensor) else f.pooler_output  # transformers 5 returns an output object
             emb.append(torch.nn.functional.normalize(f.float(), dim=-1).cpu().numpy())
             print(f"  features {min(i + bs, len(paths))}/{len(paths)}", end="\r")
     print()
@@ -120,7 +114,7 @@ def main():
     ap.add_argument("--extract-only", action="store_true")
     ap.add_argument("--force", action="store_true", help="overwrite an existing om7_items.json")
     a = ap.parse_args()
-    sys.path.insert(0, str(E0_DIR))                     # e0.battery for the prompt and the hash
+    sys.path.insert(0, str(E0_DIR))  # e0.battery: prompt and hash
     import zipfile
 
     zf = zipfile.ZipFile(E.ZIP_PATH)

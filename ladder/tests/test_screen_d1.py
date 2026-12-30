@@ -1,4 +1,4 @@
-"""Tests for the pure helpers in screen_d1.py (no torch, no GPU, no battery files)."""
+"""Pure helpers of screen_d1.py."""
 import json
 import sys
 from pathlib import Path
@@ -52,14 +52,14 @@ def test_summarise_counts_unparseable_as_wrong_and_reports_both_conf_means():
     rows = [row(items[0], "no", "no", 0.9), row(items[1], None, "yes", 0.99), row(items[2], "B", "A", 0.5), row(items[3], "no", "yes", float("nan"))]
     m = s.summarise(items, rows)
     assert m["n"] == 4 and m["parseable_rate"] == 0.75
-    assert m["acc_strict"] == pytest.approx(0.5)                 # a and d right; b unparseable, c wrong
+    assert m["acc_strict"] == pytest.approx(0.5)  # a and d right; b unparseable, c wrong
     assert m["acc_parse_only"] == pytest.approx(2 / 3)
-    assert m["acc_constrained"] == pytest.approx(0.75)           # a, b and c: the constrained answer ignores parseability
-    assert m["mean_constrained_conf"] == pytest.approx((0.9 + 0.5) / 2)   # parseable and finite: a, c  (d is NaN)
+    assert m["acc_constrained"] == pytest.approx(0.75)  # a, b and c
+    assert m["mean_constrained_conf"] == pytest.approx((0.9 + 0.5) / 2)  # parseable and finite: a, c
     assert m["mean_constrained_conf_all"] == pytest.approx((0.9 + 0.99 + 0.5) / 3)
     assert m["n_conf_not_finite"] == 1
     assert m["chance"] == pytest.approx((0.5 + 0.5 + 0.25 + 0.5) / 4)
-    assert m["prior_baseline"] == pytest.approx((1 + 0 + 0.25 + 1) / 4)   # always-no on the three binary items, 1/4 on the mc item
+    assert m["prior_baseline"] == pytest.approx((1 + 0 + 0.25 + 1) / 4)  # always-no on three binary items, 1/4 on the other
     g = m["gate_readout"]
     assert g["parseable_ok"] is False and g["mean_conf_ok"] is True
 

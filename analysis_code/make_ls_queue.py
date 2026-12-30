@@ -1,24 +1,9 @@
-"""T3-LS: write the six matched-cap label-smoothing runs (LSA* at the lambda = 1 cap, LSB* at the best-lambda cap).
+"""T3-LS: write the queue and config for label smoothing at the anchor's cap, c = (1 + lam * p_bar) / (1 + lam).
 
-Run from the repository root, after t3_cap_check.py has given p_bar and the T3 sweep has given the best lambda:
-
-    py analysis_code/make_ls_queue.py --p-bar 0.551 --best-lam <best lambda from T3> [--ladder-dir ladder]
+    py analysis_code/make_ls_queue.py --p-bar 0.551 --best-lam <lambda from T3> [--ladder-dir ladder]
     py ladder/run_queue.py --jobs queue_T3_LS.json --greedy-only --dry-run
 
-It writes ladder/queue_T3_LS.json (6 jobs, kind "labelsmooth", seeds 0/1/2, R2's 500-item draw) and ladder/configs/T3_LSB.json
-(and T3_LSA.json only if it is missing; the committed one has seeds 0-4 and is left alone). It never overwrites an existing
-queue or config. It does not change make_t_configs.py, which rewrites every queue when run.
-
-The cap. The KL anchor's minimiser puts at most c = (1 + lam * p_bar) / (1 + lam) on the gold answer (t3_cap_check.py, T3 in the
-master plan). Label smoothing is matched to the same c.
-
-Epsilon and K. Under the usual convention the gold target is (1 - eps) + eps / K, so eps = (1 - c) * K / (K - 1), where K is the
-number of answer classes: K = 2 for yes/no, K = 4 for the A-D multiple-choice letters (train_labelsmooth.py --mc-letters). The
-training script takes c directly (--cap c); eps is printed here only so it can be reported. Remaining mass (1 - c) goes only to
-the other valid answer tokens: the other class's case variants for yes/no, the other letters for multiple choice, equally. Nothing
-goes to the rest of the vocabulary, because conf_norm renormalises over the valid answer tokens.
-Rows whose gold is not a yes/no or letter answer (open-ended pool items) keep ordinary one-hot cross-entropy: the cap applies to
-answer rows only, as does p_bar (binary training items).
+Existing queues and configs are never overwritten.
 """
 from __future__ import annotations
 
@@ -51,7 +36,7 @@ def config_for(stem):
 
 
 def committed_cap(ladder_dir, rung):
-    """The --cap an existing queue_T3.json already uses for this rung, or None."""
+    """The --cap queue_T3.json already uses for this rung, or None."""
     q = Path(ladder_dir) / "queue_T3.json"
     if not q.exists():
         return None

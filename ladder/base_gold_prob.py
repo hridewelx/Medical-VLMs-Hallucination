@@ -1,19 +1,9 @@
-"""Base-model gold probability on a rung's own training items: the p_bar that sets the matched-cap smoothing cap. GPU.
+"""Base-model gold probability p_bar on a rung's binary training items, which sets the label-smoothing cap. GPU.
 
-  py base_gold_prob.py --config configs/d2_internvl35_lsa.json --rung LSA --seed 0            # base pass + cap.json
-  py base_gold_prob.py --config configs/d2_internvl35_lsa.json --rung LSA --seed 0 --compare-eval-labels
-  py base_gold_prob.py --config configs/d2_internvl35_r2.json --rung R2 --seed 0 --adapter-dir outputs/ladder/internvl35_2b/R2/adapter --tag R2
+  py base_gold_prob.py --config configs/d2_internvl35_lsa.json --rung LSA --seed 0 [--compare-eval-labels]
 
-The cap is per model: c = (1 + lam * p_bar) / (1 + lam), where p_bar is that model's BASE mean gold probability at the
-answer position on the rung's binary training items. This script measures p_bar with E0's own instrument (Runner.greedy_item,
-so conf_norm/valid_mass mean exactly what they mean in evaluation) and reuses analysis_code/t3_cap_check.py's loaders, so the
-P_BAR it prints is the number t3_cap_check.py would compute from the same file.
-
-Items are the rung's exact training draw: pool_lib.select_rung with the same n, seed and composition train_rung.py used
-(selection does not depend on the rung name), so no items.csv has to exist for this model. Only yes/no items are kept,
-because t3_cap_check.py measures the gold mass on binary items.
-Writes <rung>/base_gold_prob/{greedy_<tag>.jsonl,predictions_<tag>_train.csv,run_info_<tag>.json,cap.json}.
-The cap itself is NOT written into any config or MODEL_CAPS; paste it yourself after reading the printed line.
+c = (1 + lam * p_bar) / (1 + lam). Items are the rung's exact training draw. Writes <rung>/base_gold_prob/; the cap is
+printed, not written into any config.
 """
 from __future__ import annotations
 
@@ -26,19 +16,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-import pool_lib as PL                                   # noqa: E402
-from config import SUPPORTED_SEEDS, add_import_paths, setup   # noqa: E402
-from train_rung import load_pool                        # noqa: E402  same pool/battery hash checks as training
+import pool_lib as PL  # noqa: E402
+from config import SUPPORTED_SEEDS, add_import_paths, setup  # noqa: E402
+from train_rung import load_pool  # noqa: E402  same pool/battery hash checks as training
 
-# analysis_code holds the cap formula and the p_bar loader; append (not insert) so nothing in ladder/ is shadowed
+# append, so nothing in ladder/ is shadowed
 sys.path.append(str(ROOT.parent / "analysis_code"))
-import cap as cap_mod                                   # noqa: E402
-import t3_cap_check as t3                               # noqa: E402
+import cap as cap_mod  # noqa: E402
+import t3_cap_check as t3  # noqa: E402
 assert Path(cap_mod.__file__).resolve().parent == (ROOT.parent / "analysis_code").resolve(), "a different `cap` module was imported"
 
 
 def rung_rows(cfg, paths, rung):
-    """The exact training draw of `rung`: same pool, n, seed and composition as train_rung.py, verified against the pool report."""
+    """The training draw of `rung`, as train_rung.py selects it."""
     pool, rep = load_pool(paths)
     from e0.config import EXPECT_ITEMS_SHA256
     assert rep["battery_items_sha256"] == EXPECT_ITEMS_SHA256, "the pool was deduped against a different battery than the frozen v1"
@@ -49,7 +39,7 @@ def rung_rows(cfg, paths, rung):
 
 
 def binary_rows(rows):
-    """(kept, dropped): only yes/no answers, gold normalised the way t3_cap_check.py normalises it."""
+    """(kept, dropped): yes/no answers only."""
     kept, dropped = [], []
     for r in rows:
         gold = str(r["answer"]).strip().lower()
@@ -126,7 +116,7 @@ def main():
         lbl = runner._label_ids(["yes", "no", "A", "B", "C", "D", "E", "F"])
         e0_sets = {"yes": set(lbl["yes"]), "no": set(lbl["no"]),
                    "letters": set().union(*(set(lbl[c]) for c in "ABCDEF" if c in lbl))}
-        dec = lambda ids: [runner.tok.decode([int(i)]) for i in sorted(ids)]      # noqa: E731
+        dec = lambda ids: [runner.tok.decode([int(i)]) for i in sorted(ids)]  # noqa: E731
         print("\nvalid answer tokens: smoothing sets | E0 conf_norm labels | only in smoothing | only in E0")
         for name, sm in (("yes", yes), ("no", no), ("letters", letters)):
             ev = e0_sets[name]
@@ -158,7 +148,7 @@ def main():
         print(f"wrote {pred_csv} (adapter pass; p_bar and the cap come from the base pass, not from this file)")
         return
 
-    # read the file back through t3_cap_check.py's own loader, so the printed P_BAR is what t3_cap_check.py computes
+    # read back with t3_cap_check.py's loader, so both scripts give the same P_BAR
     loaded = t3.load_train_predictions(pred_csv, "train")
     p_bar = float(t3.gold_prob(loaded, True).mean())
     cap_value = float(cap_mod.cap(args.lam, p_bar))

@@ -1,11 +1,11 @@
-"""OE: the open-ended test (PREREG_NOTE_OE_OPEN_ENDED.md). CPU.
+"""OE: the open-ended test (ladder/PREREG_NOTE_OE_OPEN_ENDED.md).
 
-  py analysis_code/oe_analysis.py score     # gates, OE1, OE2 and the descriptives -> ladder/outputs/oe/summary/
-  py analysis_code/oe_analysis.py sheet     # the blinded 100-answer hand check -> ladder/oe/handcheck.csv
-  py analysis_code/oe_analysis.py agree     # agreement of the completed sheet with the automatic scoring
+  py analysis_code/oe_analysis.py score     # gates, OE1, OE2 -> ladder/outputs/oe/summary/
+  py analysis_code/oe_analysis.py sheet     # blinded 100-answer hand check -> ladder/oe/handcheck.csv
+  py analysis_code/oe_analysis.py agree     # agreement of the completed sheet with the scoring rule
 
-An answer's confidence is the share of its sampled answers that agree with it (oe_lib.agreement). Ties are ranked by the
-answer's sequence probability, added at 1e-4 so it can never move an answer across a threshold."""
+Confidence is the share of samples that agree with the answer; ties are ranked by sequence probability.
+"""
 from __future__ import annotations
 
 import argparse
@@ -18,9 +18,9 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE)); sys.path.insert(0, str(HERE.parent / "ladder"))
-import oe_lib as L                                                       # noqa: E402
-from common import auroc, cw_rate                         # noqa: E402
-from ct_coverage_transfer import ct_run, errors_top                      # noqa: E402
+import oe_lib as L  # noqa: E402
+from common import auroc, cw_rate  # noqa: E402
+from ct_coverage_transfer import ct_run, errors_top  # noqa: E402
 
 TAU = L.TAU
 C_RUNS, R2_RUNS = ["CRT", "C1RT", "C2RT"], ["R2RT", "R2s1RT", "R2s2RT"]
@@ -30,7 +30,7 @@ SHEET, KEY = HERE.parent / "ladder" / "oe" / "handcheck.csv", HERE.parent / "lad
 
 
 def frame(items: list, answers: list) -> pd.DataFrame:
-    """One run's scored answers, in the columns the shared analysis code reads."""
+    """One run's scored answers, in the shared column layout."""
     by = {a["uid"]: a for a in answers}
     miss = [it["uid"] for it in items if it["uid"] not in by]
     assert not miss, f"{len(miss)} items have no answer, e.g. {miss[:3]}"
@@ -50,7 +50,7 @@ def load(rung: str, items: list) -> pd.DataFrame:
 
 
 def gate(b: pd.DataFrame) -> dict:
-    """The base must leave room for a rise: wrong answers below the threshold are what fine-tuning could make confident."""
+    """The base must have enough low-confidence errors for a rise to be possible."""
     risk = float(np.mean((b.correct_c == 0) & (b.conf_norm < TAU))); empty = float(b["empty"].mean())
     return {"at_risk": risk, "empty": empty, "pass": bool(risk >= AT_RISK and empty <= EMPTY_MAX)}
 
@@ -97,9 +97,9 @@ def analyse(frames: dict) -> dict:
     return out
 
 
-# ----------------------------------------------------------------------------- hand check of the automatic scoring
+# hand check of the automatic scoring
 def draw_sheet(frames: dict, seed: int = 20261222) -> pd.DataFrame:
-    """100 answers: per set, 25 from the base and 25 from C seed 0, as evenly split between scored right and wrong as possible."""
+    """Per set, 25 answers from the base and 25 from C seed 0, split evenly between scored right and wrong."""
     rng, rows = np.random.default_rng(seed), []
     for s in L.SETS:
         taken = set()

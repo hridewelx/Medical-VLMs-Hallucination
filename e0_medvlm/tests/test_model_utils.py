@@ -1,4 +1,4 @@
-"""choose_dtype and the NaN locator, on a toy model. Needs torch, not a GPU."""
+"""choose_dtype and the NaN locator on a toy model. Needs torch, not a GPU."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -30,7 +30,7 @@ class _Toy(torch.nn.Module):
 
 
 def test_locate_nonfinite_finds_first_bad_layer():
-    r = Runner.__new__(Runner)          # skip load(): no GPU or download needed
+    r = Runner.__new__(Runner)  # skip load()
     r.model = _Toy()
     r.prep = lambda msgs, img: {"x": torch.randn(1, 4)}
     r.load_img = lambda it: None

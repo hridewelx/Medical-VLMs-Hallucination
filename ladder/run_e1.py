@@ -1,12 +1,10 @@
-"""E1: run the 19 registered OM7 evaluations one after another, each in its own process (PREREG_NOTE_E1_OM7.md, section 6).
+"""E1: run the 19 registered unexposed-set evaluations, one process each (PREREG_NOTE_E1_OM7.md, section 6).
 
-  py run_e1.py                 # all runs, in the registered order (R0 and C first); finished runs are skipped
-  py run_e1.py --only R0 CRT   # a subset
-  py run_e1.py --dry-run       # print what would run
+  py run_e1.py                 # finished runs are skipped, interrupted ones resume
+  py run_e1.py --only R0 CRT
+  py run_e1.py --dry-run
 
-A run counts as finished when its predictions.csv and run_info.json exist and greedy.jsonl has all 1,225 items. An
-interrupted run resumes from its greedy.jsonl, so after a power cut the same command continues. Create a file named STOP
-in ladder/ to stop after the current run. Each run is logged to outputs/e1/<model>/e1_log.jsonl.
+A file named STOP in ladder/ stops after the current run. Log: outputs/e1/<model>/e1_log.jsonl.
 """
 import argparse
 import json

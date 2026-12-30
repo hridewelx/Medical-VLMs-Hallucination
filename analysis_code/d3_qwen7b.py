@@ -1,13 +1,6 @@
-"""D3: Qwen2.5-VL-7B in 4-bit, as registered in ladder/PREREG_NOTE_D3_QWEN7B.md.
+"""D3: apply ladder/PREREG_NOTE_D3_QWEN7B.md to the 7B runs. A rule with missing runs is "not completed".
 
-    py analysis_code/d3_qwen7b.py
-
-Run from the repository root after the runs of ladder/RUNBOOK_D3_QWEN7B.md. Outputs go to ladder/outputs/d3/.
-
-Every quantity reuses a registered function unchanged: CT from ct_coverage_transfer.ct_run, coverage matching from
-cm_coverage_match.cm_fix, the swap decomposition and the matched-coverage rate from sw_swap_decomposition. This script
-only reads the gates (note, section 4) and applies the rules D3-1 to D3-3 (section 5) and the SW1 reading (section 6).
-A rule whose runs are not all present is reported as not completed, never as passed or failed.
+    py analysis_code/d3_qwen7b.py    # from the repository root -> ladder/outputs/d3/
 """
 from __future__ import annotations
 
@@ -30,8 +23,8 @@ MODEL = "qwen25vl_7b_nf4"
 RUNS = {"R2": ["R2", "R2s1", "R2s2"], "C": ["C", "C1", "C2"]}
 TAU = 0.8
 GATES = {"format_fail_max": 0.05, "mean_conf_max": 0.90, "strict_acc_min": 0.446}
-D31_MIN = 0.05            # C minus R0, in every seed
-CT_MAE = 0.020            # CT1's error limit, over the six runs
+D31_MIN = 0.05  # C minus R0, every seed
+CT_MAE = 0.020  # over the six runs
 CM_SHARE, CM_MIN_RISE = 0.70, 0.02
 
 
@@ -40,7 +33,7 @@ class Paths(K.Paths):
     out: Path = Path("ladder/outputs/d3")
 
 
-# ----------------------------------------------------------------------------- rules
+# rules
 def gates(base: pd.DataFrame) -> dict:
     ff = float(np.mean(base.format_fail.astype(float)))
     mc = float(np.mean(base.conf_norm.astype(float)))
@@ -94,7 +87,7 @@ def d33(cm_runs: pd.DataFrame, cw_base: float) -> dict:
     return {"per_arm": per, "status": status}
 
 
-# ----------------------------------------------------------------------------- run
+# run
 def collect(P: Paths, base: pd.DataFrame):
     rows, missing = [], []
     for arm, runs in RUNS.items():

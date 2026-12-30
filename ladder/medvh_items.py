@@ -1,21 +1,12 @@
-"""Turn the MedVH multiple-choice files into items in the frozen battery's schema. CPU only.
+"""Turn the MedVH multiple-choice files into items in the battery's schema. CPU.
 
-Item fields match what e0.model.Runner.greedy_item reads: uid, image_key, question, question_type ("multi-choice"),
-options {letter: text}, gold (a letter), chance. Extra fields: task, category (from MEDVH_MAPPING.md), baseline.
+  py medvh_items.py --root data/medvh
 
-Rules (all counted, nothing mapped silently):
-  - options are parsed out of the single `choices` string, letters must run A, B, C ... without gaps;
-  - `correct_answer` must be exactly an uppercase letter that is one of the parsed options, otherwise the item
-    is dropped and counted ("answer_not_in_options", or "answer_lowercase_letter" for a lone lowercase option letter);
-  - images are resolved INSIDE the task's own folder (file names repeat across tasks); a name that matches
-    zero or several files there drops the item ("image_missing" / "image_ambiguous");
-  - image_key and uid are task-scoped.
+An item is dropped and counted if its options do not parse as A, B, C ..., its answer is not one of them, or its image is
+missing or ambiguous within the task folder.
 
-WHERE THINGS GO. The items file contains question and option text from credentialed data. It is written
-OUTSIDE the repository (default: a folder next to the MedVH root) and must never be committed. Only
-medvh_manifest.json (counts, drop reasons, hashes; no text) is written inside the repo and may be committed.
-
-  py medvh_items.py --root E:\\medical-vlm-hallucination\\data\\medvh
+DATA USE AGREEMENT: the items file holds credentialed text and is written outside the repository. Only medvh_manifest.json
+(counts and hashes) may be committed.
 """
 from __future__ import annotations
 
@@ -32,7 +23,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "e0_medvlm"))
 from e0.battery import make_prompt  # noqa: E402  (pure python, no GPU)
 
-CATEGORY = {"wrongful_image": "visual", "presence": "visual", "cli": "knowledge", "nota": "knowledge"}   # MEDVH_MAPPING.md
+CATEGORY = {"wrongful_image": "visual", "presence": "visual", "cli": "knowledge", "nota": "knowledge"}  # MEDVH_MAPPING.md
 LETTERS = "ABCDEFGH"
 
 
@@ -45,7 +36,7 @@ def task_name(stem):
 
 
 def _scan(s, pattern):
-    """Markers A, B, C ... in order, each found by `pattern` (a format string with {L}); None if invalid."""
+    """Markers A, B, C ... in order, each found by `pattern`; None if invalid."""
     marks, pos = [], 0
     for L in LETTERS:
         m = re.compile(pattern.format(L=L)).search(s, pos)
@@ -62,12 +53,9 @@ def _scan(s, pattern):
 
 
 def parse_options(s):
-    """'A: x B: y' -> {'A': 'x', 'B': 'y'}; letters must run A, B, C ... in order.
+    """'A: x B: y' -> {'A': 'x', 'B': 'y'}; letters must run A, B, C ...
 
-    v2: the release writes options as "A: text", so a marker is first required to be the letter DIRECTLY followed
-    by the punctuation (no space), tried as ':' then '.' then ')'. Only if none of those parse is the lenient
-    mixed-punctuation pattern (v1) used. Option text such as "D ." can no longer be mistaken for a marker.
-    """
+    A marker is a letter directly followed by ':', '.' or ')'; the lenient pattern is used only if none of those parse."""
     s = (s or "").strip()
     for pat in (r"(?<![A-Za-z0-9]){L}:\s*", r"(?<![A-Za-z0-9]){L}\.\s*", r"(?<![A-Za-z0-9]){L}\)\s*",
                 r"(?<![A-Za-z0-9]){L}\s*[:.)]\s*"):
@@ -78,7 +66,7 @@ def parse_options(s):
 
 
 def build_task(rows, task, baseline, img_index):
-    """-> (items, drops). img_index: {file name: [paths inside this task's folder]}"""
+    """-> (items, drops). img_index: {file name: [paths in this task's folder]}"""
     items, drops = [], collections.Counter()
     for r in rows:
         opts = parse_options(r.get("choices"))
@@ -86,8 +74,7 @@ def build_task(rows, task, baseline, img_index):
             drops["choices_unparsable"] += 1; continue
         gold = str(r.get("correct_answer", "")).strip()
         if gold not in opts:
-            # a lowercase letter is NOT folded to uppercase: other invalid answers in the release look like initials of
-            # words, so a lone "a" may not mean option A. Dropped and counted on its own line.
+            # Not folded to uppercase: a lone "a" may not mean option A.
             drops["answer_lowercase_letter" if gold.upper() in opts and gold != gold.upper() else "answer_not_in_options"] += 1
             continue
         name = Path(str(r["img_name"])).name
@@ -114,11 +101,11 @@ def main():
     root = Path(a.root).resolve()
     items_dir = Path(a.items_dir) if a.items_dir else root.parent / "medvh_items"
     target = (items_dir / "medvh_items.json").resolve()
-    if REPO == target or REPO in target.parents:      # inside the repo folder: only allowed if git ignores it
+    if REPO == target or REPO in target.parents:  # allowed only if git ignores it
         ignored = subprocess.run(["git", "-C", str(REPO), "check-ignore", "-q", str(target)]).returncode == 0
         assert ignored, (f"{target} is inside the repository and git does not ignore it. Add its folder to .gitignore "
                          "or pass --items-dir outside the repository: the file holds credentialed question text.")
-    if not (root / "multi_choices").exists():                       # the archive may extract one level down
+    if not (root / "multi_choices").exists():  # the archive may extract one level down
         found = next(root.rglob("multi_choices"), None)
         assert found is not None, f"no multi_choices folder anywhere under {root}"
         root = found.parent

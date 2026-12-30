@@ -34,12 +34,12 @@ def test_suspect_skips():
 
 def test_legacy_names_still_work_and_differ_from_the_evaluations_classes():
     yes, no, letters = legacy.build_valid_sets(FakeTok(), "ABCD")
-    assert 7 not in yes and 16 not in no and 22 not in letters        # variants the evaluation counts
+    assert 7 not in yes and 16 not in no and 22 not in letters  # variants the evaluation counts
     assert legacy.other_answers(1, yes, no, letters) == sorted(no) and legacy.other_answers(50, yes, no, letters) is None
 
 
 def test_entry_point_reexports_old_names():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))       # ladder/
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # ladder/
     import train_margin
     assert train_margin.other_answers is legacy.other_answers
     assert train_margin.build_valid_sets is legacy.build_valid_sets
@@ -50,8 +50,7 @@ def test_entry_point_reexports_old_names():
 def test_source_hash_covers_the_whole_package(tmp_path):
     import shutil
     copy = tmp_path / "ladder"
-    # source_hash reads only the entry script and m1/*.py, so copy just those. Copying all of ladder/ also copied
-    # outputs/ (adapter weights, about 26 GB by December 2026) into the temp folder on every run.
+    # source_hash reads only these files; copying all of ladder/ would copy the adapter weights too.
     copy.mkdir()
     shutil.copy2(LADDER / "train_margin.py", copy / "train_margin.py")
     shutil.copytree(LADDER / "m1", copy / "m1", ignore=shutil.ignore_patterns("__pycache__", "tests", ".pytest_cache"))

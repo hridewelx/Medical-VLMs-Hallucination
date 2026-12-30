@@ -1,7 +1,4 @@
-"""Every committed queue_*.json routes each job to the script that understands its flags. No GPU.
-
-A job without "kind" goes to run_rung.py, which rejects --cap and --margin-* (argparse), so a missing kind fails the whole
-queue at its first job. Caught here on CPU instead."""
+"""Every committed queue_*.json routes each job to a script that accepts its flags."""
 import json
 from pathlib import Path
 

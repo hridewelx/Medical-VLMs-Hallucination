@@ -1,23 +1,9 @@
-"""Per-arm summaries for the five arms, plus the composition/scale per-run table.
-
-The five arms are R1, S1000, S500, R2 and C. R1, S1000 and S500 have three seeds, R2 and C have
-five since the seeds 3-4 extension. `arms_seed_summary.csv` reports, for every arm, the seed-0 value
-and the arm mean with a training-seed t-interval at the arm's own df (n_runs - 1) and its lower
-bound, so a cell can never be mistaken for the other. `arms_table.csv`
-is the per-run constrained-instrument table for the six composition/scale runs, with the confident-
-wrong rate split by error type and by eval source.
-
-Two derived tables:
-
-  - `dose_response.csv`: per-arm mean and per-run OLS of AUROC difference on log(T_nll).
-  - `arm_composition.csv`: realised training composition from `train.json` plus eval-side covariates,
-    as seed-0 and three-seed mean with t-intervals.
-
-These runs are reported separately from the ten-run ladder in `primary_table.csv`.
+"""Per-arm summaries of R1, S1000, S500, R2 and C.
 
   python arms_table.py --config configs/ladder_all.json
 
-CPU only; nothing is re-run.
+Writes arms_table.csv (per run), arms_seed_summary.csv (seed 0 and arm mean with a seed t-interval), dose_response.csv
+(AUROC difference on log T) and arm_composition.csv.
 """
 import json
 import sys
@@ -31,7 +17,7 @@ from config import add_import_paths, setup
 from metrics_primary import confident_wrong
 from primary_table import row_from_run
 
-# Reporting order: the five arms, smallest single-factor contrast first (work order 1.3).
+# Reporting order
 ARM_ORDER = ["R1", "S1000", "S500", "R2", "C"]
 ARMS = {
     "R1": ["R1", "R1s1", "R1s2"],
@@ -40,13 +26,13 @@ ARMS = {
     "R2": ["R2", "R2s1", "R2s2", "R2s3", "R2s4"],
     "C": ["C", "C1", "C2", "C3", "C4"],
 }
-# The six composition/scale runs get one row each in `arms_table.csv`.
+# One row each in arms_table.csv.
 PER_RUN = ["S500", "S500s1", "S500s2", "S1000", "S1000s1", "S1000s2"]
 
-# Two-sided 95% Student-t, keyed on df = n_runs - 1. Seeds 3 and 4 widened the arms to five runs (df=4).
+# two-sided 95% Student t by df
 T95 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776}
 
-# Endpoints carried into the seed summary. `*_lo` is the lower t-bound (1.3 needs it).
+# Endpoints in the seed summary; `*_lo` is the lower t-bound.
 SUMMARY_METRICS = ["cw08", "cw08_scaled", "cw08_slake", "cw08_vqarad", "cw_false_yes",
                    "cw_false_no", "conf", "acc", "auroc", "auroc_diff", "acc_diff",
                    "risk50", "risk70", "risk90", "T_nll"]
@@ -125,7 +111,7 @@ def build(paths):
                                            d.correct_c.values[m].astype(int), 0.8)
             rows[name] = row
 
-    # 1.6: one row per composition/scale run, with the confident-wrong split.
+    # one row per composition/scale run
     per = pd.DataFrame([rows[n] for n in PER_RUN])
     per.insert(1, "arm", ["S500" if n.startswith("S500") else "S1000" for n in PER_RUN])
     per.insert(2, "seed", [0 if n == arm else int(n[len(arm) + 1:])
@@ -133,7 +119,7 @@ def build(paths):
     num = [c for c in per.columns if c not in ("rung", "arm", "seed", "n", "false_yes", "false_no")]
     per[num] = per[num].astype(float).round(6)
 
-    # 1.1 / 1.3 / 1.5 / 1.6: seed-0 and arm-mean blocks for every arm.
+    # seed-0 and arm-mean blocks for every arm
     summary = []
     for arm in ARM_ORDER:
         g = pd.DataFrame([rows[n] for n in ARMS[arm]])
@@ -141,7 +127,7 @@ def build(paths):
         summary.append(_stat_block(arm, "arm_mean", ",".join(ARMS[arm]), g, SUMMARY_METRICS))
     summ = pd.DataFrame(summary)
 
-    # 1.4: dose-response on log(T_nll), descriptive only.
+    # dose-response on log(T_nll), descriptive only
     am = summ[summ.stat == "arm_mean"].set_index("arm").loc[ARM_ORDER]
     slope_a, int_a, r2_a = _ols(np.log(am["T_nll_mean"].values.astype(float)),
                                 am["auroc_diff_mean"].values.astype(float))
@@ -163,7 +149,7 @@ def build(paths):
          "note": "robustness check; three runs per arm are not independent"},
     ])
 
-    # 1.7: realised training composition plus eval-side covariates, per arm.
+    # training composition and eval-side covariates, per arm
     comp_rows = []
     for arm in ARM_ORDER:
         train, evals = [], []

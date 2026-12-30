@@ -5,7 +5,7 @@ from m1.tests.fakes import LETTER_A, NO, YES, FakeTok, space
 
 
 def repo_label_ids(tok, labels):
-    """Verbatim copy of e0_medvlm/e0/model.py Runner._label_ids (self.tok -> tok)."""
+    """Copy of Runner._label_ids (e0_medvlm/e0/model.py)."""
     out = {}
     for lab in labels:
         ids = set()
@@ -37,7 +37,7 @@ def test_build_answer_space_fails_loudly():
     with pytest.raises(ValueError, match="no token id"):
         C.build_answer_space(NoYes())
     with pytest.raises(ValueError, match="belongs to both"):
-        C.build_answer_space(FakeTok(), "Aa")          # labels "A" and "a" would share their token ids
+        C.build_answer_space(FakeTok(), "Aa")  # "A" and "a" would share ids
 
 
 def test_space_lookups():

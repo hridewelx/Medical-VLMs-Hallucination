@@ -1,10 +1,5 @@
-"""Offline CPU tests for fc_gradients.py on the tiny random Qwen2.5-VL (tiny_qwen.py). No GPU, no download, no real result.
-
-The forecast is only as good as its units, so these check them against the code the runs actually use:
-- a training unit's w * softplus(-d) equals the HF training loss, and its gradient equals the loss gradient at B = 0;
-- d and a battery unit's value change, to first order, by <gradient, step> when B moves (the linearisation);
-- a battery unit reads the same masses as E0's instrument (answer-token sets and first-step logits);
-- the count sketch keeps inner products, the preconditioner is well formed, and packing is near lossless.
+"""CPU tests for fc_gradients.py on the tiny model: units match the training loss and E0's instrument, gradients hold to
+first order, and sketches keep inner products.
 """
 from types import SimpleNamespace
 
@@ -13,7 +8,7 @@ import pytest
 import torch
 from PIL import Image
 
-from src.common import build_inputs, seed_everything      # conftest.py puts pilot/ on sys.path
+from src.common import build_inputs, seed_everything  # conftest.py puts pilot/ on sys.path
 from src.cli import wrap_lora
 import fc_gradients as FG
 from tiny_qwen import make_tiny
@@ -62,7 +57,7 @@ def test_training_unit_is_the_training_loss(tiny, answer):
 
 
 def first_order_check(value_fn, params):
-    """value(eps V) - value(0) against eps <grad, V>, at two step sizes: the error must shrink like eps^2."""
+    """value(eps V) - value(0) against eps <grad, V>: the error must shrink like eps^2."""
     v0, g = value_fn()
     gen = torch.Generator().manual_seed(1)
     vecs = [torch.randn(p.shape, generator=gen) for _, p in params]
@@ -75,9 +70,9 @@ def first_order_check(value_fn, params):
                 v1, _ = value_fn(grad=False)
             errs.append(abs((v1 - v0) - eps * lin))
     finally:
-        set_b(params, vecs, 0.0)                          # never leave B perturbed for the next test
-    assert errs[-1] <= 0.1 * abs(1e-3 * lin)              # first order holds at a small step
-    assert errs[2] < 0.5 * errs[1] < 0.25 * errs[0]       # and the remainder shrinks like eps^2
+        set_b(params, vecs, 0.0)  # restore B
+    assert errs[-1] <= 0.1 * abs(1e-3 * lin)  # first order holds at a small step
+    assert errs[2] < 0.5 * errs[1] < 0.25 * errs[0]  # the remainder shrinks like eps^2
 
 
 def test_training_unit_linearises(tiny):
@@ -104,7 +99,7 @@ def test_battery_unit_reads_the_instrument(tiny, it):
     lbl = FG.label_ids(proc.tokenizer)
     enc = FG.eval_inputs(proc, it, IMG)
     v, chosen = FG.eval_value(model, enc, it, lbl)
-    with torch.no_grad():                                     # E0's path: the first generated step's logits
+    with torch.no_grad():  # E0's path: the first generated step
         out = model.generate(**enc, max_new_tokens=1, do_sample=False, output_logits=True, return_dict_in_generate=True)
     lp0 = torch.log_softmax(out.logits[0][0].float(), -1)
     labels = ["yes", "no"] if it["question_type"] == "binary" else sorted(it["options"])
@@ -170,8 +165,7 @@ def test_pack_roundtrip():
 
 
 def test_sketched_chain_matches_exact_frozen_feature_training(tiny, tmp_path):
-    """Units sketched, packed, saved and reloaded as the driver does give the same forecast as frozen-feature training
-    run with the exact gradient vectors (the tiny model has far fewer B-parameters than sketch buckets)."""
+    """Units sketched, saved and reloaded give the same forecast as training with the exact gradients."""
     import sys
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "analysis_code"))
@@ -206,8 +200,7 @@ def test_sketched_chain_matches_exact_frozen_feature_training(tiny, tmp_path):
     sim = F.simulate(K["Ktt"], K["d0"], K["w"], sched, Kraw=K["Kraw"], Ket=K["Ket"], ref_norm2=pre["ref_norm2"])
     Kx = (G @ (P[:, None] * G.T), G @ G.T, H @ (P[:, None] * G.T))
     ex = F.simulate(Kx[0], np.array(d0), np.array(w), sched, Kraw=Kx[1], Ket=Kx[2], ref_norm2=pre["ref_norm2"])
-    # plumbing errors (ids, scales, order, packing) would be gross; what remains is sketch noise, which cancellation
-    # inside one eval unit's sum can magnify relative to that unit, so both checks are scaled to the whole quantity
+    # What remains is sketch noise, so both checks are scaled to the whole quantity.
     np.testing.assert_allclose(K["Ket"], Kx[2], atol=0.01 * np.abs(Kx[2]).max())
     np.testing.assert_allclose(sim["delta"], ex["delta"], atol=0.03 * np.abs(ex["delta"]).max())
     np.testing.assert_allclose(sim["epoch_loss"], ex["epoch_loss"], rtol=0.01)

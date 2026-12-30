@@ -1,10 +1,4 @@
-"""Shared helpers for the no-training analyses (steps 0 and A).
-
-Column names come from the header of ladder/outputs/ladder/qwen25vl_3b/R2/eval/predictions.csv:
-uid, image_key, question_type (binary | multi-choice), subtype (anatomy | symptom | measurement | radiology),
-gold, pred_c (constrained prediction), conf_norm (constrained confidence), correct_c, valid_mass, chance, ...
-Run from the repository root so the default paths resolve, or pass --root / --base.
-"""
+"""Shared helpers: loading predictions.csv, metrics, image-clustered bootstrap. Run from the repository root."""
 from __future__ import annotations
 
 import argparse
@@ -20,13 +14,13 @@ RUN_ROOT = Path("ladder/outputs/ladder/qwen25vl_3b")
 E0_BASE = Path("e0_medvlm/outputs/e0/qwen25vl_3b/predictions.csv")
 REQUIRED = ["uid", "image_key", "question_type", "subtype", "gold", "pred_c", "conf_norm", "correct_c"]
 CLIP = 1e-6
-# paper arm name -> run-directory name (Table 13 of the draft uses the directory names)
+# paper arm name -> run folder
 ARM_DIRS = {"B500": "RADB500", "C500": "RADC500"}
 
 
-# ----------------------------------------------------------------------------- paths and loading
+# paths and loading
 def run_name(arm: str, seed: int = 0) -> str:
-    """Seed 0 uses the plain name. Seeds 1 and 2 add 's1' or 's2', except the control (C, C1, C2)."""
+    """Seeds add a suffix (R2s1), except the control (C, C1, C2)."""
     arm = ARM_DIRS.get(arm, arm)
     if seed == 0:
         return arm
@@ -64,7 +58,7 @@ def load_arm(arm: str, seed: int = 0, root: Path = RUN_ROOT, base: Path | None =
 
 
 def paired(base: pd.DataFrame, ft: pd.DataFrame) -> pd.DataFrame:
-    """Merge two runs on uid. Columns get suffixes _b (base) and _f (fine-tuned)."""
+    """Merge two runs on uid; suffixes _b (base) and _f (fine-tuned)."""
     keep = ["uid", "image_key", "question_type", "subtype", "gold", "pred_c", "conf_norm", "correct_c"]
     m = base[keep].merge(ft[keep], on="uid", suffixes=("_b", "_f"))
     if len(m) != len(base) or len(m) != len(ft):
@@ -79,9 +73,9 @@ def paired(base: pd.DataFrame, ft: pd.DataFrame) -> pd.DataFrame:
                            "subtype_b", "subtype_f", "gold_b", "gold_f"])
 
 
-# ----------------------------------------------------------------------------- binary items, signed log-odds
+# binary items, signed log-odds
 def p_yes(pred_c, conf_norm) -> np.ndarray:
-    """P(yes) for binary items. conf_norm is the larger of two valid-token probabilities, so this is exact."""
+    """P(yes) for binary items; exact, because only two answers are valid."""
     pred = np.asarray(pd.Series(pred_c).astype(str).str.strip().str.lower())
     conf = np.asarray(conf_norm, dtype=float)
     return np.where(pred == "yes", conf, 1.0 - conf)
@@ -96,7 +90,7 @@ def binary_mask(df, suffix: str = "") -> np.ndarray:
     return (df["question_type"].eq("binary") & gold.isin(["yes", "no"])).to_numpy()
 
 
-# ----------------------------------------------------------------------------- metrics
+# metrics
 def cw_rate(conf, correct, tau: float = 0.8) -> float:
     conf, correct = np.asarray(conf, float), np.asarray(correct, int)
     return float(np.mean((conf >= tau) & (correct == 0)))
@@ -114,7 +108,7 @@ def ece(conf, correct, bins: int = 10) -> float:
 
 
 def auroc(conf, correct) -> float:
-    """Rank-based AUROC of confidence for predicting correctness. Ties get average ranks."""
+    """AUROC of confidence for correctness, average ranks for ties."""
     conf, correct = np.asarray(conf, float), np.asarray(correct, int)
     n_pos, n_neg = int(correct.sum()), int((1 - correct).sum())
     if n_pos == 0 or n_neg == 0:
@@ -124,7 +118,7 @@ def auroc(conf, correct) -> float:
 
 
 def risk_coverage(conf, correct, coverages=None, n_shuffles: int = 100, seed: int = 0):
-    """Return (coverages, risk at each coverage, AURC). Ties in confidence are broken at random and averaged."""
+    """(coverages, risk at each coverage, AURC), averaged over random tie-breaks."""
     conf, correct = np.asarray(conf, float), np.asarray(correct, int)
     n = len(conf)
     coverages = np.linspace(0.1, 1.0, 10) if coverages is None else np.asarray(coverages, float)
@@ -146,9 +140,7 @@ def apply_temperature(conf, T: float) -> np.ndarray:
 
 
 def fit_temperature(conf, correct, lo: float = 0.05, hi: float = 50.0) -> float:
-    """Single logit temperature on the confidence of the predicted answer, fitted by NLL.
-    This reimplements the idea of the committed temperature table. Expect close but not identical values,
-    because the committed fits are cross-fitted over 100 image splits."""
+    """One logit temperature fitted by NLL on the full sample (the committed table is cross-fitted, so close, not equal)."""
     conf, correct = np.asarray(conf, float), np.asarray(correct, float)
     z = logit(np.clip(conf, CLIP, 1 - CLIP))
 
@@ -160,10 +152,10 @@ def fit_temperature(conf, correct, lo: float = 0.05, hi: float = 50.0) -> float:
     return float(np.exp(res.x))
 
 
-# ----------------------------------------------------------------------------- image-clustered bootstrap
+# image-clustered bootstrap
 def cluster_bootstrap(df: pd.DataFrame, stat, n_boot: int = 1000, seed: int = 0, level: float = 0.95,
                       col: str = "image_key"):
-    """stat(df) -> float or 1-D array. Returns (point, lo, hi), each with the same shape as the statistic."""
+    """stat(df) -> float or 1-D array. Returns (point, lo, hi)."""
     groups = [np.asarray(ix) for ix in df.groupby(col).indices.values()]
     rng = np.random.default_rng(seed)
     point = np.asarray(stat(df), float)
@@ -179,7 +171,7 @@ def cluster_bootstrap(df: pd.DataFrame, stat, n_boot: int = 1000, seed: int = 0,
 
 
 def t_interval(values, level: float = 0.95):
-    """Mean and t-interval over seeds (df = n - 1)."""
+    """Mean and t-interval over seeds."""
     from scipy.stats import t
 
     v = np.asarray(values, float)
@@ -191,7 +183,7 @@ def t_interval(values, level: float = 0.95):
     return float(m), float(m - h), float(m + h)
 
 
-# ----------------------------------------------------------------------------- CLI helpers
+# CLI helpers
 def add_common_args(ap: argparse.ArgumentParser, arms_default=None):
     ap.add_argument("--root", default=str(RUN_ROOT), help="folder holding one directory per run")
     ap.add_argument("--base", default=None, help="base-model predictions.csv if it is not under --root/R0")
@@ -204,7 +196,7 @@ def add_common_args(ap: argparse.ArgumentParser, arms_default=None):
 
 
 def existing_runs(arms, seeds, root, base=None):
-    """Yield (arm, seed, dataframe) for the runs that exist. Prints the ones that do not."""
+    """Yield (arm, seed, dataframe) for runs that exist; print the missing ones."""
     for arm in arms:
         for s in seeds:
             try:

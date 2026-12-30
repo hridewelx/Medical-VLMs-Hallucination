@@ -1,4 +1,4 @@
-"""E1M: the queue, the refusal to read partial results, the gate, and the published 3B numbers reproduced by the same code."""
+"""E1M: queue, refusal of partial results, gate, and the published 3B numbers reproduced by the same code."""
 import sys
 from pathlib import Path
 

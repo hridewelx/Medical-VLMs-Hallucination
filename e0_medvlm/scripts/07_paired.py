@@ -1,4 +1,4 @@
-"""Stage 7: base vs medical model on the same battery. Needs both runs' predictions.csv."""
+"""Stage 7: base vs medical model on the same battery. Needs both predictions.csv."""
 import _bootstrap  # noqa: F401
 from e0.cli import setup
 from e0.paired import compare

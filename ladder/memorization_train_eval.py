@@ -1,25 +1,9 @@
-"""Evaluate ANY rung's adapter on the memorisation items, per split. GPU.
+"""Evaluate any rung's adapter on the memorization items, for the T3-0 cap check. GPU.
 
-memorization_r2.py's eval step only knows R0 and R2RT. T3-0 needs the DIST500 (lambda = 1) training-item
-predictions, and the p_bar that make_t_configs.py consumes comes from those rows. This script is that
-generalisation: it reuses the same items.csv, the same e0_config, the same greedy pass and the same output
-directory, and writes predictions_<tag>.csv next to the existing files without touching them.
-
-  py memorization_train_eval.py --config configs/ladder_all.json --rung DIST500 --split train
   py memorization_train_eval.py --config configs/ladder_all.json --rung DIST500 --split train --adapter-off
-  py memorization_train_eval.py --config configs/ladder_all.json --rung R2RT --split heldout --tag R2RT_ho
+  py memorization_train_eval.py --config configs/ladder_all.json --rung DIST500 --split train
 
---adapter-off evaluates the stock model under the same items (no adapter): that is the p_base pass for the
-cap check. It is not redundant with the committed R0 run: R0 was produced by memorization_r2.py eval, and
-running both is the cheapest check that this script reproduces the existing numbers before trusting the new
-DIST500 rows. Expect predictions_R0.csv and the --adapter-off output to agree item-for-item.
-
-Order of work:
-  1. py memorization_train_eval.py --config configs/ladder_all.json --rung DIST500 --split train --adapter-off
-  2. py memorization_train_eval.py --config configs/ladder_all.json --rung DIST500 --split train
-  3. py t3_cap_check.py --base .../predictions_DIST500_train_base.csv --plain .../predictions_R2RT.csv \
-         --anchored .../predictions_DIST500_train.csv --lam 1.0
-  4. py make_t_configs.py --p-bar <the P_BAR line>   (regenerates configs and queue_T4.json)
+--adapter-off gives the base pass, which must match predictions_R0.csv item for item. Feed the outputs to t3_cap_check.py.
 """
 from __future__ import annotations
 

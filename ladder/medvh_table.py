@@ -1,30 +1,11 @@
-"""MedVH aggregation and the pre-registered H3 tests (PREREG_R3_R4.md, addendum 2026-11-14). CPU only.
+"""MedVH aggregates and the pre-registered H3 tests (PREREG_R3_R4.md, addendum 2026-11-14). CPU.
 
-Reads the per-item results that eval_medvh.py wrote next to the items (never in the repo) and writes AGGREGATE
-tables only into ladder/outputs/medvh/ (no question text, no answer letters):
-  medvh_runs.csv    run x category x tau: accuracy, chance, ECE, cw@tau, rise over R0, transplant decomposition
-  medvh_arms.csv    arm x category x tau: seed means and seed t-intervals
-  medvh_tasks.csv   rung x task: accuracy, chance, mean confidence, cw@0.8, mean valid-letter mass (descriptive)
-  medvh_h3.json     the H3a / H3b results and the Holm step
+  py medvh_table.py --items-dir data/medvh_items    # -> outputs/medvh/, aggregates only
 
-Definitions (all fixed by the addendum):
-  items      non-baseline only; visual = wrongful_image + presence, knowledge = nota + cli
-  cw@tau     mean(correct_c == 0 and conf_norm >= tau); tau = 0.8 is the endpoint, 0.7 and 0.9 are sensitivity
-  rise       cw@0.8(run) - cw@0.8(R0), per category
-  inflation  the confidence-transplant decomposition of ladder/transplant_decomp.py computed inside the category
-             with R0 as base: total = conf_inflation + acc_loss, share = conf_inflation / total
-             (NOT a difference of mean confidences on wrong answers)
-  H3a        Spearman rho across the 24 adapter runs between the battery's change in ECE vs R0 (transplant_runs.csv)
-             and the MedVH rise, per category; supported only if rho(knowledge) - rho(visual) > 0 with a
-             run-resampled bootstrap 95% interval excluding zero
-  H3b        (RADC500 - RADB500) in rise, per category, paired by seed, seed t-interval (df = 2); supported only if
-             the visual interval excludes zero and the knowledge interval does not
-  Holm       NOT specified as p-values in the addendum. Implemented as: p(H3a) = two-sided bootstrap p of the
-             difference of correlations; p(H3b) = two-sided paired t-test p of the VISUAL difference (the necessary
-             condition of the claim). A claim counts as supported only if its interval rule holds AND its
-             Holm-adjusted p < 0.05. Commit a dated clarification of this choice before running.
-
-  py medvh_table.py --items-dir E:\\medical-vlm-hallucination\\data\\medvh_items
+Non-baseline items; visual = wrongful_image + presence, knowledge = nota + cli. Rise = cw@0.8 minus R0's, per category.
+H3a: Spearman of battery ECE change with the MedVH rise over 24 runs, knowledge minus visual, run bootstrap.
+H3b: RADC500 minus RADB500 in rise, paired by seed; the visual interval must exclude zero and the knowledge one must not.
+A claim is supported only if its interval rule holds and its Holm-adjusted p is below 0.05.
 """
 from __future__ import annotations
 
@@ -50,7 +31,7 @@ ADAPTERS = ["R2RT", "R2s1RT", "R2s2RT", "CRT", "C1RT", "C2RT", "R3", "R3s1", "R3
             "LRA500", "LRA500s1", "LRA500s2", "LRB500", "LRB500s1", "LRB500s2"]
 
 
-# ---------------------------------------------------------------- pure helpers
+# pure helpers
 def canonical(rung):
     return RUNMAP.get(rung, rung)
 
@@ -82,12 +63,12 @@ def spearman(x, y):
 
 
 def p_t_df2(t):
-    """Two-sided p-value of a t statistic with 2 degrees of freedom (closed form)."""
+    """Two-sided p of a t statistic with df = 2 (closed form)."""
     return float(1.0 - abs(t) / np.sqrt(2.0 + t * t))
 
 
 def holm(ps):
-    """Holm step-down adjusted p-values, returned in the input order."""
+    """Holm-adjusted p-values, in the input order."""
     order = np.argsort(ps)
     adj, run = np.empty(len(ps)), 0.0
     for k, i in enumerate(order):
@@ -96,7 +77,7 @@ def holm(ps):
     return [float(x) for x in adj]
 
 
-# ---------------------------------------------------------------- data
+# data
 def read_preds(path):
     with open(path, newline="", encoding="utf-8") as f:
         return {r["uid"]: r for r in csv.DictReader(f)}
@@ -136,7 +117,7 @@ def main():
     for r in ADAPTERS:
         R[r] = arrays(r)
 
-    # per-category image clusters and one shared bootstrap weight matrix per category (same images for R0 and run)
+    # per-category image clusters, with the same bootstrap weights for R0 and the run
     cl = {}
     for c, m in mask.items():
         keys = sorted(set(img[m])); kid = {k: i for i, k in enumerate(keys)}
@@ -144,7 +125,7 @@ def main():
         W = np.random.default_rng(0).multinomial(len(keys), np.full(len(keys), 1.0 / len(keys)), size=a.reps)
         cl[c] = (idx, len(keys), W)
 
-    # battery change in ECE per run (for H3a)
+    # battery ECE change per run (H3a)
     d_ece = {}
     for r in csv.DictReader(open(a.runs_csv)):
         if float(r["tau"]) == 0.8:
@@ -207,7 +188,7 @@ def main():
                                       cw08=float(np.mean((corr[m] == 0) & (conf[m] >= 0.8))), mean_valid_mass=float(vm[m].mean())))
     write(out / "medvh_tasks.csv", tasks)
 
-    # ---------------- H3a
+    # H3a
     rise08 = {c: {r["rung"]: r["rise"] for r in rows if r["category"] == c and r["tau"] == 0.8} for c in CATS}
     xs = np.array([d_ece[canonical(r)] for r in ADAPTERS])
     ys = {c: np.array([rise08[c][r] for r in ADAPTERS]) for c in CATS}
@@ -224,7 +205,7 @@ def main():
     p_a = float(min(1.0, 2 * min((boots <= 0).mean(), (boots >= 0).mean()) + 1.0 / (len(boots) + 1)))
     h3a_rule = bool(diff > 0 and h3a_lo > 0)
 
-    # ---------------- H3b
+    # H3b
     d_b = {c: [] for c in CATS}
     for s in (0, 1, 2):
         suf = "" if s == 0 else f"s{s}"

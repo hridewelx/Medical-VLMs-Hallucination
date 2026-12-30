@@ -1,11 +1,7 @@
-"""A6: the confidence-transplant decomposition as an exact identity, with an order-free split.
+"""A6: split the rise in H = P(confident and wrong) = e * q into accuracy and confidence, free of order.
 
-H = P(confident and wrong) = e * q, with e the error rate and q = P(confident | wrong).
-  accuracy-first : acc = q0 (e1-e0),            conf = e1 (q1-q0)
-  confidence-first: conf = e0 (q1-q0),          acc = q1 (e1-e0)
-  order-free     : acc = (q0+q1)/2 (e1-e0),     conf = (e0+e1)/2 (q1-q0)   <- average of the two orders
-The script asserts sym_acc + sym_conf == H1 - H0 and reports the resolving power:
-how much accuracy loss it would take to produce the observed rise through the accuracy channel alone (total / q0).
+e is the error rate and q = P(confident | wrong). The split averages the two orders:
+    acc = (q0 + q1) / 2 * (e1 - e0),  conf = (e0 + e1) / 2 * (q1 - q0)
 
     python a6_decomposition.py --arms R2 C DIST500 --seeds 0 1 2 --out out/a6
 """

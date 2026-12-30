@@ -1,13 +1,8 @@
-"""Did a retrained adapter reproduce the committed one? CPU only, no evaluation needed.
+"""Does a retrained adapter's train.json match the original (data, schedule, losses)? CPU.
 
-For each pair (retrain, original) compare the two train.json files: same data (first ids, composition, pool hash),
-same schedule (n_train, epochs, optimizer steps) and the same recorded losses (first and last epoch, 4 decimals).
-Training here is deterministic: R2RT reproduced R2's battery metrics to every printed digit, so equal losses
-are a strong fingerprint that the weights are the same. A FAIL means the retrain is only a replicate and must be
-reported as one.
+  py check_retrain.py [--model-dir outputs/ladder/qwen25vl_3b]
 
-  py check_retrain.py
-  py check_retrain.py --model-dir outputs/ladder/qwen25vl_3b
+Training is deterministic, so equal losses mean equal weights. A FAIL is only a replicate.
 """
 import argparse
 import json

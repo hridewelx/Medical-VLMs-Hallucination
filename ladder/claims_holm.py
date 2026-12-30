@@ -1,19 +1,10 @@
-"""Holm correction over the fixed family of pre-registered tests. CPU only.
-
-Family (defined in the prereg clarification, committed BEFORE this script is run):
-  paired by seed, two-sided paired t-test with 2 degrees of freedom (3 seeds), on cw@0.8:
-    F1  H2 raw        RADC500 - RADB500
-    F2  H2 scaled     RADC500 - RADB500   (cross-fitted temperature-scaled cw@0.8)
-    F3  distill raw   DIST500 - R2
-    F4  distill scaled DIST500 - R2
-    F5  LR low        LRA500 - R2
-    F6  LR high       LRB500 - R2
-  plus the two p-values already written by medvh_table.py:
-    F7  H3a (bootstrap p), F8  H3b (visual-category paired t p)
-The verdict column applies each addendum's own prediction. F4 is an equivalence-style prediction ("indistinguishable
-after scaling"): it is judged on the unadjusted interval crossing zero, not on a p-value, and is listed for completeness.
+"""Holm correction over the seven pre-registered tests (PREREG_R3_R4.md). CPU.
 
   py claims_holm.py
+
+Paired t-tests over three seeds on cw@0.8: F1 H2 raw, F2 H2 scaled, F3 distillation raw, F5 low and F6 high learning rate.
+F7 (H3a) and F8 (H3b) come from medvh_table.py. F4 (distillation scaled) predicts equivalence, so it is judged on its
+interval and sits outside the family.
 """
 from __future__ import annotations
 
@@ -75,7 +66,7 @@ def main():
     rows.append(dict(claim="F8 H3b (visual, RADC500 - RADB500)", mean=vis["mean"], lo=vis["lo"], hi=vis["hi"], p=h3["H3b"]["p"],
                      rule=h3["H3b"]["interval_rule_met"]))
 
-    family = [i for i, r in enumerate(rows) if not r["claim"].startswith("F4")]   # F4 is equivalence-style, not in the Holm family
+    family = [i for i, r in enumerate(rows) if not r["claim"].startswith("F4")]  # F4 is outside the family
     adj = holm([rows[i]["p"] for i in family])
     for i, ap_ in zip(family, adj):
         rows[i]["p_holm"] = ap_

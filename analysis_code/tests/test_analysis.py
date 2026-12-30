@@ -11,7 +11,7 @@ from scipy.special import expit, logit
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
-sys.path.insert(0, str(ROOT.parent / "ladder")) # canonical train_margin.py and m1/ live here
+sys.path.insert(0, str(ROOT.parent / "ladder"))  # train_margin.py and m1/ live here
 
 import common as C  # noqa: E402
 from a2_update_norm import lora_update_norm  # noqa: E402
@@ -42,7 +42,7 @@ def test_auroc_matches_sklearn():
 def test_temperature_recovers_known_factor():
     rng = np.random.default_rng(1)
     p_true = expit(rng.normal(0.8, 1.5, 30000))
-    conf = expit(2.0 * logit(p_true))        # over-confident by a factor 2
+    conf = expit(2.0 * logit(p_true))  # over-confident by a factor of 2
     corr = (rng.random(30000) < p_true).astype(int)
     assert abs(C.fit_temperature(conf, corr) - 2.0) < 0.1
 
@@ -59,7 +59,7 @@ def test_decomposition_identity_and_orders():
 
 
 def test_worked_example_from_the_plan():
-    # R2 seed 0: e0 .338, e1 .344, H0 .040, H1 .109 -> q0 .1183, q1 .3169 ; accuracy .0013, confidence .0677
+    # q0 = .1183, q1 = .3169
     e0, e1, h0, h1 = 0.338, 0.344, 0.040, 0.109
     q0, q1 = h0 / e0, h1 / e1
     assert abs(0.5 * (q0 + q1) * (e1 - e0) - 0.0013) < 1e-4
@@ -74,7 +74,7 @@ def test_cap_formula_and_inverse():
 
 
 def test_cap_is_the_minimiser():
-    # numeric check of p* = (onehot + lam p_base) / (1 + lam) on a 4-way distribution
+    # numeric check of the cap formula
     from scipy.optimize import minimize
     p_base = np.array([0.5, 0.3, 0.15, 0.05]); lam = 1.5; gold = 0
     def loss(z):
@@ -172,7 +172,7 @@ def test_a1(fake):
     out, so = run("a1_scale_vs_prior.py", tmp, root, "--n-boot", "50")
     df = pd.read_csv(out / "a1_scale_vs_prior.csv")
     r2 = df[df.arm == "R2"].k.mean(); c = df[df.arm == "C"].k.mean()
-    assert 1.4 < r2 < 2.2 and c > r2          # planted k are 1.8 and 3.0 (noise attenuates a little)
+    assert 1.4 < r2 < 2.2 and c > r2  # planted k: 1.8 and 3.0
     assert (out / "a1_scale_vs_prior.png").exists()
 
 
@@ -232,15 +232,15 @@ def test_recalibration_floor_identity_and_pure_rescaling():
     rng = np.random.default_rng(7)
     n = 3000
     cb = np.round(rng.random(n), 3); yb = (rng.random(n) < cb).astype(int)
-    # pure rescaling: same answers, strictly monotone map of the confidences
+    # same answers, monotone map
     cf = expit(3.0 * logit(np.clip(cb, 1e-4, 1 - 1e-4)))
     r = split(cb, yb, cf, yb, 0.8)
     assert abs(r["not_removable"]) < 1e-12 and abs(r["removable"] - r["total"]) < 1e-12
-    # general case: identity holds exactly even with ties and different answers
+    # ties and different answers
     cf2 = np.round(np.clip(cb + rng.normal(0.1, 0.1, n), 0, 1), 1); yf = (rng.random(n) < 0.62).astype(int)
     r2 = split(cb, yb, cf2, yf, 0.8)
     assert abs(r2["removable"] + r2["not_removable"] - r2["total"]) < 1e-12
-    # expected errors with ties: three items tied, one wrong, take 2 -> 2/3 error expected
+    # three tied, one wrong, take 2 -> 2/3 error
     assert abs(expected_errors_top_k([0.9, 0.9, 0.9, 0.5], [1, 0, 0, 1], 2) - 2 / 3) < 1e-12
 
 

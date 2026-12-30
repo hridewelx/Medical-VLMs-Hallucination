@@ -1,4 +1,4 @@
-"""cons_item draws n_samples separate samples, with different seeds, using real transformers sampling on a tiny random model."""
+"""cons_item draws separate samples with different seeds (tiny random model)."""
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))

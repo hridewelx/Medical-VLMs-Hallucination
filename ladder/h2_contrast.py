@@ -1,26 +1,10 @@
-"""H2 contrast, exactly as fixed in the prereg addendum of 2026-11-11. CPU only.
+"""The pre-registered H2 contrast: RADC500 (concentrated) minus RADB500 (stratified) in cw@0.8, paired by seed. CPU.
 
-  RADC500 (concentrated, one cell)  minus  RADB500 (stratified, ~10 cells)  in cw@0.8,
-  paired by seed (draw seed = training seed), N = 500, 63 optimizer steps, SLAKE only.
+  py h2_contrast.py [--reps 2000]
 
-Reported:
-  - per seed: both cw@0.8 values, their difference, and an image-bootstrap 95% interval of that
-    difference (both runs are scored on the same battery items, so the bootstrap is paired);
-  - across seeds: mean difference and the seed t-interval (df = n_seeds - 1). That t-interval is the
-    DECISION interval in the prereg; the bootstrap is reported alongside;
-  - the same contrast on the cross-fitted temperature-scaled cw@0.8 (cw08_scaled in
-    temperature_xfit_table.csv), if that table has the six RAD runs. "Persists under temperature scaling"
-    is operationalised here as: the scaled mean difference has the same sign and its seed interval
-    excludes zero. (That operationalisation is new wording, fixed before seeds 1 and 2 were seen.);
-  - accuracy and ECE differences, and a narrowness table (effective cells vs cw@0.8) with S500 as the
-    natural-draw midpoint.
-
-Decision lines use the proposal's own thresholds (Table 2): prediction = mean >= +0.03 with the interval
-above zero; kill = |mean| < 0.01 with the interval crossing zero; an interval entirely below zero is
-printed as a REVERSAL and reported as one. Anything else is INCONCLUSIVE.
-
-  py h2_contrast.py
-  py h2_contrast.py --reps 2000
+Decided on the seed t-interval: met if the mean is at least +0.03 with the interval above zero, killed if |mean| < 0.01
+with the interval crossing zero, reversal if the interval is below zero, else inconclusive. Also printed: the scaled
+contrast, image bootstrap, accuracy, ECE and a narrowness table.
 """
 from __future__ import annotations
 

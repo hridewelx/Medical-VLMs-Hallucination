@@ -1,15 +1,8 @@
-"""First look at the MedVH archive (PhysioNet, credentialed). Integrity and structure only.
+"""Integrity and structure of the MedVH archive: checksums, row counts and column names. Never prints a row.
 
-It extracts the zip, checks every file against the archive's own SHA256SUMS.txt, and prints for each
-table-like file its row count and its column / key NAMES. It never prints a row, an answer or a
-question. Use its output to write the loader and the task -> hallucination-category map; if you want
-help with the loader, share this output (names and counts), not data.
+  py inspect_medvh.py --zip medvh.zip --out data/medvh
 
-Credentialed data stays on your machine under the data use agreement: do not paste rows, images or
-free-text fields into any chat or send them to an API. Check the agreement's wording (and PhysioNet's
-guidance on LLM services) before using an API judge on any MedVH text.
-
-  py inspect_medvh.py --zip E:\\medical-vlm-hallucination\\medvh.zip --out E:\\medical-vlm-hallucination\\data\\medvh
+DATA USE AGREEMENT: keep rows, images and text off chats and APIs.
 """
 import argparse
 import csv

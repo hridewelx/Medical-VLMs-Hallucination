@@ -1,4 +1,4 @@
-"""Parsers, choice parsing, metrics. The same checks the notebook ran in cell 3, plus a few more."""
+"""Parsers, choice parsing and metrics."""
 import math
 import sys
 from pathlib import Path

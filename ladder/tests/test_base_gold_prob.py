@@ -1,8 +1,4 @@
-"""Offline CPU tests for ladder/base_gold_prob.py and the --base-only mode of analysis_code/t3_cap_check.py. No GPU, no network.
-
-The gate that matters: the base pass must measure the SAME items the arm trained on. rung_rows() rebuilds the draw with
-pool_lib.select_rung (n, seed, ratio only), and the tests check it against the committed R2 train.json and the D2 LSA config.
-"""
+"""CPU tests for base_gold_prob.py and t3_cap_check.py --base-only: the base pass must use the arm's own training items."""
 import json
 import sys
 from pathlib import Path
@@ -32,7 +28,7 @@ def test_rung_rows_reproduce_the_committed_r2_draw():
 
 
 def test_d2_lsa_draw_is_the_same_500_items_as_r2():
-    """Selection depends on n, seed and ratio, not on the model or the rung name, so InternVL's LSA arm trains on R2's draw."""
+    """The draw depends on n, seed and ratio only, so every model trains on R2's draw."""
     cfg = _cfg("d2_internvl35_lsa.json")
     rows, _ = bgp.rung_rows(cfg, LPaths(cfg), "LSA")
     committed = json.load(open(COMMITTED / "R2" / "train.json"))
@@ -67,13 +63,13 @@ def test_written_schema_loads_through_t3_cap_check(tmp_path):
 
 def test_base_only_prints_p_bar_and_cap(monkeypatch, capsys, tmp_path):
     csv = tmp_path / "base.csv"
-    pd.DataFrame([_pred_row("A|1", "yes", "yes", 0.8, 0.9),          # correct: 0.8 * 0.9 = 0.72
-                  _pred_row("B|2", "no", "yes", 0.6, 1.0)]).to_csv(csv, index=False)   # wrong: (1 - 0.6) * 1.0 = 0.40
+    pd.DataFrame([_pred_row("A|1", "yes", "yes", 0.8, 0.9),  # correct: 0.8 * 0.9 = 0.72
+                  _pred_row("B|2", "no", "yes", 0.6, 1.0)]).to_csv(csv, index=False)  # wrong: (1 - 0.6) * 1.0 = 0.40
     monkeypatch.setattr(sys, "argv", ["t3_cap_check.py", "--base-only", "--base", str(csv), "--lam", "1.0"])
     bgp.t3.main()
     out = capsys.readouterr().out
-    assert "P_BAR=0.560000" in out, out                      # mean of 0.72 and 0.40
-    assert "0.7800" in out, out                              # (1 + 0.56) / 2
+    assert "P_BAR=0.560000" in out, out  # mean of 0.72 and 0.40
+    assert "0.7800" in out, out  # (1 + 0.56) / 2
 
 
 def test_three_file_path_is_unchanged(monkeypatch, capsys, tmp_path):

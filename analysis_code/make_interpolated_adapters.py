@@ -1,28 +1,10 @@
-"""A3: build adapters interpolated toward the base model. Scaling lora_B by alpha gives W + alpha * (B A), exactly.
+"""A3: adapters interpolated toward the base. Scaling lora_B by alpha gives W + alpha * (B A) exactly.
 
     py analysis_code/make_interpolated_adapters.py --ladder-dir ladder
+    py run_queue.py --jobs queue_A3.json --greedy-only    # from ladder/
 
-reads the adapters under ladder/outputs/ladder/qwen25vl_3b and writes <run>_a050 / _a025 / _a075 next to them, plus
-ladder/configs/A3_interp.json and ladder/queue_A3.json in the repository's queue format.
-
-Default sources: the R2 and C retrains (R2RT, R2s1RT, R2s2RT, CRT, C1RT, C2RT) and DIST500 seeds 0-2. The original
-R2 and C seed 0-2 folders have no weights on disk; the retrains reproduce them (check_retrain.py: same draws and
-losses, and R2RT matched R2's battery metrics to every digit), so alpha = 1 is the existing R2 / C / DIST500 evaluation.
-alpha = 0 is the base model (E0's R0).
-
-Each new folder gets the source's adapter_config.json and a train.json copied from the source with an added
-"interpolation" block (source run, alpha, source weights hash), so a later reader can tell it was never trained.
-The queue is alpha-major with 0.5 first: if it is stopped early, alpha = 0.5 exists for every source.
-
-Evaluate the new folders, greedy pass only (the primary instrument), from ladder/:
-
-    py run_queue.py --jobs queue_A3.json --greedy-only
-
-Do not add --eval-only: with it, run_queue re-evaluates every job on each call, including finished ones. Without it
-each folder (adapter + train.json present) resumes at evaluation and is skipped once evaluated, so a power cut costs
-only the job in progress.
-
-Requires torch/safetensors. A missing source adapter is skipped with a message (see step0_audit.py).
+Writes <run>_a050 / _a025 / _a075 next to each source, configs/A3_interp.json and queue_A3.json. Sources without weights
+are skipped. Do not add --eval-only: it re-evaluates finished jobs.
 """
 from __future__ import annotations
 
@@ -37,7 +19,7 @@ DEFAULT_ALPHAS = [0.5, 0.25, 0.75]
 
 
 def scale_lora_B(tensors: dict, alpha: float) -> dict:
-    """Return a copy with every lora_B tensor multiplied by alpha. Works on numpy arrays or torch tensors."""
+    """Copy with every lora_B tensor multiplied by alpha (numpy or torch)."""
     out = {}
     n = 0
     for k, v in tensors.items():
@@ -57,12 +39,12 @@ def tag_of(run: str, alpha: float) -> str:
 
 
 def job_order(runs, alphas):
-    """(run, alpha, tag) in queue order: alpha-major in the order given, then runs in the order given."""
+    """(run, alpha, tag), one alpha at a time in the order given."""
     return [(r, al, tag_of(r, al)) for al in alphas for r in runs]
 
 
 def interp_train_json(src_train: dict, run: str, alpha: float, weights_sha256: str) -> dict:
-    """The source's train.json plus a block saying this adapter was scaled, not trained."""
+    """The source's train.json plus an "interpolation" block, so the adapter is never mistaken for a trained one."""
     out = dict(src_train)
     out["interpolation"] = {"source_run": run, "alpha": alpha, "method": "lora_B scaled by alpha (W + alpha * B A)",
                             "source_weights_sha256": weights_sha256}

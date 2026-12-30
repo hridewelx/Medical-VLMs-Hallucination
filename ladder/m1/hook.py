@@ -1,11 +1,7 @@
-"""Training-time wiring: wrap the PeftModel forward, count rows, patch the pilot's wrap_lora.
+"""Adds the margin penalty to training by wrapping the forward of the model the pilot's wrap_lora returns.
 
-Imports:     margin.penalty_term, classes.build_answer_space.
-Imported by: train_margin.py (install_margin only).
-
-The teacher is the same network with the adapter disabled, recomputed every step like train_distill.py (measured 1.34x
-train time). It runs in training mode, which equals eval mode when the base has no dropout. If base dropout is found
-the teacher pass runs in eval mode instead, with every module's train/eval flag restored exactly afterwards.
+The teacher is the same network with the adapter off, recomputed every step. If the base has live dropout, the teacher
+pass runs in eval mode and every flag is restored.
 """
 from __future__ import annotations
 
@@ -20,8 +16,7 @@ from .margin import penalty_term
 
 
 def active_base_dropout(model):
-    """Dropout that is live in the base path in training mode: nn.Dropout outside the LoRA branches and non-zero
-    attention_dropout in the configs. Expected for Qwen2.5-VL: []. LoRA dropout is skipped when the adapter is disabled."""
+    """Dropout live in the base path in training mode. Expected for Qwen2.5-VL: []."""
     found = []
     for name, m in model.named_modules():
         if "lora_" not in name and isinstance(m, torch.nn.modules.dropout._DropoutNd) and m.p > 0:
@@ -35,7 +30,7 @@ def active_base_dropout(model):
 
 @contextmanager
 def teacher_mode(pm, eval_teacher):
-    """Optionally switch the model to eval for the teacher pass, then restore every module's flag exactly."""
+    """Optionally run the teacher pass in eval mode, then restore every module's flag."""
     if not eval_teacher:
         yield
         return
@@ -56,7 +51,7 @@ def new_stats(space):
 
 
 def record(stats, info, space):
-    """Fold one micro-batch's penalty_term info into the running stats."""
+    """Add one micro-batch to the running stats."""
     stats["micro_steps"] += 1
     stats["rows"] += info["n_sup"]
     stats["answer_rows"] += len(info["labels"])
@@ -71,7 +66,7 @@ def record(stats, info, space):
 
 
 def make_forward(pm, fwd, weight, space, stats, eval_teacher=False, level="class", norm="token"):
-    """Wrap a PeftModel forward: in training mode with labels, loss = CE + weight * penalty."""
+    """In training mode with labels: loss = CE + weight * penalty."""
 
     def forward(*args, **kw):
         out = fwd(*args, **kw)
@@ -91,8 +86,7 @@ def make_forward(pm, fwd, weight, space, stats, eval_teacher=False, level="class
 
 
 def install_margin(pilot_dir, weight, tokenizer_name, mc_letters, level="class", norm="token"):
-    """Patch the pilot's wrap_lora so the returned model adds the margin penalty while training. Returns the stats dict.
-    level ("class" | "token") and norm ("token" | "row") select the margin and its normaliser; see margin.py."""
+    """Patch the pilot's wrap_lora. Returns the stats dict. For level and norm see margin.py."""
     from transformers import AutoTokenizer
     sys.path.insert(0, str(pilot_dir))
     from src import cli as pilot_cli

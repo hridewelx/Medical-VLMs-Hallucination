@@ -1,4 +1,4 @@
-"""CPU checks for d3_qwen7b.py on synthetic predictions only (tests/synth.py); they carry no real result."""
+"""CPU checks for d3_qwen7b.py on synthetic predictions."""
 import sys
 from pathlib import Path
 
@@ -30,7 +30,7 @@ def test_gates():
 
 def test_d31():
     assert D3.d31(0.04, [0.10, 0.12, 0.095])["status"] == "pass"
-    assert D3.d31(0.04, [0.10, 0.085, 0.12])["status"] == "fail"           # one seed at 4.5 points
+    assert D3.d31(0.04, [0.10, 0.085, 0.12])["status"] == "fail"  # one seed at 4.5 points
     assert D3.d31(0.04, [0.10, 0.12])["status"] == "not completed"
 
 
@@ -42,7 +42,7 @@ def ct_frame(err_ct=0.005, err_base=0.03, n=6):
 
 def test_d32():
     assert D3.d32(ct_frame())["status"] == "pass"
-    assert D3.d32(ct_frame(err_ct=0.025))["status"] == "fail"               # above the 2-point limit
+    assert D3.d32(ct_frame(err_ct=0.025))["status"] == "fail"  # above the 2-point limit
     assert D3.d32(ct_frame(err_ct=0.015, err_base=0.01))["status"] == "fail"  # a baseline does better
     assert D3.d32(ct_frame(n=5), n_expected=6)["status"] == "not completed"
 
@@ -54,10 +54,10 @@ def test_d33():
     assert r["status"] == "pass"
     assert r["per_arm"]["R2"]["share_removed"] == pytest.approx(0.055 / 0.06)
     assert r["per_arm"]["C"]["share_removed"] == pytest.approx(0.15 / 0.16)
-    weak = both.assign(cw_cm=np.where(both.arm == "C", 0.12, both.cw_cm))   # removes 50% of C's rise
+    weak = both.assign(cw_cm=np.where(both.arm == "C", 0.12, both.cw_cm))  # removes 50% of C's rise
     assert D3.d33(weak, 0.04)["status"] == "fail"
     flat = pd.DataFrame([{"arm": a, "cw_ft": 0.05, "cw_cm": 0.045} for a in ["R2"] * 3 + ["C"] * 3])
-    assert D3.d33(flat, 0.04)["status"] == "not testable"                   # neither arm rose 2 points
+    assert D3.d33(flat, 0.04)["status"] == "not testable"  # neither arm rose 2 points
     assert D3.d33(both.iloc[:5], 0.04)["status"] == "not completed"
 
 
@@ -94,7 +94,7 @@ def test_end_to_end_on_a_synthetic_tree(tmp_path):
     assert out["gates"]["n"] == 800 and out["missing"] == []
     assert out["D3-2"]["n_runs"] == 6 and out["D3-2"]["status"] in ("pass", "fail")
     assert out["D3-1"]["status"] in ("pass", "fail") and len(out["D3-1"]["diffs"]) == 3
-    assert out["SW1_reading_7b"]["reading"] == "local reshuffle"           # pure stretches: no swap, no information
+    assert out["SW1_reading_7b"]["reading"] == "local reshuffle"  # pure stretches
     assert set(out["per_arm"]) == {"R2", "C"}
     assert (P.out / "d3_runs.csv").exists() and (P.out / "d3_summary.json").exists()
 

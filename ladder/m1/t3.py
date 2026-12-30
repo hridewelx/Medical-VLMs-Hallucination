@@ -1,13 +1,7 @@
-"""Exact T3-0 statistics at the answer position (analysis only, never used in training).
+"""T3-0 statistics at the answer position, from adapter-on and adapter-off passes over the training inputs. Analysis only.
 
-Imports:     margin.find_answer_rows / class_margin, an AnswerSpace from classes.py.
-Imported by: your T3-0 evaluation script.
-
-Feed it logits from two eval-mode, no-grad passes over the TRAINING inputs with the training collate: adapter on
-(student) and adapter off (teacher = base). The anchor's per-token minimiser is
-    p*(y) = (1[y = gold] + lam * p_base(y)) / (1 + lam)
-so the cap on the gold token is (1 + lam p_base(token)) / (1 + lam) and on the gold CLASS (all casing variants)
-(1 + lam p_base(class)) / (1 + lam). P1 as pre-registered names the gold token; conf_norm reads the class.
+The anchor's cap is (1 + lam p_base) / (1 + lam), on the gold token or on its class. P1 names the token; conf_norm reads
+the class.
 """
 from __future__ import annotations
 
@@ -18,7 +12,7 @@ from .margin import class_margin, find_answer_rows
 
 @torch.no_grad()
 def answer_position_stats(student_logits, teacher_logits, labels, space, lam=1.0):
-    """One dict per answer row (same row definition as the training loss)."""
+    """One dict per answer row (rows as in the training loss)."""
     rows, _, _ = find_answer_rows(labels, space)
     out = []
     for b, t, label in rows:

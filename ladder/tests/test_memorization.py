@@ -1,4 +1,4 @@
-"""Pure tests for the memorization set builder. No pool, no GPU."""
+"""The memorization set builder."""
 from build_memorization_sets import answer, closed, covariate, heldout_pool, stratified_sample
 
 

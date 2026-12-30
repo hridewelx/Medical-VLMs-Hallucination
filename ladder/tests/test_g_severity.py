@@ -1,4 +1,4 @@
-"""CPU checks for the G severity packet builder: counts, blinding, disjoint strata and a reproducible draw."""
+"""Packet builder: counts, blinding, disjoint strata and a reproducible draw."""
 import pandas as pd
 import pytest
 

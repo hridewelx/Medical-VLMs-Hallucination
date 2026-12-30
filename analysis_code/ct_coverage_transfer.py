@@ -1,15 +1,9 @@
-"""CT: the coverage-transfer equation, as registered in ladder/PREREG_NOTE_CT_COVERAGE_TRANSFER.md.
+"""CT: cw_f(tau) = E_b(kappa_f(tau)), the coverage-transfer equation (ladder/PREREG_NOTE_CT_COVERAGE_TRANSFER.md).
 
-    python analysis_code/ct_coverage_transfer.py
+kappa_f(tau) is the fine-tuned model's share of answers with confidence >= tau (no labels). E_b(q) is the base's errors
+among its q * n most confident items, over n. Cross-fitted on two image folds.
 
-Run from the repository root. Outputs go to ladder/outputs/ct/.
-
-CT equation (note, section 2):  cw_f(tau) = E_b(kappa_f(tau))
-  kappa_f(tau): share of items the fine-tuned model answers with confidence >= tau (no labels).
-  E_b(q): base errors among its floor(q n + 0.5) most confident items, divided by n (the base's labelled curve).
-Cross-fitted (primary): two image folds; E_b from fold A (base labels), kappa_f from fold B (no labels), prediction for B.
-Baselines: self-confidence sum(1 - conf_f) over confident items; Eq. 3 with a label-free slope (k-hat from fold A's binary
-items, kappa-hat = share of fold-B items with sigmoid(k-hat * u_b) >= tau, per the correction in section 9); no change.
+    python analysis_code/ct_coverage_transfer.py    # from the repository root -> ladder/outputs/ct/
 """
 from __future__ import annotations
 
@@ -64,9 +58,9 @@ class Paths(K.Paths):
     out: Path = Path("ladder/outputs/ct")
 
 
-# ----------------------------------------------------------------------------- the equation
+# the equation
 def errors_top(conf, wrong, q: float) -> float:
-    """E(q): wrong answers among the floor(q n + 0.5) most confident items, divided by n."""
+    """E(q): errors among the floor(q n + 0.5) most confident items, over n."""
     conf, wrong = np.asarray(conf, float), np.asarray(wrong, int)
     n = len(conf)
     m = int(np.floor(q * n + 0.5))
@@ -125,7 +119,7 @@ def score(arms: pd.DataFrame, col: str) -> dict:
     if ok.sum() < 3:
         return {"mae": float("nan"), "spearman": float("nan"), "n_arms": int(ok.sum())}
     a = arms[ok]
-    constant = a[col].nunique() <= 1                       # e.g. "no change" predicts the base's rate for every arm
+    constant = a[col].nunique() <= 1  # a baseline can predict the same value for every arm
     rho = float("nan") if constant else float(spearmanr(a[col], a.obs).correlation)
     return {"mae": float((a[col] - a.obs).abs().mean()), "spearman": rho, "n_arms": int(ok.sum())}
 
@@ -143,7 +137,7 @@ def ct2_verdict(scores: dict) -> dict:
     return {"per_set": per, "pass": all(p["pass"] for p in per.values())}
 
 
-# ----------------------------------------------------------------------------- the registered sets
+# the registered sets
 def set_q_runs(P: Paths, tau=TAU, items="all") -> pd.DataFrame:
     base = K.base_preds(P)
     rows = []
@@ -196,7 +190,7 @@ def run(P: Paths) -> dict:
     sc = scores_for({"Q": aq, "O": ao})
     out = {"CT1": ct1_verdict(sc), "CT2": ct2_verdict(sc), "scores": sc}
     sec = {}
-    qb = arm_means(set_q_runs(P, items="binary"))          # OmniMedVQA has no binary items
+    qb = arm_means(set_q_runs(P, items="binary"))  # OmniMedVQA has no binary items
     sec["binary_Q"] = scores_for({"Q": qb})["Q"]
     sec["tau"] = {}
     tau_tables = []

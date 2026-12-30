@@ -1,4 +1,4 @@
-"""Offline CPU tests for the open-ended test (oe_lib.py, eval_oe.py). No GPU, no download, no real model output."""
+"""CPU tests for oe_lib.py and eval_oe.py."""
 import json
 from types import SimpleNamespace
 
@@ -66,9 +66,9 @@ def test_answers_sampling_and_resume(runner, tmp_path):
     img = tmp_path / "a.png"; Image.new("RGB", (64, 64), "gray").save(img)
     items = [{"uid": f"slake|x|{i}", "path": str(img), "question": q} for i, q in enumerate(["what organ is shown", "is there a fracture"])]
     a, b = V.answer_item(runner, items[0], n=6), V.answer_item(runner, items[0], n=6)
-    assert a == b and len(a["samples"]) == 6 and a["logprob"] <= 0 and len(set(a["samples"])) > 1         # seeded per item; samples differ
+    assert a == b and len(a["samples"]) == 6 and a["logprob"] <= 0 and len(set(a["samples"])) > 1  # seeded per item; samples differ
     assert V.sample_seed("u1") != V.sample_seed("u2")
-    # the sequence probability equals an independent teacher-forced pass over the same answer
+    # the sequence probability equals an independent teacher-forced pass
     from e0.battery import PROMPT_BINARY
     enc = runner.prep([{"role": "user", "content": [{"type": "image"}, {"type": "text", "text": PROMPT_BINARY.format(q=items[0]["question"])}]}], Image.open(img).convert("RGB"))
     with torch.no_grad():

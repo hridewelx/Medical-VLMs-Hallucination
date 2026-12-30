@@ -1,4 +1,4 @@
-"""Tests for memorization_to_t3.py (standalone: no dependency on the m1 package). Run: py -m pytest analysis_code -q"""
+"""Tests for memorization_to_t3.py."""
 import sys
 from pathlib import Path
 

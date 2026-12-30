@@ -1,12 +1,10 @@
-"""E1M: the unexposed set on the three added models (PREREG_NOTE_E1M_OTHER_MODELS.md). Evaluation only, nothing trains.
+"""E1M: the unexposed set on the three added models (PREREG_NOTE_E1M_OTHER_MODELS.md). Evaluation only.
 
-  py run_e1m.py                        # all 27 runs; finished runs are skipped
-  py run_e1m.py --model internvl35_2b  # one model
-  py run_e1m.py --dry-run              # print what would run
+  py run_e1m.py                        # 27 runs; finished runs are skipped, interrupted ones resume
+  py run_e1m.py --model internvl35_2b
+  py run_e1m.py --dry-run
 
-Order: R0 and C of every model first (12 runs, the effect), then R2 and LSA (15 runs). Each run is its own process, resumes
-from its greedy.jsonl, and is logged to outputs/e1/<model>/e1_log.jsonl. A file named STOP in ladder/ stops after the
-current run. The base run of each model is the same as `eval_e1.py --rung R0` with that model's config.
+A file named STOP in ladder/ stops after the current run.
 """
 import argparse
 import json
@@ -17,7 +15,7 @@ import time
 import e1_lib as E
 from run_e1 import ROOT, finished
 
-SEEDS = lambda arm: [arm, f"{arm}s1", f"{arm}s2"]                                     # noqa: E731
+SEEDS = lambda arm: [arm, f"{arm}s1", f"{arm}s2"]  # noqa: E731
 C = ["C", "C1", "C2"]
 MODELS = {"internvl35_2b": {"config": "d2_internvl35_c.json", "arms": {"C": C, "R2": SEEDS("R2"), "LSA": SEEDS("LSA")}},
           "qwen3vl_2b": {"config": "d2_qwen3vl_c.json", "arms": {"C": C, "R2": SEEDS("R2"), "LSA": SEEDS("LSA")}},

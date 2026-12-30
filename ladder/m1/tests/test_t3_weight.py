@@ -11,7 +11,7 @@ from m1.tests.fakes import END, V, space
 
 @pytest.mark.parametrize("lam", [0.25, 1.0, 4.0])
 def test_cap_formula_is_the_minimiser_of_ce_plus_lam_kl(lam):
-    """Minimise CE + lam*KL(p_base || p_theta) over free logits; the gold token and gold class sit at the caps."""
+    """At the minimiser of CE + lam * KL, the gold token and class sit at the caps."""
     torch.manual_seed(1)
     zb = torch.randn(V)
     z = zb.clone().requires_grad_(True)
@@ -30,11 +30,11 @@ def test_cap_formula_is_the_minimiser_of_ce_plus_lam_kl(lam):
     r = t3.answer_position_stats(z.detach()[None, None, :].expand(1, 4, V), zb[None, None, :].expand(1, 4, V),
                                  labels, space(), lam=lam)[0]
     assert r["p_tok_student"] == pytest.approx(r["cap_tok"], abs=1e-4)
-    assert r["p_cls_student"] == pytest.approx(r["cap_cls"], abs=1e-4)      # variants included
+    assert r["p_cls_student"] == pytest.approx(r["cap_cls"], abs=1e-4)  # variants included
 
 
 def test_stats_fields_are_consistent_and_skip_non_answer_rows():
-    labels = torch.tensor([[-100, -100, 3, END], [-100, -100, 50, END]])     # second row: no class
+    labels = torch.tensor([[-100, -100, 3, END], [-100, -100, 50, END]])  # second row: no class
     zs, zt = torch.randn(2, 4, V), torch.randn(2, 4, V)
     rows = t3.answer_position_stats(zs, zt, labels, space(), lam=1.0)
     assert len(rows) == 1 and rows[0]["label"] == "yes" and rows[0]["gold"] == 3

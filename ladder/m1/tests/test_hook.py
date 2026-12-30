@@ -12,7 +12,7 @@ from m1.tests.fakes import YES, FakeTok, FakeVLM, batch4, hooked, plain_loss, sh
 def test_hook_adds_weight_times_row_sum_over_tokens_and_counts_rows():
     ids, labels = batch4()
     pm, fwd, stats = hooked(0.7)
-    sharpen_yes(pm, 2.0)                      # yes margin +2 over the base; the no row loses 2, so its hinge is 0
+    sharpen_yes(pm, 2.0)  # yes margin +2 over the base; the no row's hinge is 0
     plain, out = plain_loss(pm, ids, labels), fwd(input_ids=ids, labels=labels)
     assert out.loss.item() - plain.item() == pytest.approx(0.7 * 4.0 / (2 + 3 + 2 + 2), abs=1e-5)
     assert (stats["answer_rows"], stats["first_rows"], stats["rows"], stats["micro_steps"]) == (2, 4, 9, 1)
@@ -39,9 +39,9 @@ def test_untouched_cases_and_teacher_is_no_grad():
     pm, fwd, stats = hooked(5.0)
     sharpen_yes(pm)
     pm.eval()
-    assert torch.equal(fwd(input_ids=ids, labels=labels).loss, plain_loss(pm, ids, labels))      # eval mode
+    assert torch.equal(fwd(input_ids=ids, labels=labels).loss, plain_loss(pm, ids, labels))  # eval mode
     pm.train()
-    assert fwd(input_ids=ids).loss is None and stats["answer_rows"] == 0                          # no labels
+    assert fwd(input_ids=ids).loss is None and stats["answer_rows"] == 0  # no labels
     open_only = torch.tensor([[-100, -100, 50, 60, 99]])
     assert torch.equal(fwd(input_ids=ids[:1], labels=open_only).loss, plain_loss(pm, ids[:1], open_only))  # no answer row
     pm.teacher_grad_flags.clear()
@@ -52,23 +52,23 @@ def test_untouched_cases_and_teacher_is_no_grad():
 
 
 def test_dropout_guard_and_eval_teacher_with_exact_flag_restore():
-    assert H.active_base_dropout(FakeVLM(0.0)) == []                         # LoRA dropout is not reported
+    assert H.active_base_dropout(FakeVLM(0.0)) == []  # LoRA dropout is not reported
     pm = FakeVLM(0.5)
     assert H.active_base_dropout(pm) == [["drop", 0.5]]
     ids, labels = batch4()
     pm.train()
-    pm.emb.eval()                                                            # a submodule deliberately kept in eval
+    pm.emb.eval()  # deliberately in eval
     _, fwd, _ = hooked(1.0, pm, eval_teacher=True)
     fwd(input_ids=ids, labels=labels)
     fwd(input_ids=ids, labels=labels)
-    assert torch.equal(pm.teacher_outputs[0], pm.teacher_outputs[1])         # dropout off in the teacher
-    assert pm.training and pm.drop.training and not pm.emb.training          # flags restored exactly
+    assert torch.equal(pm.teacher_outputs[0], pm.teacher_outputs[1])  # dropout off in the teacher
+    assert pm.training and pm.drop.training and not pm.emb.training  # flags restored
     pm2 = FakeVLM(0.5)
     pm2.train()
     _, fwd2, _ = hooked(1.0, pm2, eval_teacher=False)
     fwd2(input_ids=ids, labels=labels)
     fwd2(input_ids=ids, labels=labels)
-    assert not torch.equal(pm2.teacher_outputs[0], pm2.teacher_outputs[1])   # without the switch the teacher is noisy
+    assert not torch.equal(pm2.teacher_outputs[0], pm2.teacher_outputs[1])  # without the switch the teacher is noisy
 
 
 def test_install_margin_patches_wrap_lora_end_to_end(tmp_path, monkeypatch, capsys):
@@ -84,7 +84,7 @@ def test_install_margin_patches_wrap_lora_end_to_end(tmp_path, monkeypatch, caps
     monkeypatch.setattr(sys, "path", list(sys.path))
     stats = H.install_margin(pilot, 0.5, "fake/tokenizer", "ABCD")
     from src import cli as pilot_cli
-    model = pilot_cli.wrap_lora(FakeVLM(), 16)                     # what the pilot's cmd_train does
+    model = pilot_cli.wrap_lora(FakeVLM(), 16)  # as in cmd_train
     model.train()
     sharpen_yes(model, 2.0)
     ids, labels = batch4()

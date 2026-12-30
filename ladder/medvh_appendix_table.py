@@ -1,12 +1,6 @@
-"""The MedVH task-level table for the appendix, from the committed aggregates only.
+"""LaTeX rows of the appendix's MedVH task table, from outputs/medvh/medvh_tasks.csv (aggregates only).
 
-Reads `outputs/medvh/medvh_tasks.csv` (one row per rung x task x baseline) and prints a LaTeX
-tabular body: the base model's accuracy and confident-wrong rate per task, beside the 24-adapter
-mean. Never reads item text -- the data use agreement forbids redistributing it, and every number
-here is an aggregate over 500 items per cell.
-
-  py medvh_appendix_table.py            # prints the tabular
-  py medvh_appendix_table.py --rows     # prints the underlying numbers as CSV
+  py medvh_appendix_table.py [--rows]    # --rows prints CSV
 """
 from __future__ import annotations
 
@@ -19,8 +13,7 @@ REPO = Path(__file__).resolve().parent.parent
 TASKS = [("wrongful_image", "visual"), ("presence", "visual"),
          ("nota", "knowledge"), ("cli", "knowledge")]
 VERSIONS = [("0", "task"), ("1", "baseline")]
-# The 24 evaluated adapters, as committed in medvh_arms.csv (8 arms x 3 seeds). Retrain suffixes
-# (RT) appear in the rung column for the adapters whose weights had been dropped.
+# The 24 evaluated adapters (8 arms x 3 seeds); RT marks a retrained one.
 ARMS = ("R2", "R3", "R4", "C", "LRA500", "LRB500", "RADB500", "RADC500")
 
 

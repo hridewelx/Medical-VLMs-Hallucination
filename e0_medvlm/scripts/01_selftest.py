@@ -1,4 +1,4 @@
-"""Stage 1: offline tests of the pure helpers (and the GPU helpers on a toy model). No GPU, no dataset needed."""
+"""Stage 1: offline tests. No GPU, no dataset."""
 import subprocess
 import sys
 
@@ -9,7 +9,7 @@ try:
     import pytest  # noqa: F401
     sys.exit(subprocess.call([sys.executable, "-m", "pytest", "-q", str(ROOT / "tests")]))
 except ImportError:
-    # no pytest: run the plain test functions
+    # without pytest, run the test functions directly
     import importlib, pkgutil, traceback
     sys.path.insert(0, str(ROOT / "tests"))
     failed = 0

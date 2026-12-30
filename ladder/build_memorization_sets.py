@@ -1,24 +1,8 @@
-"""Build the S1000 train-vs-held-out memorization sets.
-
-The check asks whether the S1000 adapter is more confident and more accurate on the PathVQA items
-it was trained on than on PathVQA items whose **images** never appear in any training draw. R0 is
-evaluated on the same two sets as a difficulty control: if the sets were simply unequal in
-difficulty, R0 would show the same gap.
-
-Why S1000 only. The held-out pool is defined by image disjointness from every draw. The S500 draw
-is 100% SLAKE, and all 204 closed SLAKE items in it share an image with some training draw, so the
-image-disjoint held-out count for S500 is zero. Relaxing image disjointness would let a held-out
-question share an image with a training question, which is exactly the leak the check is meant to
-rule out. S500 is therefore documented as infeasible, not run with a weaker set.
-
-The held-out pool is PathVQA closed (yes/no) items whose image is absent from the union of the
-fifteen training draws (R1/R2/C and their seeds, S500 and its seeds, S1000 and its seeds). It has
-3,084 items (1,728 yes / 1,356 no) across 947 images. The matched sample is stratified to the
-S1000 train set's 271 yes / 205 no, 476 items, seed 0.
+"""Build the S1000 train and held-out sets: 476 PathVQA yes/no items each, held-out images absent from every training draw.
 
   python build_memorization_sets.py --config configs/scale_1000x1.json
 
-Writes outputs/ladder/qwen25vl_3b/memorization/{items.csv,summary.json}. CPU only.
+S500 has no image-disjoint held-out items, so it cannot be checked. Writes memorization/{items.csv,summary.json}. CPU.
 """
 import json
 import random
@@ -55,7 +39,7 @@ def is_yes(r):
 
 
 def reconstruct_draws(pool, out_root: Path):
-    """Reproduce every committed draw and verify it against its train.json fingerprint."""
+    """Rebuild every committed draw and check it against its train.json."""
     draws = {}
     for cfg_name in CONFIGS:
         cfg = json.loads((Path(__file__).resolve().parent / cfg_name).read_text(encoding="utf-8"))
@@ -78,12 +62,12 @@ def reconstruct_draws(pool, out_root: Path):
 
 
 def heldout_pool(pool, used_images):
-    """PathVQA closed items whose image is absent from every training draw."""
+    """PathVQA yes/no items whose image is in no training draw."""
     return [r for r in pool if r["source"] == "PathVQA" and closed(r) and r["image_path"] not in used_images]
 
 
 def stratified_sample(rows, counts, seed=SAMPLE_SEED):
-    """Deterministic class-matched sample: sort by pool_id, shuffle, take the first n per class."""
+    """Seeded class-matched sample."""
     rng = random.Random(seed)
     out = []
     for label, k in counts.items():
@@ -134,7 +118,7 @@ def main():
     held = heldout_pool(pool, used_images)
     sample = stratified_sample(held, MATCH)
 
-    # Guards: the sample is exactly the requested size/class mix and shares no image or item with training.
+    # guards: size, class mix, and no shared image or item
     assert len(train) == sum(MATCH.values()) == 476
     assert sum(is_yes(r) for r in train) == MATCH["yes"]
     assert len(sample) == 476 and sum(is_yes(r) for r in sample) == MATCH["yes"]

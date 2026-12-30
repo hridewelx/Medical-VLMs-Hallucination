@@ -1,28 +1,10 @@
-"""Confidence-transplant decomposition (proposal section 6.5, the primary endpoint). CPU only.
+"""Split each run's rise in cw@tau over R0 into confidence inflation and accuracy loss. CPU.
 
-Hallucination here is the repo's own joint rate, cw@tau = mean(wrong & conf_norm >= tau), on the
-constrained instrument (conf_norm / correct_c). For a fine-tuned run FT against the base R0 on the
-same battery items:
+    py transplant_decomp.py [--taus 0.7 0.8 0.9] [--ladder-arms R1 R2 R3 R4]
 
-    n   items                         w0, w1   number wrong (R0, FT)
-    c0, c1  number wrong AND conf >= tau
-    q0 = c0/w0, q1 = c1/w1            P(confident | wrong)
-
-    observed   H1 = c1/n              base   H0 = c0/n
-    transplant H_cf = (w1/n) * q0     FT's errors, R0's confidence behaviour on errors
-
-    conf_inflation = H1 - H_cf  = (w1/n) (q1 - q0)     what disappears under the transplant
-    acc_loss       = H_cf - H0  = q0 (w1 - w0) / n     what remains: more errors at R0's confidence
-    total          = H1 - H0 = conf_inflation + acc_loss          (exact identity)
-    fraction       = conf_inflation / total             (the proposal's "mediation fraction")
-
-The split is order-dependent by an interaction term ((w1-w0)/n)*(q1-q0); `frac_alt` uses the other
-ordering so the size of that ambiguity is visible. Image-cluster bootstrap (same resampled images
-for R0 and FT), seed t-intervals per arm. H1's prediction and kill criteria from Table 2 are
-evaluated at the end and printed; nothing is tuned.
-
-    py transplant_decomp.py
-    py transplant_decomp.py --taus 0.7 0.8 0.9 --ladder-arms R1 R2 R3 R4
+With w wrong items and c confident wrong ones (q = c / w), for R0 (0) and the run (1):
+    conf_inflation = (w1 / n) (q1 - q0),  acc_loss = q0 (w1 - w0) / n,  total = their sum
+`frac` is conf_inflation / total and `frac_alt` uses the other order. Image bootstrap, seed t-intervals, H1 checks.
 """
 from __future__ import annotations
 
@@ -39,12 +21,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from metrics_primary import ece  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
-T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447}   # two-sided 95%, df = n - 1
+T975 = {1: 12.706, 2: 4.303, 3: 3.182, 4: 2.776, 5: 2.571, 6: 2.447}  # two-sided 95%, df = n - 1
 
 
-# ---------------------------------------------------------------- pure functions
+# pure functions
 def image_stats(img_idx, correct, conf, taus, n_img):
-    """Per-image counts: [items, wrong, wrong & conf >= tau_1, ...]. Shape (n_img, 2 + len(taus))."""
+    """Per-image counts: [items, wrong, wrong and conf >= tau_1, ...]."""
     img_idx = np.asarray(img_idx)
     wrong = (np.asarray(correct) == 0)
     conf = np.asarray(conf, dtype=float)
@@ -53,7 +35,7 @@ def image_stats(img_idx, correct, conf, taus, n_img):
 
 
 def decompose(t0, t1, k):
-    """t0, t1: totals [items, wrong, wrong&conf>=tau...] (any leading shape). k: index of tau. Returns dict of arrays."""
+    """t0, t1: totals as in image_stats; k: index of tau. Returns a dict of arrays."""
     t0, t1 = np.asarray(t0, float), np.asarray(t1, float)
     n = t1[..., 0]
     w0, w1 = t0[..., 1], t1[..., 1]
@@ -65,7 +47,7 @@ def decompose(t0, t1, k):
         infl = h1 - h_cf
         acc = h_cf - h0
         total = h1 - h0
-        infl_alt = (w0 / n) * (q1 - q0)          # reverse ordering: confidence first at R0's error count
+        infl_alt = (w0 / n) * (q1 - q0)  # the other order
         frac = np.where(np.abs(total) > 0, infl / total, np.nan)
         frac_alt = np.where(np.abs(total) > 0, infl_alt / total, np.nan)
     return dict(acc0=1 - w0 / n, acc1=1 - w1 / n, h0=h0, h1=h1, h_cf=h_cf, total=total, infl=infl, acc_loss=acc,
@@ -87,22 +69,20 @@ def seed_interval(vals):
     return float(v.mean() - half), float(v.mean() + half)
 
 
-# The arms this table covers, seeds 0-2 (the committed transplant_runs.csv / transplant_arms.csv). Run folders are found by
-# glob, so without this list later folders join the table by accident: C3/C4 (seeds 3-4 of C, 30 Nov) parse as an arm "C3",
-# and the Step T arms (EP1, DISTL4, M1, ...) parse as arms too. Adding an arm here is a deliberate change to the table.
+# Arms in this table. Run folders are found by glob, so without this list later arms would join it by accident.
 TABLE_ARMS = {"R1", "R2", "R3", "R4", "C", "S500", "S1000", "RADB500", "RADC500", "LRA500", "LRB500",
               "DIST500", "DIST2000", "MIX500", "PATH500"}
 
 
 def arm_of(rung):
-    """R1/R1s1/R1s2 -> R1; C/C1/C2 -> C; S500s2 -> S500. Anything else (R2RT, SMOKE...) -> None."""
+    """R1s1 -> R1, C1 -> C, S500s2 -> S500; anything else -> None."""
     if re.fullmatch(r"C[12]?", rung):
         return "C"
     m = re.fullmatch(r"([A-Z]+\d+)(s[12])?", rung)
     return m.group(1) if m else None
 
 
-# ---------------------------------------------------------------- I/O
+# I/O
 def load_preds(path):
     with open(path, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
@@ -143,7 +123,7 @@ def main():
     idx = np.array([img_id[k] for k in r0["img"]]); n_img = len(imgs)
     S0 = image_stats(idx, r0["correct_c"], r0["conf_norm"], a.taus, n_img)
     rng = np.random.default_rng(0)
-    W = rng.multinomial(n_img, np.full(n_img, 1.0 / n_img), size=a.reps)      # same image resample for R0 and FT
+    W = rng.multinomial(n_img, np.full(n_img, 1.0 / n_img), size=a.reps)  # same image resample for R0 and FT
     B0 = W @ S0
     ece0 = ece(r0["conf_norm"], r0["correct_c"])
 
@@ -200,7 +180,7 @@ def main():
                              d_ece_seed_lo=seed_interval(de)[0], d_ece_seed_hi=seed_interval(de)[1]))
     write(out_dir / "transplant_arms.csv", arms)
 
-    # ---- H1 (proposal Table 2), evaluated, not tuned
+    # H1 (proposal Table 2)
     print(f"\n=== H1 check at tau={a.primary_tau} (arm means over seeds; hallucination = cw@tau) ===")
     pr = {r["arm"]: r for r in arms if r["tau"] == a.primary_tau}
     print(f"{'arm':8s} seeds  d_ECE   total   infl   acc_loss  fraction")

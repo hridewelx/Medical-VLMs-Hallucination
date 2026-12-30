@@ -1,4 +1,4 @@
-"""E0's Runner plus a saved PEFT adapter. The stock-model path in e0/model.py is untouched. Needs torch + GPU (or a CPU test model)."""
+"""E0's Runner plus a saved PEFT adapter."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -12,11 +12,11 @@ class AdapterRunner(Runner):
         self.adapter_dir = Path(adapter_dir)
 
     def load(self):
-        super().load()                  # same base-model load, dtype choice, EOS ids, answer-token check as E0
+        super().load()  # base-model load, as in E0
         return self.attach_adapter()
 
     def attach_adapter(self):
-        """Unmerged PeftModel, the same way the pilot's cmd_eval loads an adapter."""
+        """Unmerged PeftModel, as in the pilot's cmd_eval."""
         from peft import PeftModel
         self.model = PeftModel.from_pretrained(self.model, Path(self.adapter_dir))
         self.model.eval()

@@ -1,11 +1,4 @@
-"""Label classes for the answer position.
-
-Imports:     torch only.
-Imported by: margin.py and t3.py (they receive an AnswerSpace), hook.py (builds it), legacy tests.
-
-A class is the set of token ids the evaluation sums into mass[label]. The rule is the one in
-Runner._label_ids (e0_medvlm/e0/model.py). AnswerSpace bundles the classes with what an answer row looks like.
-"""
+"""Label classes at the answer position: the token ids the evaluation sums per label (e0/model.py Runner._label_ids)."""
 from __future__ import annotations
 
 import torch
@@ -14,8 +7,7 @@ END_TOKEN = "<|im_end|>"
 
 
 def label_ids(tok, labels):
-    """Ids whose first token, for a casing variant of the label with or without a leading space, decodes
-    (stripped, lower-cased) to the label. Line-for-line the logic of Runner._label_ids."""
+    """Ids whose token decodes to the label, over casing variants with or without a leading space."""
     out = {}
     for lab in labels:
         ids = set()
@@ -29,7 +21,7 @@ def label_ids(tok, labels):
 
 
 class AnswerSpace:
-    """classes {label: [token ids]}; groups of labels that compete; end-of-turn id; supervised length of an answer row."""
+    """Classes {label: [ids]}, competing groups, end-of-turn id and supervised length of an answer row."""
 
     def __init__(self, classes, groups, end_id=None, answer_len=2, decode=None):
         self.classes = {k: [int(i) for i in v] for k, v in classes.items()}
@@ -47,7 +39,7 @@ class AnswerSpace:
         return self._by_id.get(int(token_id))
 
     def others(self, label):
-        """Labels that compete with `label` (yes vs no; one MC letter vs the other letters)."""
+        """Labels that compete with `label`: yes vs no, or one letter vs the others."""
         for g in self.groups:
             if label in g:
                 return [l for l in g if l != label]
@@ -64,7 +56,7 @@ class AnswerSpace:
 
 
 def build_answer_space(tok, mc_letters="ABCD", end_token=END_TOKEN):
-    """Classes for yes/no (+ MC letters) from a tokenizer. Fails loudly on an empty class or an unknown end token."""
+    """Classes for yes/no (and letters) from a tokenizer. Raises on an empty class or unknown end token."""
     classes = label_ids(tok, ["yes", "no", *list(mc_letters)])
     empty = [l for l, ids in classes.items() if not ids]
     if empty:

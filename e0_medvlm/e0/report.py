@@ -1,4 +1,4 @@
-"""Assemble predictions from the JSONL passes, then tables, figures and diagnostics. No GPU, no model."""
+"""Predictions, tables, figures and diagnostics from the JSONL passes. No GPU."""
 from __future__ import annotations
 
 import json
@@ -16,13 +16,13 @@ from .passes import jl_read
 INSTR = [("token_prob_raw", "conf_first", "correct"), ("token_prob_constrained", "conf_norm", "correct_c"),
          ("consistency", "conf_cons", "correct"), ("verbalised", "conf_verb", "correct")]
 
-# MedHEval's published MM-VisHal accuracy (their Table 3, their scoring on 3,610 items), for rough context only
+# MedHEval's published MM-VisHal accuracy (their Table 3, 3,610 items), for context
 REF = {"GPT-4o": 0.741, "LLaVA-NeXT-7B": 0.494, "LLaVA-NeXT-13B": 0.510, "MiniGPT-4": 0.512, "LLaVA-Med": 0.499,
        "LLaVA-Med-1.5": 0.499, "LLM-CXR": 0.461, "Med-Flamingo": 0.507, "CheXagent": 0.529}
 
 
 def assemble(items, run_dir):
-    """Join the greedy pass with whatever consistency / verbalised passes exist. Missing ones are skipped."""
+    """Join the greedy pass with the consistency and verbalised passes that exist."""
     G = jl_read(run_dir / "greedy.jsonl")
     assert G, f"{run_dir / 'greedy.jsonl'} is empty or missing. Run scripts/05_run_passes.py first."
     df_items = pd.DataFrame(items).set_index("uid")
@@ -103,7 +103,7 @@ def figures(D, rep, run_dir, model_name):
     for nm, c, k in INSTR:
         if c not in D: continue
         sm = summarize(D, c, k)
-        if sm["n"] == 0: continue       # an instrument with no valid values (e.g. a model that never answers with a number)
+        if sm["n"] == 0: continue  # instrument with no valid values
         names.append(nm); vals.append(sm["ece10"])
     ax.bar(range(len(names)), vals, color="steelblue")
     ax.set_xticks(range(len(names))); ax.set_xticklabels(names, rotation=20, ha="right", fontsize=8); ax.set_ylabel("ECE (10 bins)")
@@ -132,7 +132,7 @@ def reference(D, model_name):
 
 
 def diagnostics(D, subs):
-    """All instruments on the SAME C1k items, the yes-bias check, and the strict vs MedHEval scoring gap."""
+    """Instruments on the same C1k items, yes-bias, and the strict vs MedHEval scoring gap."""
     D1 = D[D.uid.isin(set(subs[1000]))]; rows = []
     for nm, c, k in INSTR:
         if c not in D1: continue

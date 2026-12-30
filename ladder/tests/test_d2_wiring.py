@@ -1,11 +1,4 @@
-"""Offline CPU tests for the D2 model-aware pilot patch and the label-smoothing wiring. No GPU, no downloads.
-
-Covers lm_lora_targets (language-tower-only selection, layout variants, the 28x7=196 / 36x7=252 arithmetic),
-_template_inputs (supervised span = answer + end-of-turn, and the guards against template/tokenizer divergence),
-build_inputs dispatch (legacy Qwen path, d2_kind path with call_kw, refusal of unmarked non-Qwen processors),
-the quantization rule of both loaders (NF4 path and refusal of anything else), early model-key validation in ladder/config.py, and train_labelsmooth's
-resolve_smoothing plus target_masses agreement with the analysis_code copy that produced the committed Qwen LSA runs.
-"""
+"""CPU tests for the model-aware pilot code: LoRA targets, masking, input building, quantization rule, label smoothing."""
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,11 +8,11 @@ import torch
 import torch.nn as nn
 from PIL import Image
 
-from src import common as pilot_common          # conftest.py puts pilot/ on sys.path
-import train_labelsmooth as tls                 # ladder/ copy (the model-aware one)
+from src import common as pilot_common  # conftest.py puts pilot/ on sys.path
+import train_labelsmooth as tls  # the model-aware copy
 
 
-# ---------- synthetic models for lm_lora_targets ----------
+# synthetic models for lm_lora_targets
 
 def _add(root, path):
     parts = path.split(".")
@@ -34,7 +27,7 @@ def _add(root, path):
 
 
 def make_fake_vlm(n_layers, layout="model.language_model."):
-    """Language tower under `layout` + a vision tower with the same projection names but a non-LM prefix."""
+    """Language tower under `layout` plus a vision tower with the same projection names."""
     root = nn.Module()
     for i in range(n_layers):
         for s in ("q_proj", "k_proj", "v_proj", "o_proj"):
@@ -68,10 +61,10 @@ def test_lm_lora_targets_guard_fires_on_vision_inside_lm_prefix():
         pilot_common.lm_lora_targets(model)
 
 
-# ---------- fake non-Qwen processor for _template_inputs / build_inputs ----------
+# fake non-Qwen processor
 
 class CharTokenizer:
-    """One token per character; \\x05 is the end-of-turn special token. A ':y' entry simulates a BPE merge."""
+    """One token per character; character 0x05 is the end-of-turn token. A ':y' entry simulates a BPE merge."""
 
     def __init__(self):
         self.vocab, self.inv = {"\x05": 0}, {0: "\x05"}
@@ -99,7 +92,7 @@ class CharTokenizer:
 
 
 class FakeProcessor:
-    """prompt = 'USER: {q} ASSISTANT:'; conversation = prompt + answer + end token + newline (like HF chat templates)."""
+    """'USER: {q} ASSISTANT:' + answer + end token + newline, like HF chat templates."""
 
     def __init__(self, merge_boundary=False, plain_tail=False, answer_marker=""):
         self.tokenizer = CharTokenizer()
@@ -159,7 +152,7 @@ def test_template_inputs_rejects_marker_before_answer():
 
 def test_build_inputs_refuses_unmarked_non_qwen_processor():
     proc = FakeProcessor()
-    del proc.d2_kind                            # built outside load_base: no provenance marker
+    del proc.d2_kind  # built outside load_base
     with pytest.raises(TypeError, match="load_base"):
         pilot_common.build_inputs(proc, _img(), "q", "yes")
 
@@ -172,7 +165,7 @@ def _tiny_qwen_processor():
 
 
 def test_build_inputs_unmarked_real_qwen_processor_keeps_legacy_path():
-    proc = _tiny_qwen_processor()               # no d2_kind: the original pilot/test-fixture situation
+    proc = _tiny_qwen_processor()  # no d2_kind, as in the original pilot
     out = pilot_common.build_inputs(proc, Image.new("RGB", (64, 64), "gray"), "is there a fracture", "yes")
     labels = out["labels"][0]
     assert (labels == -100).sum() > 0
@@ -180,11 +173,10 @@ def test_build_inputs_unmarked_real_qwen_processor_keeps_legacy_path():
     assert supervised[-1] == proc.tokenizer.convert_tokens_to_ids("<|im_end|>"), "legacy span: answer + <|im_end|>"
 
 
-# ---------- loader guards ----------
+# loader guards
 
 def test_quant_kwargs_rule_is_the_same_in_both_loaders():
-    """None -> {} (the unchanged full-precision load); 'nf4' -> a 4-bit NF4 config with double quantization and compute in
-    the run's dtype; any other value is refused. The pilot keeps its own copy so the 3B path never imports e0."""
+    """None -> {}, 'nf4' -> 4-bit NF4 with double quantization, anything else raises. Both copies must agree."""
     from e0.model import quant_kwargs as e0_q
     for q in (e0_q, pilot_common.quant_kwargs):
         assert q({"hf": "x"}, torch.bfloat16) == {}
@@ -220,7 +212,7 @@ def test_pilot_load_base_passes_the_nf4_config_for_the_7b_key(monkeypatch):
     hf, kw = seen["model"]
     assert hf == "Qwen/Qwen2.5-VL-7B-Instruct" and dtype == torch.bfloat16
     assert kw["quantization_config"].load_in_4bit and kw["torch_dtype"] == torch.bfloat16
-    assert seen["proc"][1]["max_pixels"] == 256 * 28 * 28          # same visual budget as the 3B ladder
+    assert seen["proc"][1]["max_pixels"] == 256 * 28 * 28  # as the 3B ladder
     assert proc.d2_kind == "qwen"
 
 
@@ -237,10 +229,10 @@ def test_ladder_config_validates_model_key_early():
     from config import LadderConfig
     with pytest.raises(AssertionError, match="unknown model"):
         LadderConfig(model="internvl35_typo").validate()
-    LadderConfig(model="internvl35_2b").validate()      # registered D2 key, no GPU needed
+    LadderConfig(model="internvl35_2b").validate()  # a registered key passes without a GPU
 
 
-# ---------- label smoothing ----------
+# label smoothing
 
 def test_resolve_smoothing_qwen_defaults():
     sm = tls.resolve_smoothing("qwen25vl_3b")
@@ -250,8 +242,7 @@ def test_resolve_smoothing_qwen_defaults():
 
 
 def test_resolve_smoothing_d2_cap_is_the_derived_one_and_not_qwens():
-    # InternVL's cap is derived from its own base (base_gold_prob.py on 253 items, p_bar 0.6248), so the registry has it.
-    # What must stay true is that it is not Qwen's number and that a --cap still overrides the registry.
+    # InternVL's cap comes from its own base (p_bar 0.6248); --cap still overrides it.
     sm = tls.resolve_smoothing("internvl35_2b")
     assert sm["cap"] == pytest.approx(0.8124) and sm["cap_source"] == "registry"
     assert sm["cap"] != tls.resolve_smoothing("qwen25vl_3b")["cap"], "InternVL must not borrow Qwen's cap"

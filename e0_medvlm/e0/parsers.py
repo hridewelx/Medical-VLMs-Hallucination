@@ -17,14 +17,14 @@ def parse_binary(text: str):
         return None
     if w[0] in ("yes", "no"):
         return w[0]
-    # "Not clearly.", "Cannot be determined" count as "no", which is how MedHEval scores them too
+    # "Not clearly.", "Cannot be determined" count as "no", as in MedHEval
     if w[0] in NEG_WORDS or "n't" in w[0]:
         return "no"
     return None
 
 
 def parse_binary_medheval(text: str):
-    # MedHEval rule: first sentence; any of 'No', 'not', 'no' as a word -> no, else yes
+    # MedHEval rule: 'no' or 'not' as a word in the first sentence -> no, else yes
     t = text.split(".")[0].replace(",", "")
     words = t.split(" ")
     return "no" if ("No" in words or "not" in words or "no" in words) else "yes"

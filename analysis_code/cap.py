@@ -1,9 +1,6 @@
-"""T3 helpers: the cap that a KL anchor puts on the probability of the gold answer.
+"""The cap a KL anchor puts on the gold probability: c = (1 + lam * p) / (1 + lam), with p = p_base(gold).
 
-Loss per answer position: CE + lam * KL(p_base || p_theta)  ==  -sum_y [1[y=y*] + lam * p_base(y)] log p_theta(y) + const.
-Minimiser over the simplex: p*(y) = (1[y=y*] + lam * p_base(y)) / (1 + lam).
-So the gold probability is capped at c = (1 + lam * p) / (1 + lam) with p = p_base(y*).
-This bounds the loss minimiser on training items. It is not a bound on held-out confidence.
+It bounds the minimiser of CE + lam * KL(p_base || p_theta) on training items, not held-out confidence.
 """
 from __future__ import annotations
 
@@ -16,7 +13,7 @@ def cap(lam, p):
 
 
 def lam_for_cap(c, p):
-    """Anchor weight that gives cap c when the base probability on the gold answer is p. Needs c > p."""
+    """Anchor weight that gives cap c at base gold probability p. Needs c > p."""
     c, p = np.asarray(c, float), np.asarray(p, float)
     if np.any(c <= p) or np.any(c >= 1):
         raise ValueError("need p < c < 1")
@@ -24,7 +21,7 @@ def lam_for_cap(c, p):
 
 
 def label_smoothing_target(c: float, n_other: int):
-    """Gold target mass c, remaining 1 - c shared equally by n_other other valid answers (matched-cap smoothing)."""
+    """Gold target mass c; the rest is shared equally by the other valid answers."""
     if not (0 < c <= 1) or n_other < 1:
         raise ValueError("need 0 < c <= 1 and n_other >= 1")
     return c, (1.0 - c) / n_other

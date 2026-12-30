@@ -1,10 +1,6 @@
-"""FC pilot draw (FCP500): 500 pool items for the one fresh Qwen2.5-VL-3B run of the FC pilot (PREREG_NOTE_FC_FORECAST.md).
+"""FC pilot draw (FCP500): 500 pool items outside R2's five seed draws, with R2 seed 0's source counts.
 
-Deterministic, from the committed pool only (no model, no run output): the items of R2's five seed draws
-(select_rung, n = 500, seeds 0 to 4, 10% SLAKE) are excluded, and each source then takes R2 seed 0's count from a
-seeded shuffle of its remaining items. Written to draws/FCP500.json in train_draw.py's format.
-
-  py fc_make_pilot_draw.py
+  py fc_make_pilot_draw.py    # -> draws/FCP500.json
 """
 import json
 import random
@@ -13,7 +9,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import pool_lib as PL                                    # noqa: E402
+import pool_lib as PL  # noqa: E402
 
 SEED = 20261216
 RATIO = {"SLAKE": 0.10}

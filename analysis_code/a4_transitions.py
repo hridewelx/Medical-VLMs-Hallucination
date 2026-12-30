@@ -1,5 +1,4 @@
-"""A4: transition tables. For each run versus base: b = base right and fine-tuned wrong, c = base wrong and
-fine-tuned right, net = c - b, churn = b + c. Intervals: image-clustered bootstrap (items share images)."""
+"""A4: answers fine-tuning broke (b), fixed (c), net (c - b) and churn (b + c), per run against the base."""
 from __future__ import annotations
 
 import argparse

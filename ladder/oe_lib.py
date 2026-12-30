@@ -1,13 +1,9 @@
-"""OE: the open-ended items and their scoring rules (PREREG_NOTE_OE_OPEN_ENDED.md). CPU only, no model.
+"""OE: the open-ended items and their scoring rules (PREREG_NOTE_OE_OPEN_ENDED.md). CPU.
 
-Two sets, neither with an image in the training pool:
-- slake:  every English, OPEN, image-based (base_type "vqa") SLAKE question on the battery's 180 SLAKE images;
-- vqarad: every VQA-RAD question (both public splits) whose reference is not yes/no, has at most three words and is not a
-  non-answer ("not sure", "maybe"), on an image that is not in, or within dHash distance 4 of, the training pool.
-The repository holds item ids and a content hash, not the datasets' text; the items are rebuilt from the local copies.
+  py oe_lib.py    # rebuild the items from the local datasets and check them against oe/item_ids.json
 
-  py oe_lib.py            # rebuild the items and check them against oe/item_ids.json
-  py oe_lib.py --write    # write oe/item_ids.json (done once, at registration)
+slake: English open questions on the battery's SLAKE images. vqarad: VQA-RAD questions with a reference of at most three
+words that is not yes/no, on images outside the training pool. The repository holds ids and a hash, not the text.
 """
 import hashlib
 import json
@@ -19,18 +15,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 SLAKE = REPO / "e0_medvlm" / "data" / "slake" / "imgs"
-RAD = REPO / "data" / "oe_vqarad"                       # images unpacked from the cached dataset (git-ignored)
+RAD = REPO / "data" / "oe_vqarad"  # unpacked images, git-ignored
 BASE_PRED = REPO / "e0_medvlm" / "outputs" / "e0" / "qwen25vl_3b" / "predictions.csv"
 POOL = HERE / "outputs" / "ladder" / "pool" / "train_pool.jsonl"
 ID_FILE = HERE / "oe" / "item_ids.json"
 OUT = HERE / "outputs" / "oe" / "qwen25vl_3b"
 SETS = ["slake", "vqarad"]
-RUNS = ["R0", "CRT", "C1RT", "C2RT", "R2RT", "R2s1RT", "R2s2RT"]          # base, then C and R2 at seeds 0, 1, 2
+RUNS = ["R0", "CRT", "C1RT", "C2RT", "R2RT", "R2s1RT", "R2s2RT"]  # base, then C and R2 at seeds 0-2
 N_SAMPLES, TEMPERATURE, MAX_NEW_TOKENS, TAU = 10, 1.0, 32, 0.8
 MAX_REF_WORDS, MAX_DHASH = 3, 4
 
 
-# ----------------------------------------------------------------------------- items
+# items
 def battery_images() -> list:
     import pandas as pd
     keys = pd.read_csv(BASE_PRED, usecols=["image_key"]).image_key
@@ -85,14 +81,14 @@ def items_sha256(items: list) -> str:
 
 
 def load_frozen() -> list:
-    """The registered items, rebuilt from the local datasets and refused if ids or content differ from the registration."""
+    """The registered items; raises if ids or content differ from the registration."""
     reg, items = json.load(open(ID_FILE)), build_slake() + build_vqarad()
     assert [it["uid"] for it in items] == reg["uids"], "item ids differ from the registered list"
     assert items_sha256(items) == reg["items_sha256"], "item content differs from the registered hash"
     return items
 
 
-# ----------------------------------------------------------------------------- scoring (fixed at registration)
+# scoring (fixed at registration)
 PHRASES = [(r"\b(?:cxr|chest x[\s-]?ray)\b", " chest xray "), (r"\bx[\s-]?rays?\b|\bxr\b|\bradiograph(?:s|y|ic)?\b", " xray "),
            (r"\bcomputed tomography\b|\bcat scan\b", " ct "), (r"\bmagnetic resonance(?: imaging)?\b|\bmr imaging\b|\bmr\b", " mri "),
            (r"\blarge intestines?\b|\bcolon\b", " large bowel "), (r"\bsmall intestines?\b", " small bowel "),
@@ -131,7 +127,7 @@ def _tokens(text: str) -> frozenset:
                 t.add(w)
         parts.append(t)
     out = set().union(*parts)
-    if {"left", "right"} <= out:             # two sides named: keep each side tied to its own level ("left, lower right")
+    if {"left", "right"} <= out:  # two sides named: tie each side to its own level
         out = set()
         for t in parts:
             side, level = t & {"left", "right"}, t & {"upper", "middle", "lower"}
@@ -140,8 +136,8 @@ def _tokens(text: str) -> frozenset:
 
 
 def answer_key(text: str, question: str) -> frozenset:
-    """An answer as a set of content words. Words the question already contains are dropped, unless the question offers
-    alternatives ("... or ...") or nothing would be left. References and model answers go through this same function."""
+    """An answer as a set of content words. Words from the question are dropped, unless it offers alternatives or nothing
+    would be left."""
     t = _tokens(text)
     if re.search(r"\bor\b", question.lower()):
         return t
@@ -149,14 +145,13 @@ def answer_key(text: str, question: str) -> frozenset:
 
 
 def score(text: str, gold: str, question: str) -> dict:
-    """strict (primary): the two keys are equal. lenient (secondary): one key contains the other, and the answer adds at
-    most three words, so a list of guesses does not count."""
+    """strict: equal keys. lenient: one key contains the other, with at most three extra words."""
     p, g = answer_key(text, question), answer_key(gold, question)
     return {"strict": int(bool(p) and p == g), "lenient": int(bool(p) and (p <= g or (g <= p and len(p) <= len(g) + 3))), "empty": int(not p)}
 
 
 def agreement(text: str, samples: list, question: str) -> float:
-    """The primary confidence: the share of sampled answers whose key equals the greedy answer's key."""
+    """Confidence: share of samples whose key equals the greedy answer's."""
     k = answer_key(text, question)
     return sum(answer_key(s, question) == k for s in samples) / len(samples) if k and samples else 0.0
 

@@ -1,11 +1,7 @@
-"""Primary calibration metrics for the ladder, on the constrained instrument.
+"""Calibration metrics on arrays of confidence and correctness. Pure numpy.
 
-The study's primary instrument is `conf_norm` (probability of the constrained answer among the
-valid answer tokens) paired with `correct_c` (constrained-answer correctness). `conf_first` is
-format-sensitive and is reported as a secondary instrument only.
-
-Pure numpy, no I/O: every function takes arrays and returns floats. Probabilities are clipped to
-[1e-6, 1 - 1e-6] so logit / NLL stay finite.
+The primary instrument is conf_norm with correct_c; conf_first depends on answer format. Probabilities are clipped to
+[1e-6, 1 - 1e-6].
 """
 from __future__ import annotations
 
@@ -19,10 +15,7 @@ def _clip(p) -> np.ndarray:
 
 
 def ece(conf, correct, bins: int = 10) -> float:
-    """Equal-width-bin expected calibration error, weighted by bin count.
-
-    Bin i covers [i/bins, (i+1)/bins); the last bin includes 1.0. Empty bins contribute zero.
-    """
+    """Expected calibration error with equal-width bins; the last bin includes 1.0."""
     conf = _clip(conf)
     correct = np.asarray(correct, dtype=float)
     if conf.size == 0:
@@ -37,7 +30,7 @@ def ece(conf, correct, bins: int = 10) -> float:
 
 
 def auroc(conf, correct) -> float:
-    """Rank-based AUROC (Mann-Whitney), average ranks for ties."""
+    """Rank-based AUROC, average ranks for ties."""
     conf = np.asarray(conf, dtype=float)
     y = np.asarray(correct, dtype=int)
     n_pos = int(y.sum())
@@ -58,11 +51,7 @@ def auroc(conf, correct) -> float:
 
 
 def tie_fraction(conf) -> float:
-    """Share of item pairs whose confidence values are exactly equal, over all pairs.
-
-    This is generated rather than asserted: a value near zero licenses "no tied pairs" in the
-    AUROC / bootstrap discussion.
-    """
+    """Share of item pairs with exactly equal confidence."""
     conf = np.asarray(conf, dtype=float)
     n = len(conf)
     if n < 2:
@@ -73,11 +62,7 @@ def tie_fraction(conf) -> float:
 
 
 def confident_wrong(conf, correct, tau: float = 0.8) -> float:
-    """Fraction of ALL items that are wrong and answered at or above `tau`.
-
-    This is the joint rate, not the error rate conditional on being confident: it falls when a
-    scaling pushes answers below `tau`, which is exactly what the scaled column is meant to show.
-    """
+    """Share of ALL items that are wrong with confidence >= tau."""
     conf = np.asarray(conf, dtype=float)
     y = np.asarray(correct, dtype=int)
     if conf.size == 0:
@@ -86,7 +71,7 @@ def confident_wrong(conf, correct, tau: float = 0.8) -> float:
 
 
 def risk_at_coverage(conf, correct, coverage: float) -> float:
-    """Error rate among the top `ceil(coverage * n)` items by confidence (descending)."""
+    """Error rate among the top ceil(coverage * n) items by confidence."""
     conf = np.asarray(conf, dtype=float)
     y = np.asarray(correct, dtype=int)
     n = len(conf)
@@ -115,12 +100,7 @@ def _nll(p, y) -> float:
 
 
 def fit_temperature(conf, correct, grid=(0.5, 16.0, 0.01), objective: str = "nll") -> float:
-    """In-sample scalar temperature on a fixed grid.
-
-    objective='nll' fits sigmoid(logit(p)/T) by NLL (Guo-style for two-option items only);
-    objective='ece' minimises the binned ECE directly. Both are in-sample fits: they are not held
-    out.
-    """
+    """In-sample temperature on a fixed grid, minimising NLL ('nll') or binned ECE ('ece')."""
     assert objective in ("nll", "ece"), f"objective must be 'nll' or 'ece', got {objective!r}"
     lo, hi, step = grid
     temps = np.arange(lo, hi + step / 2.0, step)
@@ -133,16 +113,10 @@ def fit_temperature(conf, correct, grid=(0.5, 16.0, 0.01), objective: str = "nll
 
 
 def fit_temperature_fast(conf, correct, grid=(0.5, 16.0, 0.01)) -> float:
-    """`fit_temperature(..., objective='nll')` vectorised over the temperature grid.
-
-    Same grid, same clipping, same first-minimum rule; used by the image bootstrap, where the
-    reference implementation would be too slow (1,000 refits per run). A unit test asserts that
-    the two return the same grid point.
-    """
+    """fit_temperature(..., 'nll') vectorised over the grid, for the bootstrap. A test checks that both agree."""
     lo, hi, step = grid
     temps = np.arange(lo, hi + step / 2.0, step)
-    # -log sigmoid(z) = softplus(-z) and -log(1 - sigmoid(z)) = softplus(z); clipping the
-    # probability to EPS is the same as clipping z to [logit(EPS), logit(1 - EPS)].
+    # -log sigmoid(z) = softplus(-z); clipping z equals clipping the probability to EPS
     bound = float(-np.log(EPS / (1.0 - EPS)))
     z = np.clip(_logit(conf)[:, None] / temps[None, :], -bound, bound)
     y = np.asarray(correct, dtype=float)[:, None]
@@ -151,13 +125,9 @@ def fit_temperature_fast(conf, correct, grid=(0.5, 16.0, 0.01)) -> float:
 
 
 def nll_curves_by_group(conf, correct, groups, grid=(0.5, 16.0, 0.01)):
-    """NLL on the temperature grid for each group (e.g. image): an n_groups x n_temps matrix.
+    """NLL per group (e.g. image) on the temperature grid: n_groups x n_temps.
 
-    `groups` is a zero-based integer label per item. Row sums are the total NLL of the items in
-    that group; reweighting the rows by bootstrap multiplicities therefore gives the NLL of a
-    resampled set without recomputing the loss for every item. Same grid and clipping as
-    `fit_temperature(..., objective='nll')`.
-    """
+    Weighting the rows by bootstrap counts gives a resample's NLL without recomputing it."""
     lo, hi, step = grid
     temps = np.arange(lo, hi + step / 2.0, step)
     bound = float(-np.log(EPS / (1.0 - EPS)))

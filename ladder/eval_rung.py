@@ -1,11 +1,9 @@
-"""Stage: evaluate one rung's adapter on the frozen battery with E0's instruments (and the same E0 report). GPU.
+"""Evaluate one rung's adapter on the frozen battery with E0's instruments. GPU.
 
   python eval_rung.py --config configs/ladder.json --rung R1 [--skip-smoke]
   python eval_rung.py --config configs/T2_ep10_ckpt.json --rung EP10K --seed 0 --checkpoint-epoch 2 --skip-smoke
 
---checkpoint-epoch N evaluates the adapter saved after epoch N of that rung's own training run
-(<rung>/checkpoints/ep<N>/adapter, written by train_rung.py --save-epochs) and writes to <rung>/checkpoints/ep<N>/eval.
-The final epoch is the rung's own adapter: evaluate it without this flag.
+--checkpoint-epoch N evaluates <rung>/checkpoints/ep<N>/adapter instead of the final adapter.
 """
 import json
 import sys
@@ -33,7 +31,7 @@ def e0_config(cfg, paths):
 
 
 def load_battery(cfg, paths):
-    """The frozen battery through E0's own loader, which re-checks the hash. Returns (items, subs, man, img_paths, partial)."""
+    """The battery through E0's loader, which checks the hash. Returns (items, subs, man, img_paths, partial)."""
     from e0.config import Paths as E0Paths
     from e0.stage import load_inputs
     ecfg = e0_config(cfg, paths)
@@ -41,7 +39,7 @@ def load_battery(cfg, paths):
     print(f"battery as loaded: {len(items)} items, {man['n_images']} images, items_sha256 {man['items_sha256']}")
     partial = False
     if cfg.eval_limit:
-        c1k = set(subs[1000]); pick = [it for it in items if it["uid"] in c1k]      # drawn from C1k so the consistency / verbalised passes run too
+        c1k = set(subs[1000]); pick = [it for it in items if it["uid"] in c1k]  # from C1k, so every pass runs
         step = max(1, len(pick) // cfg.eval_limit); items = pick[::step][:cfg.eval_limit]; partial = True
         print(f"PARTIAL RUN: evaluating {len(items)} of the {man['n_items']} battery items (wiring check only)")
     return ecfg, items, subs, man, img_paths, partial
@@ -76,7 +74,7 @@ def main():
                "battery_n_full": man["n_items"], "battery_n_evaluated": len(items), "partial": partial,
                **({"checkpoint_epoch": args.checkpoint_epoch} if args.checkpoint_epoch is not None else {})},
               open(eval_dir / "run_info.json", "w"), indent=2)
-    p = SimpleNamespace(run=eval_dir)       # E0's passes/report only need a `.run` folder
+    p = SimpleNamespace(run=eval_dir)  # E0's passes and report only need `.run`
     run_all_passes(runner, items, subs, ecfg, p)
     run_report(items, subs, ecfg, p)
     print("eval done ->", eval_dir)

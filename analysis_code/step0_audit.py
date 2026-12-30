@@ -1,8 +1,4 @@
-"""Step 0: audit what exists on disk before any later step depends on it.
-
-For every run folder under --root it checks train.json, the adapter weights (gitignored in GitLab),
-and eval/predictions.csv with the columns the analyses need. It also prints the GPU and, for missing
-adapters, a retrain cost computed from the sec_per_example already recorded in the committed train.json files.
+"""Step 0: list what each run folder has (train.json, adapter weights, predictions) and the cost of retraining.
 
     python step0_audit.py --root ladder/outputs/ladder/qwen25vl_3b --out out/step0
 """

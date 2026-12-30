@@ -44,7 +44,7 @@ def summarize(df, conf_col, correct_col="correct"):
 
 
 def cluster_ci(df, fn, B=500, seed=0, cluster="image_key"):
-    """fn(sub_df)->float. Resamples whole images, because items on one image are not independent."""
+    """fn(sub_df) -> float. Resamples whole images."""
     df = df.reset_index(drop=True); groups = list(df.groupby(cluster).indices.values())
     rng = np.random.default_rng(seed); vals = []
     for _ in range(B):

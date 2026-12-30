@@ -1,14 +1,8 @@
-"""A12: split the rise in confident-wrong into a recalibration-removable part and a part no monotone recalibration can remove.
+"""A12: split the rise in confident-wrong into a part recalibration can remove and a part it cannot.
 
-cw(tau) = kappa * R(kappa): coverage kappa(tau) times selective risk R at that coverage (error rate among the kappa most confident items).
-Any monotone map of the confidences leaves the ranking, hence R(.), unchanged, and only changes which coverage a threshold tau gives.
-Let H_b, H_f be cw at tau for base and fine-tuned, k_b, k_f the numbers answered at tau, and
-    H_f* = (errors among the k_b items the fine-tuned model ranks most confident) / n      (the recalibration floor at the base's coverage)
-Then, exactly,
-    H_f - H_b  =  (H_f - H_f*)   +   (H_f* - H_b)
-                  removable by          not removable by any
-                  monotone recalibration monotone recalibration (ranking and accuracy at equal coverage)
-Ties are handled by the exact expectation under random tie-breaking, not by sampling.
+k_b = items the base answers at tau; H_f* = fine-tuned errors among its k_b most confident items, over n.
+    H_f - H_b = (H_f - H_f*) [removable] + (H_f* - H_b) [not removable by any monotone map]
+Ties use the exact expectation, not sampling.
 
     python a12_recalibration_floor.py --arms R2 C DIST500 --seeds 0 1 2 --out out/a12
 """
@@ -24,13 +18,13 @@ from common import add_common_args, apply_temperature, cw_rate, existing_runs, f
 
 
 def expected_errors_top_k(conf, wrong, k: int) -> float:
-    """Expected number of errors among the top-k most confident items, random tie-break (exact)."""
+    """Expected errors among the top-k most confident items (exact under random tie-breaks)."""
     conf, wrong = np.asarray(conf, float), np.asarray(wrong, int)
     if k <= 0:
         return 0.0
     order = np.argsort(-conf, kind="stable")
     c, w = conf[order], wrong[order]
-    uniq, start, counts = np.unique(-c, return_index=True, return_counts=True)  # ascending in -conf = descending conf
+    uniq, start, counts = np.unique(-c, return_index=True, return_counts=True)  # ascending -c = descending confidence
     errs, seen = 0.0, 0
     for s, m in zip(start, counts):
         take = min(m, k - seen)
@@ -66,7 +60,7 @@ def main():
     for arm, seed, ft in existing_runs(a.arms, a.seeds, a.root, a.base):
         m = base.merge(ft, on="uid", suffixes=("_b", "_f"))
         r = split(m.conf_norm_b, m.correct_c_b, m.conf_norm_f, m.correct_c_f, a.tau)
-        T = fit_temperature(m.conf_norm_f, m.correct_c_f)   # parametric comparison, full-sample fit
+        T = fit_temperature(m.conf_norm_f, m.correct_c_f)  # full-sample fit, for comparison
         scaled = apply_temperature(m.conf_norm_f, T)
         r["H_ft_temperature_scaled"] = cw_rate(scaled, m.correct_c_f, a.tau)
         r["coverage_temperature_scaled"] = float(np.mean(np.asarray(scaled) >= a.tau))

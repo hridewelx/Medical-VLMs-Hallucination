@@ -1,4 +1,4 @@
-"""Stage 8: zip the run folder so the download has the figures, tables and raw JSONL."""
+"""Stage 8: zip the run folder."""
 import shutil
 
 import _bootstrap  # noqa: F401

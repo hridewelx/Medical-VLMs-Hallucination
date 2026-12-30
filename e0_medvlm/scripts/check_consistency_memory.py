@@ -1,5 +1,4 @@
-"""Peak GPU memory of the looped cons_item vs the old one-call batched generation, and whether the samples differ.
-Reads the first few items of the frozen battery; writes nothing. Needs stages 2 and 3 done.
+"""Peak GPU memory of the looped cons_item against one batched call. Needs stages 2 and 3.
 
   python scripts/check_consistency_memory.py --config configs/gemma3_4b_it.json --set n_samples=5
 """
@@ -23,7 +22,7 @@ for it in items[:args.items]:
     torch.cuda.empty_cache(); torch.cuda.reset_peak_memory_stats()
     res = r.cons_item(it, g)
     loop_peak = torch.cuda.max_memory_allocated() / 2**30
-    # raw samples as text, to see that they differ (parsed answers can legitimately agree)
+    # raw samples, to see that they differ
     raw = []
     enc = r.prep([r.user_msg(it)], r.load_img(it)); L = enc["input_ids"].shape[1]
     for i in range(cfg.n_samples):
